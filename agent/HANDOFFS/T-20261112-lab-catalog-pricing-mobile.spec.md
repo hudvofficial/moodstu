@@ -230,4 +230,9 @@ Bản vá header đã lên `main` (`d7e1f7a7`). Mục tiêu mới: PO đang ở 
 - Đã phân biệt **Giá hiện tại / Giá mới** khi sửa SKU, tăng độ tương phản số phụ trên màn tra giá. Fixture 25 dòng kiểm focus/blur ô tìm, 390px thấy ít nhất hai dòng, cuộn hết `#main-scroll` không che dòng cuối dưới BottomNav. Đây chưa phải kiểm bàn phím điện thoại thật.
 - Production đọc lại: 22 dịch vụ, 1 gắn SKU, 0 override, 0 thiếu chi phí. SKU `13x18 In lụa`: Lab thu **2.700đ/tấm**, Studio bán **10.000đ/tấm**. 21 dòng chưa gắn không được suy giá bán.
 - Cần tài khoản admin/manager cho 7 ca E2E chỉ đọc (`E2E_LAB_EMAIL`/`E2E_LAB_PASSWORD` chưa có; đều skip). Trên điện thoại thật: mở Tra giá in một chạm, tìm `13x18`, đối chiếu giá/đơn vị, mở/tắt bàn phím, xóa từ khóa rồi cuộn hết. Trên PC: mở đúng SKU, đối chiếu giá hiện tại/giá mới rồi hủy, không đổi giá thật chỉ để test.
-- Chưa push. PO duyệt diff trước phát hành; không migration, không seed, không đổi quyền/đơn/công nợ.
+- Bản tách giá `4e53bfa8` đã `READY` trên Vercel production sau PO duyệt. Không migration, không seed, không đổi quyền/đơn/công nợ.
+
+### 10.6. Sửa hiển thị tiền khi nhập
+
+- PO thấy ô Giá mới hiển thị `10000` thay vì `10.000`. `LabMoneyField` trước đây dùng `Input`; chuyển sang `CurrencyInput` theo `components/ui/REGISTRY.md` cho giá Lab và giá SKU. Chế độ chuỗi bổ sung giữ nguyên kiểm tra nhập, không đổi hành vi các ô tiền hiện có. Ô trống không thành 0; nhập 0 vẫn phải xác nhận.
+- Chrome fixture 6/6: tự nhóm khi gõ/xóa, giữ con trỏ khi chèn số, từ chối số âm, dấu nhóm sai, vượt giới hạn. 35/35 unit Labs, ESLint, build PWA và `verify:printing` đạt. Bản sửa hiển thị chưa push.

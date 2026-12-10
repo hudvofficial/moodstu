@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { parseVndInput } from "@/lib/printing/lab-pricing";
@@ -11,8 +12,7 @@ export function LabMoneyField({ label, value, onChange, disabled, autoFocus }: {
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="label-base">{label} (VND)</label>
-      <Input id={id} required autoFocus={autoFocus} inputMode="numeric" maxLength={17} value={value} placeholder="Nhập số tiền" disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+      <CurrencyInput id={id} label={`${label} (VND)`} suffix="" className="pr-3" required autoFocus={autoFocus} value={value} onChange={onChange} parseInput={parseVndInput} placeholder="Nhập số tiền" disabled={disabled} />
       {parseVndInput(value) === 0 && <label className="flex min-h-11 items-center gap-2 text-body-sm"><Checkbox required className="focus-visible:ring-2 checked:bg-primary!" disabled={disabled} /> Xác nhận lưu {label.toLowerCase()} 0 đồng</label>}
     </div>
   );

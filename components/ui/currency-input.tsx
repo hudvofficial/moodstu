@@ -4,15 +4,16 @@
 import React, { useState, useRef, useCallback } from "react";
 import { cn, CURRENCY_SYMBOL } from "@/lib/utils";
 
-interface CurrencyInputProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {
-  value: number;
-  onChange: (value: number) => void;
+type CurrencyInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> & {
   label?: string;
   error?: string;
   suffix?: string;
   emptyWhenZero?: boolean;
-}
+} & (
+  | { value: number; onChange: (value: number) => void; parseInput?: never }
+  // Chế độ chuỗi giữ nguyên ô trống/dữ liệu lỗi; form quyết định có được lưu hay không.
+  | { value: string; onChange: (value: string) => void; parseInput: (value: string) => number | undefined }
+);
 
 /** Format số → chuỗi VND: 1000000 → "1.000.000" */
 function formatVND(val: number, emptyWhenZero = false): string {
@@ -33,6 +34,7 @@ function formatVND(val: number, emptyWhenZero = false): string {
 export function CurrencyInput({
   value,
   onChange,
+  parseInput,
   label,
   error,
   suffix = CURRENCY_SYMBOL,
@@ -46,10 +48,32 @@ export function CurrencyInput({
   const isFocusedRef = useRef(false);
 
   // Display: nếu đang edit → dùng local, không → format từ prop
-  const displayValue = editingValue !== null ? editingValue : formatVND(value, emptyWhenZero);
+  const amount = parseInput ? parseInput(value) : undefined;
+  const displayValue = parseInput
+    ? amount === undefined ? value : formatVND(amount)
+    : editingValue ?? formatVND(value, emptyWhenZero);
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (parseInput) {
+        const field = e.currentTarget;
+        const { value: raw, selectionStart } = field;
+        const input = e.nativeEvent as InputEvent;
+        // Dấu nhóm cũ có thể lệch khi gõ/xóa một chữ số. Dữ liệu dán vẫn kiểm nguyên văn.
+        const editDigits = amount !== undefined && (input.inputType?.startsWith("delete") || (input.inputType === "insertText" && /^\d$/.test(input.data ?? "")));
+        const parsed = parseInput(editDigits ? raw.replaceAll(".", "") : raw);
+        const next = parsed === undefined ? raw : formatVND(parsed);
+        onChange(next);
+        if (next !== raw && selectionStart !== null && selectionStart < raw.length) {
+          let digitsAfter = raw.slice(selectionStart).replace(/\D/g, "").length;
+          let caret = next.length;
+          while (caret > 0 && digitsAfter > 0) if (/\d/.test(next[--caret])) digitsAfter--;
+          requestAnimationFrame(() => {
+            if (document.activeElement === field && field.value === next) field.setSelectionRange(caret, caret);
+          });
+        }
+        return;
+      }
       let raw = e.target.value.toLowerCase();
 
       // Shortcut: k, ., ,, + → thêm 000
@@ -71,15 +95,15 @@ export function CurrencyInput({
       setEditingValue(formatVND(num, emptyWhenZero));
       onChange(num);
     },
-    [emptyWhenZero, onChange],
+    [amount, emptyWhenZero, onChange, parseInput],
   );
 
   const handleFocus = useCallback((e: React.FocusEvent<HTMLInputElement>) => {
     isFocusedRef.current = true;
-    setEditingValue(formatVND(value, emptyWhenZero));
+    if (!parseInput) setEditingValue(formatVND(value, emptyWhenZero));
     // Select all after React re-render
     requestAnimationFrame(() => e.target.select());
-  }, [emptyWhenZero, value]);
+  }, [emptyWhenZero, parseInput, value]);
 
   const handleBlur = useCallback(() => {
     isFocusedRef.current = false;
@@ -88,7 +112,7 @@ export function CurrencyInput({
 
   return (
     <div className="flex flex-col w-full">
-      {label && <label className="label-base">{label}</label>}
+      {label && <label htmlFor={props.id} className="label-base">{label}</label>}
       <div className="relative group">
         <input
           {...props}

@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import PrintingListPage from "@/components/printing/printing-list-page";
 import LabListPage from "@/components/printing/labs/lab-list-page";
 import LabQuotePage from "@/components/printing/labs/lab-quote-page";
+import { LabMoneyField } from "@/components/printing/labs/lab-price-fields";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { filterLabPrices, mapLabPriceRow } from "@/lib/printing/lab-pricing";
 
 jest.mock("next/dynamic", () => () => () => null);
@@ -14,6 +16,17 @@ jest.mock("@/hooks/usePrintingFilters", () => ({
   usePrintingFilters: () => ({ filters: { status: "all", labId: "all", paymentStatus: "all", page: 1 } }),
 }));
 jest.mock("next/navigation", () => ({ usePathname: () => "/printing" }));
+
+it("ô tiền Lab định dạng giá có sẵn, giữ ô trống và xác nhận 0đ", () => {
+  const render = (value: string) => renderToStaticMarkup(<LabMoneyField label="Giá mới" value={value} onChange={() => {}} />);
+  expect(render("10000")).toContain('value="10.000"');
+  expect(render("0")).toContain("Xác nhận lưu giá mới 0 đồng");
+  expect(render("")).toContain('value=""');
+  expect(render("")).not.toContain("Xác nhận lưu");
+  expect(render("12.50")).toContain('value="12.50"');
+  const legacy = renderToStaticMarkup(<CurrencyInput value={10000} onChange={() => {}} />);
+  expect(legacy).toContain('value="10.000"');
+});
 
 describe("Lối vào tra giá Lab trên điện thoại", () => {
   it("tách tra giá một chạm khỏi quản lý Lab", () => {

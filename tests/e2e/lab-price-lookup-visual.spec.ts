@@ -102,7 +102,17 @@ test.describe("Lab tra giá — responsive", () => {
     await expect(row.getByText(/^Giá hiện tại: .+ VND \/ .+$/)).toBeVisible();
     await row.getByRole("button", { name: "Sửa giá bán", exact: true }).click();
     const form = row.getByRole("form", { name: "Sửa giá bán SKU" });
-    await expect(form.getByLabel("Giá mới (VND)")).toHaveValue(/^\d+$/);
+    const price = form.getByLabel("Giá mới (VND)");
+    const current = await row.getByText(/^Giá hiện tại:/).innerText();
+    await expect(price).toHaveValue(current.split(" VND")[0].replace("Giá hiện tại: ", ""));
+    await price.fill("");
+    await expect(form.getByRole("button", { name: "Lưu giá bán" })).toBeDisabled();
+    await price.pressSequentially("1000000");
+    await expect(price).toHaveValue("1.000.000");
+    await price.press("Backspace");
+    await expect(price).toHaveValue("100.000");
+    await price.fill("0");
+    await expect(form.getByRole("checkbox", { name: /Xác nhận lưu.+0 đồng/ })).not.toBeChecked();
     await form.getByRole("button", { name: "Hủy", exact: true }).click();
     await expect(form).toHaveCount(0);
   });
