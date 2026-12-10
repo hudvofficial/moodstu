@@ -1,44 +1,41 @@
-import { describe, it, expect } from "@jest/globals";
-import { resolveLabPrice } from "@/lib/printing/lab-pricing";
+import { labSaleLabel, mapLabPriceRow, parseVndInput, type LabPriceRowInput } from "@/lib/printing/lab-pricing";
 
-describe("resolveLabPrice — NULL vs 0", () => {
-  it("override NULL → lấy giá mặc định", () => {
-    expect(
-      resolveLabPrice({ costPrice: 40_000, defaultSellingPrice: 100_000, sellingPriceOverride: null }),
-    ).toEqual({ effectiveSellingPrice: 100_000, priceSource: "default", margin: 60_000 });
-  });
+const base: LabPriceRowInput = {
+  id: "service-a", lab_id: "lab-a", item_name: "Ảnh lụa", cost_price: 2700,
+  product_id: "sku", selling_price_override: null, updated_at: null,
+  print_products: { sku: "LUA-13X18", name: "Ảnh lụa", specification: "13 × 18 cm", unit: "tấm", default_selling_price: 10000, active: true },
+};
 
-  it("override 0 → bán 0đ, KHÔNG rơi về giá mặc định", () => {
-    expect(
-      resolveLabPrice({ costPrice: 40_000, defaultSellingPrice: 100_000, sellingPriceOverride: 0 }),
-    ).toEqual({ effectiveSellingPrice: 0, priceSource: "override", margin: -40_000 });
-  });
-
-  it("override undefined cũng coi là chưa override", () => {
-    expect(
-      resolveLabPrice({ costPrice: 0, defaultSellingPrice: 55_000, sellingPriceOverride: undefined })
-        .effectiveSellingPrice,
-    ).toBe(55_000);
-  });
-
-  it("default 0 với override NULL → vẫn là giá mặc định, không unmapped", () => {
-    expect(
-      resolveLabPrice({ costPrice: 10_000, defaultSellingPrice: 0, sellingPriceOverride: null }),
-    ).toEqual({ effectiveSellingPrice: 0, priceSource: "default", margin: -10_000 });
-  });
+it("cùng SKU, Lab thu 2.700 hoặc 3.100 vẫn bán 10.000; chênh lệch đổi theo Lab", () => {
+  expect(mapLabPriceRow(base)).toMatchObject({ effectiveSellingPrice: 10000, costPrice: 2700, margin: 7300 });
+  const labB = { ...base, lab_id: "lab-b", cost_price: 3100 };
+  expect(mapLabPriceRow(labB)).toMatchObject({ effectiveSellingPrice: 10000, costPrice: 3100, margin: 6900 });
+  for (const service of [base, labB]) {
+    expect(mapLabPriceRow({ ...service, print_products: { ...base.print_products!, default_selling_price: 12000 } }))
+      .toMatchObject({ effectiveSellingPrice: 12000, costPrice: service.cost_price });
+  }
 });
 
-describe("resolveLabPrice — unmapped", () => {
-  it("chưa map SKU (default null) → không có giá bán, không có chênh lệch", () => {
-    expect(
-      resolveLabPrice({ costPrice: 30_000, defaultSellingPrice: null, sellingPriceOverride: null }),
-    ).toEqual({ effectiveSellingPrice: null, priceSource: "unmapped", margin: null });
-  });
+it.each([0, 12000])("override cũ %d không thành giá báo khách và không bị xóa", (value) => {
+  const row = mapLabPriceRow({ ...base, selling_price_override: value });
+  expect(row).toMatchObject({ sellingPriceOverride: value, effectiveSellingPrice: null, margin: null });
+  expect(labSaleLabel(row)).toBe("Cần đối chiếu giá cũ");
+});
 
-  it("đã map nhưng override có giá trị vẫn tính từ default hiện có", () => {
-    expect(
-      resolveLabPrice({ costPrice: 0, defaultSellingPrice: 20_000, sellingPriceOverride: 25_000 })
-        .effectiveSellingPrice,
-    ).toBe(25_000);
-  });
+it("không lấy giá vốn làm giá bán; thiếu cost không bị coi là 0", () => {
+  expect(labSaleLabel(mapLabPriceRow({ ...base, product_id: null, print_products: null }))).toBe("Chưa có giá bán");
+  expect(mapLabPriceRow({ ...base, cost_price: null })).toMatchObject({ costPrice: null, effectiveSellingPrice: 10000, margin: null });
+});
+
+it("chỉ báo giá SKU đang bán và có quy cách, đơn vị", () => {
+  const product = base.print_products!;
+  expect(labSaleLabel(mapLabPriceRow({ ...base, print_products: { ...product, active: false } }))).toBe("Ngừng bán");
+  expect(labSaleLabel(mapLabPriceRow({ ...base, print_products: { ...product, deleted_at: "2026-11-12" } }))).toBe("Ngừng bán");
+  expect(labSaleLabel(mapLabPriceRow({ ...base, print_products: { ...product, unit: null } }))).toBe("Chưa có giá bán");
+  expect(labSaleLabel(mapLabPriceRow({ ...base, print_products: { ...product, specification: " " } }))).toBe("Chưa có giá bán");
+  expect(labSaleLabel(mapLabPriceRow({ ...base, print_products: { ...product, default_selling_price: 0 } }))).toBe("0 VND");
+});
+
+it.each([["", undefined], ["  ", undefined], ["0", 0], ["10.000", 10000], ["12.50", undefined], ["-5", undefined], ["0x0", undefined]])("nhập giá %j", (value, expected) => {
+  expect(parseVndInput(value as string)).toBe(expected);
 });

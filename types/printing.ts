@@ -90,15 +90,13 @@ export interface LabService {
   cost_price: number;
   /** SKU chung đã map (null = dịch vụ chưa map, giữ cost cũ) */
   product_id?: string | null;
-  /** NULL = dùng giá bán mặc định của SKU. 0 là giá hợp lệ, KHÔNG phải "chưa set". */
+  /** Dữ liệu cũ chỉ để đối chiếu; không dùng làm giá bán. */
   selling_price_override?: number | null;
   created_at?: string | null;
   updated_at?: string | null;
 }
 
 // ─── LAB CATALOG PRICING (T-20261112) ───
-
-export type PriceSource = "override" | "default" | "unmapped";
 
 /** Catalog SKU in ảnh dùng chung toàn studio */
 export interface PrintProduct {
@@ -125,11 +123,9 @@ export interface LabProductPrice {
   productName: string | null;
   specification: string | null;
   unit: string | null;
-  costPrice: number;
-  defaultSellingPrice: number | null;
+  costPrice: number | null;
   sellingPriceOverride: number | null;
   effectiveSellingPrice: number | null;
-  priceSource: PriceSource;
   /** giá bán hiệu lực − cost. null khi chưa có giá bán. */
   margin: number | null;
   productActive: boolean | null;

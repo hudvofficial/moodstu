@@ -57,15 +57,25 @@ Trả lab = **phiếu chi thật**: `record_lab_payment_atomic` (wrapper giữ c
 
 UI module In ấn dùng `cash | transfer | card | other` (`types/printing.ts` `PaymentMethod`) làm từ vựng nội bộ của modal trả lab; DB chỉ nhận `tien_mat | chuyen_khoan` (`expenses.payment_method`, `receipts.payment_type`) → **quy đổi trước khi ghi**. Điểm ghi tiền in ấn duy nhất còn lại là phiếu chi trả lab (`record_lab_payment_atomic` → `expenses`); `order_payments` + `toPaymentMethodEnum()` (printing-workflow-mutations) đã drop/xoá ở ADR-017. **Thêm điểm ghi mới → nhớ quy đổi.**
 
+## Từ vựng nghiệp vụ giá in
+
+- **Lab:** nhà cung cấp in cho Studio, không phải khách mua ảnh.
+- **Giá Lab thu:** số tiền Studio phải trả Lab cho một đơn vị dịch vụ. Không dùng từ «giá bán» cho khoản này trên màn Studio.
+- **Giá Studio bán khách:** đơn giá Studio báo cho khách theo SKU; không phải tiền đã thu hay giá vốn.
+- **SKU in:** mã định danh một quy cách bán: sản phẩm, kích thước, chất liệu, hoàn thiện và đơn vị bán. Dịch vụ Lab chỉ được gắn khi khớp quy cách; tên giống nhau không đủ.
+- **Chênh lệch so với giá Lab:** giá bán trừ giá Lab thu trên cùng đơn vị. Không gọi là lợi nhuận ròng.
+
 ## Catalog SKU + giá bán (T-20261112, 12/11/2026)
+
+> Cơ chế đã triển khai local, chưa phát hành. Phạm vi và kiểm thử: `agent/HANDOFFS/T-20261112-lab-catalog-pricing-mobile.spec.md` §10.
 
 `print_products` là catalog SKU in dùng chung: `sku` (unique trên `lower(btrim(sku))` khi `deleted_at IS NULL`), `name`, `category`, `specification`, `unit`, `default_selling_price`, `active`. Xoá mềm bằng `deleted_at`; `active=false` chỉ là cờ ngừng bán, không giải phóng SKU.
 
-`lab_services` nối vào catalog qua `product_id` (FK `ON DELETE SET NULL`) + `selling_price_override` (nullable). **Giá bán hiệu lực = override khi override KHÁC NULL, ngược lại = `default_selling_price`**. Override `0` là giá hợp lệ, khác hẳn `NULL` — cấm mọi truthy check; logic duy nhất nằm ở `lib/printing/lab-pricing.ts` (`resolveLabPrice`, `mapLabPriceRow`). Unique `(lab_id, product_id)` chặn map trùng 1 SKU cho cùng Lab. Dòng chưa map (`product_id IS NULL`) giữ `cost_price` cũ và hiện "chưa map SKU", không tự suy giá.
+**Giá Lab thu** (`lab_services.cost_price`) sửa trong Bảng giá dịch vụ. **Giá Studio bán khách** (`print_products.default_selling_price`) sửa trong Danh mục SKU; dùng chung mọi Lab gắn cùng SKU. `product_id` nối hai bảng; unique `(lab_id, product_id)` chặn trùng SKU trong Lab. Không suy giá bán từ chi phí. `selling_price_override` giữ để đối chiếu, không chỉnh từ app; dòng có dữ liệu cũ không báo giá. Quy tắc hiển thị tại `lib/printing/lab-pricing.ts`.
 
-Đọc/ghi giá: `getPrintProducts`, `getLabProductPrices` (queries) và `upsertPrintProduct`, `upsertLabProductPrice` (mutations) — gate `withPrintingAccess`; lớp siết cuối là RLS `admin|manager` của `labs`/`lab_services`/`print_products`. Ghi giá dùng `updated_at` làm token lạc quan, 0 dòng cập nhật → báo xung đột. Audit do trigger DB (`audit_print_products`, `audit_lab_services`) ghi `old_data`/`new_data` nguyên dòng nên phân biệt được `0` và `NULL`.
+Đọc: `getPrintProducts`, `getLabProductPrices`. Ghi: `updateLabService`, `linkLabServiceSku`, `upsertPrintProduct`, `updatePrintProductPrice`. `withPrintingAccess` giữ quyền app admin/manager qua service role; RLS không đổi. Audit SKU dùng trigger `audit_print_products`; gắn SKU audit cùng giao dịch; thêm/sửa/xóa dịch vụ audit app, chưa nguyên tử.
 
-**Không** snapshot giá bán vào `printing_orders.items`, không đổi `total_amount`, không tự tạo phiếu thu. `total_amount` vẫn là cam kết trả Lab (ADR-014). Rollback flag: `NEXT_PUBLIC_LAB_CATALOG=0` (ẩn UI + chặn 2 action ghi), dữ liệu catalog giữ nguyên.
+**Không** snapshot giá bán vào `printing_orders.items`, không đổi `total_amount`, không tự tạo phiếu thu. `total_amount` vẫn là cam kết trả Lab (ADR-014). Flag `NEXT_PUBLIC_LAB_CATALOG=0` ẩn tra giá và chặn ghi SKU/mapping; vẫn quản lý được giá Lab thu. Dữ liệu catalog giữ nguyên.
 
 ## Kỹ thuật
 

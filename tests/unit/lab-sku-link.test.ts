@@ -1,13 +1,25 @@
-import { linkLabServiceSku } from "@/app/actions/lab-mutations";
+import { linkLabServiceSku, updateLabService, updatePrintProductPrice } from "@/app/actions/lab-mutations";
 import { filterPrintProducts } from "@/lib/printing/lab-pricing";
 
 const mockRpc = jest.fn();
+const mockWrite = jest.fn();
+const mockResult = jest.fn();
+const mockEq = jest.fn();
+const mockIs = jest.fn();
+const mockAudit = jest.fn();
 const mockRevalidate = jest.fn();
 jest.mock("next/cache", () => ({ revalidatePath: (...args: unknown[]) => mockRevalidate(...args) }));
-jest.mock("@/lib/audit", () => ({}));
+jest.mock("@/lib/audit", () => ({ writeAuditLog: (...args: unknown[]) => mockAudit(...args) }));
 jest.mock("@/lib/auth_utils", () => ({
-  withPrintingAccess: async (action: (client: { rpc: typeof mockRpc }, userId: string) => Promise<unknown>) => {
-    try { return { success: true, data: await action({ rpc: mockRpc }, "verified-actor") }; }
+  withPrintingAccess: async (action: (client: { rpc: typeof mockRpc; from: (table: string) => unknown }, userId: string) => Promise<unknown>) => {
+    const from = (table: string) => {
+      const query = { update: (patch: unknown) => { mockWrite(table, patch); return query; }, select: () => query,
+        eq: (...args: unknown[]) => { mockEq(...args); return query; }, is: (...args: unknown[]) => { mockIs(...args); return query; },
+        maybeSingle: () => mockResult(table),
+      };
+      return query;
+    };
+    try { return { success: true, data: await action({ rpc: mockRpc, from }, "verified-actor") }; }
     catch (error) { return { success: false, error: (error as Error).message }; }
   },
 }));
@@ -21,7 +33,10 @@ const draft = {
   mode: "new", sku: "LUA-13X18", name: "Ảnh lụa", specification: "13 × 18 cm", unit: "tấm", default_selling_price: 0,
 };
 
-beforeEach(() => jest.resetAllMocks());
+beforeEach(() => {
+  jest.resetAllMocks();
+  mockResult.mockResolvedValue({ data: { id: base.service_id, unit: "tấm", specification: "13 × 18 cm" }, error: null });
+});
 
 it("tạo và gắn qua đúng một RPC, giá 0 hợp lệ, không gửi giá vốn hay actor từ client", async () => {
   mockRpc.mockResolvedValue({ data: "new-id", error: null });
@@ -47,11 +62,38 @@ it.each([{ unit: "" }, { specification: " " }, { default_selling_price: "" }, { 
   expect(mockRpc).not.toHaveBeenCalled();
 });
 
+it("không gọi RPC ghi đè khi dịch vụ còn giá riêng cũ", async () => {
+  mockResult.mockResolvedValueOnce({ data: null, error: null });
+  await expect(linkLabServiceSku({ ...base, product: draft })).resolves.toMatchObject({ success: false, error: expect.stringContaining("đối chiếu") });
+  expect(mockIs).toHaveBeenCalledWith("selling_price_override", null);
+  expect(mockRpc).not.toHaveBeenCalled();
+});
+
 it("mã trùng không tự gắn và không báo thành công", async () => {
   mockRpc.mockResolvedValue({ data: null, error: { code: "23505" } });
   await expect(linkLabServiceSku({ ...base, product: draft })).resolves.toMatchObject({ success: false, error: expect.stringContaining("Mã SKU đã tồn tại") });
   expect(mockRpc).toHaveBeenCalledTimes(1);
   expect(mockRevalidate).not.toHaveBeenCalled();
+});
+
+it("sửa giá Lab không ghi catalog, mapping hay override; từ chối phiên bản cũ", async () => {
+  const edit = { lab_id: base.lab_id, id: base.service_id, item_name: "Ảnh lụa", cost_price: 3100, expected_updated_at: base.expected_updated_at };
+  mockResult.mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: { id: base.service_id }, error: null });
+  await expect(updateLabService(edit)).resolves.toMatchObject({ success: false, error: expect.stringContaining("đã thay đổi") });
+  expect(mockAudit).not.toHaveBeenCalled();
+  await expect(updateLabService(edit)).resolves.toMatchObject({ success: true });
+  expect(mockWrite).toHaveBeenLastCalledWith("lab_services", { item_name: "Ảnh lụa", cost_price: 3100 });
+  expect(mockEq).toHaveBeenCalledWith("lab_id", base.lab_id);
+  expect(mockEq).toHaveBeenCalledWith("updated_at", base.expected_updated_at);
+  expect(mockAudit).toHaveBeenCalledWith(expect.objectContaining({ recordId: base.service_id, newData: { item_name: "Ảnh lụa", cost_price: 3100 } }));
+});
+
+it("sửa giá Studio chỉ ghi giá catalog; khóa cả phiên bản NULL", async () => {
+  mockResult.mockResolvedValue({ data: { id: base.service_id }, error: null });
+  await expect(updatePrintProductPrice({ id: base.service_id, expected_updated_at: null, default_selling_price: 12000 })).resolves.toMatchObject({ success: true });
+  expect(mockWrite).toHaveBeenCalledTimes(1);
+  expect(mockWrite).toHaveBeenCalledWith("print_products", { default_selling_price: 12000, updated_by: "verified-actor" });
+  expect(mockIs).toHaveBeenCalledWith("updated_at", null);
 });
 
 it("tìm theo kích thước và tên, không nhầm 3x18 với 13x18", () => {

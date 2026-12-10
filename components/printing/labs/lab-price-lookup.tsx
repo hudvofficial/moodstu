@@ -1,482 +1,259 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import useSWR from "swr";
-import { Loader2, PackageSearch, Pencil, Plus, Search, Undo2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { PackageSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CurrencyInput } from "@/components/ui/currency-input";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { SelectForm } from "@/components/ui/select/SelectForm";
 import { TabsFilter } from "@/components/ui/tabs-filter";
 import { EmptyState } from "@/components/ui/ux-states";
 import { getLabProductPrices } from "@/app/actions/lab-queries";
-import {
-  upsertLabProductPrice,
-  upsertPrintProduct,
-} from "@/app/actions/lab-mutations";
-import { filterLabPrices, PRICE_SOURCE_LABELS } from "@/lib/printing/lab-pricing";
-import LabSkuLinkEditor, { useSkuCatalog } from "./lab-sku-link-editor";
+import { createLabService, deleteLabService, updateLabService, updatePrintProductPrice, upsertPrintProduct } from "@/app/actions/lab-mutations";
+import { filterLabPrices, filterPrintProducts, labSaleLabel, parseVndInput } from "@/lib/printing/lab-pricing";
 import { toast } from "@/lib/toast-utils";
-import { cn, formatVnd } from "@/lib/utils";
-import type { LabProductPrice, LabOption, PrintProduct } from "@/types/printing";
+import { formatVnd } from "@/lib/utils";
+import type { LabOption, LabProductPrice, PrintProduct } from "@/types/printing";
+import { emptySkuDraft, LabMoneyField, SkuFields } from "./lab-price-fields";
+import LabSkuLinkEditor, { useSkuCatalog } from "./lab-sku-link-editor";
 
-interface Props {
-  isOpen: boolean;
-  onClose: () => void;
-  labs: LabOption[];
-  initialLabId?: string;
-}
+const catalogEnabled = process.env.NEXT_PUBLIC_LAB_CATALOG !== "0";
 
-type TabValue = "lookup" | "catalog";
+type Result = { success: true } | { success: false; error: string };
+type Save = (write: () => Promise<Result>, done: () => Promise<void>) => Promise<void>;
 
-const SOURCE_BADGE: Record<
-  LabProductPrice["priceSource"],
-  "primary" | "neutral" | "warning"
-> = {
-  override: "primary",
-  default: "neutral",
-  unmapped: "warning",
-};
-
-function PriceRow({
-  row,
-  onSaved,
-  linking,
-  onLink,
-  onCancelLink,
-  canLink,
-  onLinkSaving,
-}: {
-  row: LabProductPrice;
-  onSaved: () => Promise<void> | void;
-  linking: boolean;
-  onLink: () => void;
-  onCancelLink: () => void;
-  canLink: boolean;
-  onLinkSaving: (saving: boolean) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [cost, setCost] = useState(row.costPrice);
-  const [override, setOverride] = useState<number>(row.sellingPriceOverride ?? 0);
+function useRowSave(onSaving: (saving: boolean) => void) {
   const [saving, setSaving] = useState(false);
-
-  const hasOverride =
-    row.sellingPriceOverride !== null && row.sellingPriceOverride !== undefined;
-
-  const submit = async (nextOverride: number | null) => {
+  const [error, setError] = useState("");
+  const save: Save = async (write, done) => {
+    if (saving) return;
     setSaving(true);
+    onSaving(true);
+    setError("");
     try {
-      const result = await upsertLabProductPrice({
-        id: row.labServiceId,
-        lab_id: row.labId,
-        product_id: row.productId,
-        cost_price: cost,
-        selling_price_override: nextOverride,
-        expected_updated_at: row.updatedAt ?? undefined,
-      });
-
-      if (!result.success) {
-        toast(result.error, "error");
-        return;
-      }
-
-      toast("Đã lưu giá", "success");
-      setEditing(false);
-      await Promise.resolve(onSaved());
+      const result = await write();
+      if (!result.success) { setError(result.error); return; }
+      await done();
+    } catch {
+      setError("Không xác nhận được kết quả. Hãy tải lại trước khi thử lại.");
     } finally {
       setSaving(false);
+      onSaving(false);
     }
   };
+  return { save, error, saving };
+}
+
+function ServiceForm({ row, labId, onCancel, onSaved, onSaving }: {
+  row?: LabProductPrice; labId: string; onCancel: () => void; onSaved: () => Promise<void>; onSaving: (saving: boolean) => void;
+}) {
+  const id = useId();
+  const [version] = useState(row?.updatedAt ?? null);
+  const [name, setName] = useState(row?.itemName ?? "");
+  const [cost, setCost] = useState(String(row?.costPrice ?? ""));
+  const [sku, setSku] = useState("keep");
+  const catalog = useSkuCatalog(catalogEnabled && !!row?.productId && row.sellingPriceOverride === null);
+  const { save, saving, error } = useRowSave(onSaving);
+  const amount = parseVndInput(cost);
+  const chosen = catalog.data?.find((entry) => entry.id === sku);
+  const validMapping = sku === "keep" || sku === "unlink" || (!catalog.error && !!chosen?.active && !!chosen.unit?.trim() && !!chosen.specification?.trim());
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (amount === undefined || !name.trim() || !validMapping) return;
+    const values = { lab_id: labId, item_name: name, cost_price: amount };
+    void save(() => row ? updateLabService({ ...values, id: row.labServiceId, expected_updated_at: version,
+      ...(sku === "keep" ? {} : { product_id: sku === "unlink" ? null : sku }),
+    }) : createLabService(values), onSaved);
+  }
 
   return (
-    <div className="rounded-xl border border-border bg-bg-card p-3">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-body-sm font-semibold text-text-primary">
-            {row.productName ?? row.itemName}
-          </p>
-          <p className="truncate text-micro text-text-muted">
-            {row.sku ? `SKU ${row.sku}` : "Chưa map SKU"}
-          </p>
-        </div>
-        <Badge variant={SOURCE_BADGE[row.priceSource]} className="shrink-0">
-          {PRICE_SOURCE_LABELS[row.priceSource]}
-        </Badge>
-      </div>
-
-      <div className="mt-2 grid grid-cols-2 gap-2 text-body-sm sm:grid-cols-3">
-        <div>
-          <p className="text-micro text-text-muted">Giá bán</p>
-          <p className="font-semibold tabular-nums text-text-primary">
-            {row.effectiveSellingPrice === null
-              ? "—"
-              : formatVnd(row.effectiveSellingPrice)}
-            {row.effectiveSellingPrice !== null && row.unit && ` / ${row.unit}`}
-          </p>
-        </div>
-        <div>
-          <p className="text-micro text-text-muted">Cost lab</p>
-          <p className="font-semibold tabular-nums text-text-primary">
-            {formatVnd(row.costPrice)}
-          </p>
-        </div>
-        <div className="col-span-2 sm:col-span-1">
-          <p className="text-micro text-text-muted">Chênh lệch</p>
-          <p
-            className={cn(
-              "font-semibold tabular-nums",
-              row.margin === null
-                ? "text-text-muted"
-                : row.margin >= 0
-                  ? "text-success"
-                  : "text-error",
-            )}
-          >
-            {row.margin === null ? "—" : formatVnd(row.margin)}
-          </p>
-        </div>
-      </div>
-
-      {linking ? (
-        <LabSkuLinkEditor row={row} onCancel={onCancelLink} onSaving={onLinkSaving} onSaved={async () => {
-          toast("Đã gắn SKU", "success");
-          await onSaved();
-          onCancelLink();
-        }} />
-      ) : !row.productId && process.env.NEXT_PUBLIC_LAB_CATALOG !== "0" ? (
-        <Button type="button" size="sm" variant="outline" className="mt-2" onClick={onLink} disabled={!canLink}>
-          Gắn SKU
-        </Button>
-      ) : editing ? (
-        <div className="mt-3 space-y-2 border-t border-border pt-3">
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div>
-              <label className="label-base">Cost lab</label>
-              <CurrencyInput value={cost} onChange={setCost} className="h-10" />
-            </div>
-            <div>
-              <label className="label-base">Giá bán riêng</label>
-              <CurrencyInput
-                value={override}
-                onChange={setOverride}
-                className="h-10"
-                disabled={!row.productId}
-              />
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              disabled={saving}
-              onClick={() => submit(override)}
-            >
-              {saving ? "Đang lưu..." : "Lưu"}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={saving || !hasOverride}
-              onClick={() => submit(null)}
-            >
-              <Undo2 className="h-4 w-4" />
-              Về giá mặc định
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setEditing(false)}
-            >
-              Hủy
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="mt-2 gap-2"
-          onClick={() => {
-            setCost(row.costPrice);
-            setOverride(row.sellingPriceOverride ?? 0);
-            setEditing(true);
-          }}
-        >
-          <Pencil className="h-4 w-4" />
-          Sửa giá
-        </Button>
+    <form aria-label={row ? `Sửa dịch vụ ${row.itemName}` : "Thêm dịch vụ Lab"} onSubmit={submit} className="space-y-2 rounded-lg border border-border p-3">
+      <label htmlFor={id} className="label-base">Tên dịch vụ theo Lab</label>
+      <Input id={id} value={name} disabled={saving} required maxLength={255} onChange={(event) => setName(event.target.value)} />
+      <LabMoneyField label="Giá Lab thu" value={cost} onChange={setCost} disabled={saving} />
+      {catalogEnabled && row?.productId && row.sellingPriceOverride === null && (
+        <>
+          <SelectForm label="SKU liên kết" value={sku} onChange={setSku} disabled={saving} options={[
+            { value: "keep", label: `Giữ ${row.sku ?? "SKU hiện tại"}` },
+            { value: "unlink", label: "Bỏ liên kết SKU" },
+            ...(catalog.error ? [] : (catalog.data ?? []).filter((p) => p.active && p.id !== row.productId && p.unit?.trim() && p.specification?.trim()).map((p) => ({ value: p.id, label: `${p.sku} · ${p.name} · ${p.specification} / ${p.unit}` }))),
+          ]} />
+          {catalog.error && <p className="text-body-sm">Không tải được SKU thay thế.</p>}
+          {chosen && <label key={`${sku}-${chosen.updated_at}`} className="flex min-h-11 items-center gap-2 text-body-sm"><Checkbox required className="focus-visible:ring-2 checked:bg-primary!" disabled={saving} /> Dịch vụ khớp quy cách, vật liệu, hoàn thiện; giá Lab thu tính theo {chosen.unit}.</label>}
+          {sku === "unlink" && <p className="text-body-sm">Dịch vụ sẽ không có giá bán cho đến khi gắn lại SKU.</p>}
+        </>
       )}
-    </div>
+      {error && <p role="alert" className="text-body-sm text-error">{error}</p>}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={saving || amount === undefined || !name.trim() || !validMapping}>{saving ? "Đang lưu…" : "Lưu dịch vụ"}</Button>
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={saving}>Hủy</Button>
+      </div>
+    </form>
   );
 }
 
-function CatalogTab({
-  products,
-  loading,
-  onSaved,
-}: {
-  products: PrintProduct[];
-  loading: boolean;
-  onSaved: () => Promise<void> | void;
+function ServiceRow({ row, editor, onEdit, disabled, onSaving, onSaved }: {
+  row: LabProductPrice; editor?: "cost" | "sku"; onEdit: (mode?: "cost" | "sku") => void;
+  disabled: boolean; onSaving: (saving: boolean) => void; onSaved: () => Promise<void>;
 }) {
-  const [form, setForm] = useState({
-    sku: "",
-    name: "",
-    specification: "",
-    default_price: 0,
-  });
-  const [saving, setSaving] = useState(false);
+  const [deleteRow, setDeleteRow] = useState<LabProductPrice>();
+  const { save, saving, error } = useRowSave(onSaving);
+  return (
+    <article className="space-y-3 rounded-xl border border-border bg-bg-card p-3">
+      <div>
+        <h3 className="text-body-sm font-semibold wrap-anywhere">{row.itemName}</h3>
+        <p className="text-body-sm text-text-secondary wrap-anywhere">{row.sku ? [row.sku, row.specification, row.unit].filter(Boolean).join(" · ") : "Chưa gắn SKU"}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 text-body-sm wrap-anywhere">
+        <p>Giá Lab thu <strong className="block tabular-nums">{row.costPrice === null ? "Chưa có giá Lab" : `${formatVnd(row.costPrice)}${row.unit ? ` / ${row.unit}` : ""}`}</strong></p>
+        <p>Giá Studio bán khách <strong className="block tabular-nums">{labSaleLabel(row)}{row.effectiveSellingPrice !== null && row.unit ? ` / ${row.unit}` : ""}</strong></p>
+      </div>
+      {editor === "cost" ? <ServiceForm row={row} labId={row.labId} onCancel={() => onEdit()} onSaved={onSaved} onSaving={onSaving} />
+        : editor === "sku" ? <LabSkuLinkEditor row={row} onCancel={() => onEdit()} onSaved={onSaved} onSaving={onSaving} />
+        : <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => onEdit("cost")} disabled={disabled}>Sửa dịch vụ</Button>
+            {catalogEnabled && !row.productId && row.sellingPriceOverride === null && <Button variant="outline" size="sm" onClick={() => onEdit("sku")} disabled={disabled}>Gắn SKU</Button>}
+            <Button variant="ghost" size="sm" onClick={() => setDeleteRow(row)} disabled={disabled || row.sellingPriceOverride !== null}>Xóa dịch vụ</Button>
+          </div>}
+      {error && <p role="alert" className="text-body-sm text-error">{error}</p>}
+      <ConfirmDialog isOpen={!!deleteRow} onClose={() => { if (!saving) setDeleteRow(undefined); }} onConfirm={() => {
+        if (!deleteRow) return;
+        void save(() => deleteLabService({ id: deleteRow.labServiceId, lab_id: deleteRow.labId, expected_updated_at: deleteRow.updatedAt }), onSaved);
+        setDeleteRow(undefined);
+      }} title="Xóa dịch vụ Lab" message={`Xóa ${deleteRow?.itemName ?? ""} khỏi bảng Lab? Không xóa SKU hay đơn đã tạo.`} confirmLabel="Xóa dịch vụ" />
+    </article>
+  );
+}
 
-  const submit = async () => {
-    setSaving(true);
-    try {
-      const result = await upsertPrintProduct({
-        id: null,
-        sku: form.sku,
-        name: form.name,
-        category: null,
-        specification: form.specification || null,
-        unit: null,
-        default_selling_price: form.default_price,
-        active: true,
-      });
-
-      if (!result.success) {
-        toast(result.error, "error");
-        return;
-      }
-
-      toast("Đã thêm SKU", "success");
-      setForm({ sku: "", name: "", specification: "", default_price: 0 });
-      await Promise.resolve(onSaved());
-    } finally {
-      setSaving(false);
-    }
+function CatalogTab({ products, onSaved, onSaving }: { products: PrintProduct[]; onSaved: () => Promise<void>; onSaving: (saving: boolean) => void }) {
+  const [draft, setDraft] = useState(emptySkuDraft);
+  const [search, setSearch] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<PrintProduct>();
+  const [price, setPrice] = useState("");
+  const { save, saving, error } = useRowSave(onSaving);
+  const amount = parseVndInput(creating ? draft.price : price);
+  const complete = !!(draft.sku.trim() && draft.name.trim() && draft.specification.trim() && draft.unit.trim());
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (amount === undefined || (creating && !complete) || (!creating && !editing)) return;
+    const { sku, name, specification, unit } = draft;
+    const target = editing;
+    void save(() => target ? updatePrintProductPrice({ id: target.id, expected_updated_at: target.updated_at ?? null, default_selling_price: amount })
+      : upsertPrintProduct({ sku, name, specification, unit, default_selling_price: amount }), async () => {
+      setCreating(false); setEditing(undefined); setDraft(emptySkuDraft);
+      await onSaved();
+    });
   };
+
+  const form = (
+    <form aria-label={creating ? "Thêm SKU" : "Sửa giá bán SKU"} onSubmit={submit} className="space-y-2 rounded-lg border border-border p-3">
+      {creating ? <SkuFields draft={draft} onChange={setDraft} disabled={saving} />
+        : <LabMoneyField autoFocus label="Giá mới" value={price} onChange={setPrice} disabled={saving} />}
+      {editing && <p className="text-body-sm text-text-secondary">Giá mới tính theo {editing.unit}, áp dụng tại mọi Lab dùng SKU này. Không đổi đơn đã tạo.</p>}
+      {error && <p role="alert" className="text-body-sm text-error">{error}</p>}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={saving || amount === undefined || (creating && !complete)}>{saving ? "Đang lưu…" : creating ? "Lưu SKU" : "Lưu giá bán"}</Button>
+        <Button type="button" variant="ghost" onClick={() => { setCreating(false); setEditing(undefined); }} disabled={saving}>Hủy</Button>
+      </div>
+    </form>
+  );
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-border bg-bg-card p-3">
-        <h4 className="section-heading mb-2">Thêm SKU</h4>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <div>
-            <label className="label-base">Mã SKU</label>
-            <Input
-              value={form.sku}
-              onChange={(e) => setForm((p) => ({ ...p, sku: e.target.value }))}
-              placeholder="ALB-20X30"
-              className="h-10"
-            />
-          </div>
-          <div>
-            <label className="label-base">Tên sản phẩm</label>
-            <Input
-              value={form.name}
-              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-              placeholder="Album 20x30"
-              className="h-10"
-            />
-          </div>
-          <div>
-            <label className="label-base">Quy cách</label>
-            <Input
-              value={form.specification}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, specification: e.target.value }))
-              }
-              placeholder="20x30 cm"
-              className="h-10"
-            />
-          </div>
-          <div>
-            <label className="label-base">Giá bán mặc định</label>
-            <CurrencyInput
-              value={form.default_price}
-              onChange={(value) =>
-                setForm((p) => ({ ...p, default_price: value }))
-              }
-              className="h-10"
-            />
-          </div>
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          className="mt-2 gap-2"
-          disabled={saving || !form.sku.trim() || !form.name.trim()}
-          onClick={submit}
-        >
-          <Plus className="h-4 w-4" />
-          {saving ? "Đang lưu..." : "Thêm SKU"}
-        </Button>
+      <p className="text-body-sm text-text-secondary">Một giá Studio bán khách cho mỗi SKU, dùng chung ở mọi Lab.</p>
+      <div className="flex items-center gap-2">
+        <Input type="search" aria-label="Tìm SKU" placeholder="Tìm mã, tên, quy cách" value={search} disabled={saving || !!editing} onChange={(event) => setSearch(event.target.value)} />
+        <Button variant="outline" className="shrink-0" onClick={() => { setCreating(true); setEditing(undefined); }} disabled={saving}>Thêm SKU</Button>
       </div>
-
-      {loading ? (
-        <div className="flex justify-center py-8">
-          <Loader2 className="h-5 w-5 animate-spin text-text-muted" />
-        </div>
-      ) : products.length === 0 ? (
-        <EmptyState
-          icon={PackageSearch}
-          title="Chưa có SKU"
-          description="Thêm SKU đầu tiên để Lab có thể map giá bán."
-          compact
-        />
-      ) : (
-        <ul className="space-y-2">
-          {products.map((product) => (
-            <li
-              key={product.id}
-              className="flex items-center justify-between gap-2 rounded-xl border border-border bg-bg-card p-3"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-body-sm font-semibold text-text-primary">
-                  {product.name}
-                </p>
-                <p className="truncate text-micro text-text-muted">
-                  {product.sku}
-                  {product.specification ? ` · ${product.specification}` : ""}
-                </p>
-              </div>
-              <span className="shrink-0 text-body-sm font-semibold tabular-nums text-text-primary">
-                {formatVnd(product.default_selling_price)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {creating && form}
+      {products.length === 0 && <p className="text-body-sm text-text-secondary">Chưa có SKU.</p>}
+      {filterPrintProducts(products, search).map((product) => (
+        <article key={product.id} className="space-y-2 rounded-xl border border-border bg-bg-card p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 wrap-anywhere">
+              <h3 className="text-body-sm font-semibold">{product.sku} · {product.name}</h3>
+              <p className="text-body-sm text-text-secondary">{product.specification || "Thiếu quy cách"}</p>
+              <p className="text-body-sm">{!product.active ? "Ngừng bán" : !product.unit?.trim() || !product.specification?.trim() ? "Chưa có giá bán" : `Giá hiện tại: ${formatVnd(product.default_selling_price)} / ${product.unit}`}</p>
+            </div>
+            {editing?.id !== product.id && product.active && product.unit?.trim() && product.specification?.trim() && (
+              <Button size="sm" variant="outline" disabled={saving} onClick={() => {
+                setCreating(false); setEditing(product); setPrice(String(product.default_selling_price));
+              }}>Sửa giá bán</Button>
+            )}
+          </div>
+          {editing?.id === product.id && form}
+        </article>
+      ))}
     </div>
   );
 }
 
-export function LabPriceLookup({
-  isOpen,
-  onClose,
-  labs,
-  initialLabId,
-}: Props) {
-  const [tab, setTab] = useState<TabValue>("lookup");
+export function LabPriceLookup({ isOpen, onClose, labs, initialLabId, onServicesSaved }: {
+  isOpen: boolean; onClose: () => void; labs: LabOption[]; initialLabId?: string; onServicesSaved: () => Promise<void>;
+}) {
+  const [tab, setTab] = useState(initialLabId || !catalogEnabled ? "lookup" : "catalog");
   const [labId, setLabId] = useState(initialLabId ?? labs[0]?.id ?? "");
   const [search, setSearch] = useState("");
-  const [linkingId, setLinkingId] = useState<string>();
-  const [linkSaving, setLinkSaving] = useState(false);
+  const [editor, setEditor] = useState<{ id?: string; mode: "cost" | "sku" }>();
+  const [saving, setSaving] = useState(false);
   const catalog = useSkuCatalog(isOpen && tab === "catalog");
-  const { data, error, mutate } = useSWR(
-    isOpen && labId && tab === "lookup" ? ["lab-manage-prices", labId] as const : null,
-    async ([, id]) => {
-      const result = await getLabProductPrices({ labId: id });
-      if (!result.success) throw new Error(result.error);
-      return result.data;
-    },
-    { keepPreviousData: false, shouldRetryOnError: false },
-  );
-  const rows = filterLabPrices(data ?? [], search);
+  const [priceRevision, setPriceRevision] = useState(0);
+  const { data, error, mutate } = useSWR(isOpen && labId && tab === "lookup" ? ["lab-manage-prices", labId, priceRevision] as const : null, async ([, id]) => {
+    const result = await getLabProductPrices({ labId: id });
+    if (!result.success) throw new Error(result.error);
+    return result.data;
+  }, { keepPreviousData: false, shouldRetryOnError: false });
+  const rows = error ? [] : filterLabPrices(data ?? [], search);
   const loadPrices = () => mutate().catch(() => {});
+  const savedService = async () => {
+    toast("Đã lưu bảng giá dịch vụ", "success");
+    setEditor(undefined);
+    await Promise.all([loadPrices(), onServicesSaved().catch(() => {})]);
+  };
 
   useEffect(() => {
-    if (isOpen) {
-      setLabId(initialLabId ?? labs[0]?.id ?? "");
-      setLinkingId(undefined);
-      setSearch("");
-      setTab("lookup");
-    }
-    // Reset on drawer open or an explicit preselected Lab, not on list revalidation.
+    if (!isOpen) return;
+    setTab(initialLabId || !catalogEnabled ? "lookup" : "catalog");
+    setLabId(initialLabId ?? labs[0]?.id ?? "");
+    setSearch("");
+    setEditor(undefined);
+    // Không reset bộ lọc khi danh sách Lab được làm mới sau lưu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialLabId]);
 
   return (
-    <Drawer isOpen={isOpen} onClose={() => { if (!linkSaving) onClose(); }} title="Bảng giá dịch vụ" size="lg">
+    <Drawer isOpen={isOpen} onClose={() => { if (!saving) onClose(); }} title={tab === "catalog" ? "Danh mục SKU" : "Bảng giá dịch vụ"} size="lg">
       <div className="space-y-3">
-        <TabsFilter
-          tabs={[
-            { value: "lookup", label: "Dịch vụ Lab" },
-            { value: "catalog", label: "Danh mục SKU" },
-          ]}
-          activeTab={tab}
-          onChange={(value) => { if (!linkSaving) { setLinkingId(undefined); setTab(value as TabValue); } }}
-        />
-
+        {catalogEnabled && <TabsFilter tabs={[{ value: "lookup", label: "Dịch vụ Lab" }, { value: "catalog", label: "Danh mục SKU" }]} activeTab={tab} onChange={(value) => { if (!saving) { setEditor(undefined); setTab(value); } }} />}
         {tab === "lookup" ? (
           <>
-            <SelectForm
-              label="Chọn Lab"
-              disabled={linkSaving}
-              value={labId}
-              onChange={(id) => { setLinkingId(undefined); setLabId(id); }}
-              options={labs.map((lab) => ({
-                value: lab.id,
-                label: lab.lab_name,
-              }))}
-              placeholder="Chọn lab để tra giá"
-            />
-
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-              <Input
-                value={search}
-                onChange={(event) => { setLinkingId(undefined); setSearch(event.target.value); }}
-                disabled={linkSaving}
-                placeholder="Tìm theo SKU, kích thước hoặc dịch vụ"
-                className="h-10 pl-9"
-                aria-label="Tìm SKU hoặc dịch vụ"
-              />
+            <SelectForm label="Chọn Lab" disabled={saving} value={labId} onChange={(id) => { setEditor(undefined); setLabId(id); }} options={labs.map((lab) => ({ value: lab.id, label: lab.lab_name }))} />
+            <p className="text-body-sm text-text-secondary">Giá Lab thu là chi phí Studio trả Lab. Đổi giá bán trong Danh mục SKU.</p>
+            <div className="flex items-center gap-2">
+              <Input type="search" aria-label="Tìm SKU hoặc dịch vụ" placeholder="Tìm SKU, kích thước hoặc dịch vụ" value={search} disabled={saving} onChange={(event) => { setEditor(undefined); setSearch(event.target.value); }} />
+              <Button className="shrink-0" disabled={!labId || saving} onClick={() => setEditor({ mode: "cost" })}>Thêm dịch vụ</Button>
             </div>
-
-            {!labId ? (
-              <EmptyState
-                icon={PackageSearch}
-                title="Chưa chọn Lab"
-                description="Chọn một Lab để xem bảng giá."
-                compact
-              />
-            ) : !data && !error ? (
-              <div className="flex justify-center py-8">
-                <Loader2 className="h-5 w-5 animate-spin text-text-muted" />
-              </div>
-            ) : error ? (
-              <EmptyState
-                icon={PackageSearch}
-                title="Không tải được bảng giá"
-                description={error.message}
-                actionLabel="Thử lại"
-                onAction={() => void loadPrices()}
-                compact
-              />
-            ) : rows.length === 0 ? (
-              <EmptyState
-                icon={PackageSearch}
-                title="Chưa có giá"
-                description="Lab này chưa có dòng giá nào khớp tìm kiếm."
-                compact
-              />
-            ) : (
-              <div className="space-y-2">
-                {rows.map((row) => (
-                  <PriceRow
-                    key={`${labId}:${row.labServiceId}`}
-                    row={row}
-                    linking={linkingId === row.labServiceId}
-                    canLink={!linkSaving}
-                    onLink={() => setLinkingId(row.labServiceId)}
-                    onLinkSaving={setLinkSaving}
-                    onCancelLink={() => setLinkingId(undefined)}
-                    onSaved={async () => { await loadPrices(); }}
-                  />
-                ))}
-              </div>
-            )}
+            {editor && !editor.id && <ServiceForm labId={labId} onCancel={() => setEditor(undefined)} onSaved={async () => { setSearch(""); await savedService(); }} onSaving={setSaving} />}
+            {!labId ? <p>Chọn Lab để xem bảng giá.</p>
+              : error ? <EmptyState icon={PackageSearch} title="Không tải được bảng giá" description="Hãy thử tải lại." actionLabel="Thử lại" onAction={() => void loadPrices()} compact />
+              : !data && <p role="status">Đang tải bảng giá…</p>}
+            {data && !error && !rows.length && <p className="text-body-sm text-text-secondary">{search ? "Không tìm thấy dịch vụ phù hợp." : "Lab chưa có dịch vụ."}</p>}
+            {rows.map((row) => <ServiceRow key={row.labServiceId} row={row} editor={editor?.id === row.labServiceId ? editor.mode : undefined}
+              onEdit={(mode) => setEditor(mode ? { id: row.labServiceId, mode } : undefined)} disabled={saving} onSaving={setSaving} onSaved={savedService} />)}
           </>
-        ) : (
-          catalog.error ? (
-            <EmptyState icon={PackageSearch} title="Không tải được danh mục SKU" description="Thử tải lại danh mục." actionLabel="Thử lại" onAction={() => void catalog.mutate().catch(() => {})} compact />
-          ) : (
-            <CatalogTab products={catalog.data ?? []} loading={!catalog.data} onSaved={async () => { await catalog.mutate().catch(() => {}); }} />
-          )
+        ) : catalog.error && !catalog.data ? (
+          <EmptyState icon={PackageSearch} title="Không tải được danh mục SKU" description="Hãy thử tải lại." actionLabel="Thử lại" onAction={() => void catalog.mutate().catch(() => {})} compact />
+        ) : !catalog.data ? <p role="status">Đang tải SKU…</p> : (
+          <CatalogTab products={catalog.data} onSaving={setSaving} onSaved={async () => {
+            toast("Đã lưu giá Studio bán khách", "success");
+            setPriceRevision((revision) => revision + 1);
+            await catalog.mutate().catch(() => {});
+          }} />
         )}
       </div>
     </Drawer>

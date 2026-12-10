@@ -7,20 +7,9 @@ import { Input } from "@/components/ui/input";
 import { SelectForm } from "@/components/ui/select/SelectForm";
 import { Textarea } from "@/components/ui/textarea";
 import { UnifiedModal } from "@/components/ui/unified-modal";
-import {
-  createLab,
-  createLabService,
-  deleteLab,
-  updateLab,
-  updateLabService,
-  deleteLabService,
-} from "@/app/actions/lab-mutations";
-import { getLabServices } from "@/app/actions/lab-queries";
+import { createLab, deleteLab, updateLab } from "@/app/actions/lab-mutations";
 import { toast } from "@/lib/toast-utils";
 import type { Lab } from "@/types/printing";
-import LabServicesEditor, {
-  type EditableLabService,
-} from "@/components/printing/labs/lab-services-editor";
 
 interface Props {
   isOpen: boolean;
@@ -42,9 +31,7 @@ const STATUS_OPTIONS = [
   { value: "inactive", label: "Tạm dừng" },
 ];
 
-function buildTempId() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
+
 
 function getInitialForm(lab: Lab | null): LabFormState {
   return {
@@ -56,84 +43,7 @@ function getInitialForm(lab: Lab | null): LabFormState {
   };
 }
 
-function getInitialServices(lab: Lab | null): EditableLabService[] {
-  return (lab?.services ?? []).map((service) => ({
-    ...service,
-    tempId: service.id || buildTempId(),
-    cost_price: Number(service.cost_price ?? 0),
-    product_id: service.product_id ?? null,
-    selling_price_override:
-      service.selling_price_override === null ||
-      service.selling_price_override === undefined
-        ? null
-        : Number(service.selling_price_override),
-  }));
-}
 
-async function syncServices(params: {
-  labId: string;
-  initialServices: EditableLabService[];
-  nextServices: EditableLabService[];
-}) {
-  const initialById = new Map(
-    params.initialServices
-      .filter((service) => service.id)
-      .map((service) => [service.id as string, service]),
-  );
-
-  const currentIds = new Set(
-    params.nextServices
-      .filter((service) => service.id)
-      .map((service) => service.id as string),
-  );
-
-  const toCreate = params.nextServices.filter(
-    (service) => !service.id && service.item_name.trim(),
-  );
-  const toUpdate = params.nextServices.filter((service) => {
-    if (!service.id || !service.item_name.trim()) return false;
-    const oldService = initialById.get(service.id);
-    if (!oldService) return false;
-    return (
-      oldService.item_name !== service.item_name ||
-      Number(oldService.cost_price) !== Number(service.cost_price) ||
-      (oldService.product_id ?? null) !== (service.product_id ?? null) ||
-      // NULL khác 0 — so sánh trực tiếp, không dùng truthy (spec §9.7)
-      (oldService.selling_price_override ?? null) !==
-        (service.selling_price_override ?? null)
-    );
-  });
-  const toDelete = params.initialServices.filter(
-    (service) => service.id && !currentIds.has(service.id),
-  );
-
-  const results = await Promise.all([
-    ...toCreate.map((service) =>
-      createLabService({
-        lab_id: params.labId,
-        item_name: service.item_name.trim(),
-        cost_price: Number(service.cost_price || 0),
-        product_id: service.product_id ?? null,
-        selling_price_override: service.selling_price_override ?? null,
-      }),
-    ),
-    ...toUpdate.map((service) =>
-      updateLabService(service.id as string, {
-        item_name: service.item_name.trim(),
-        cost_price: Number(service.cost_price || 0),
-        product_id: service.product_id ?? null,
-        selling_price_override: service.selling_price_override ?? null,
-        expected_updated_at: service.updated_at ?? undefined,
-      }),
-    ),
-    ...toDelete.map((service) => deleteLabService(service.id as string)),
-  ]);
-
-  const failedResult = results.find((result) => !result.success);
-  if (failedResult && !failedResult.success) {
-    throw new Error(failedResult.error);
-  }
-}
 
 export default function LabFormModal({
   isOpen,
@@ -142,52 +52,13 @@ export default function LabFormModal({
   onSaved,
 }: Props) {
   const [form, setForm] = useState<LabFormState>(() => getInitialForm(lab));
-  const [services, setServices] = useState<EditableLabService[]>(
-    getInitialServices(lab),
-  );
-  const [baselineServices, setBaselineServices] = useState<EditableLabService[]>(
-    getInitialServices(lab),
-  );
   const [loading, setLoading] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
-  // Reset form when the modal opens or the target lab changes. Depend only on
-  // `lab?.id` (primitive) to avoid resetting on every realtime update.
   useEffect(() => {
     if (!isOpen) return;
     setForm(getInitialForm(lab));
-    const nextServices = getInitialServices(lab);
-    setServices(nextServices);
-    setBaselineServices(nextServices);
     setConfirmDeleteOpen(false);
-  }, [isOpen, lab?.id]);
-
-  useEffect(() => {
-    if (!isOpen || !lab) return;
-
-    let cancelled = false;
-    getLabServices(lab.id).then((result) => {
-      if (cancelled) return;
-      if (result.success) {
-        const fetchedServices = result.data.map((service) => ({
-          ...service,
-          tempId: service.id || buildTempId(),
-          cost_price: Number(service.cost_price ?? 0),
-          product_id: service.product_id ?? null,
-          selling_price_override:
-            service.selling_price_override === null ||
-            service.selling_price_override === undefined
-              ? null
-              : Number(service.selling_price_override),
-        }));
-        setServices(fetchedServices);
-        setBaselineServices(fetchedServices);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
   }, [isOpen, lab]);
 
   const handleSubmit = async () => {
@@ -196,8 +67,6 @@ export default function LabFormModal({
       return;
     }
 
-    const isEdit = !!lab;
-    const labId = lab?.id;
     const labPayload = {
       ...form,
       lab_name: form.lab_name.trim(),
@@ -205,44 +74,13 @@ export default function LabFormModal({
       phone: form.phone.trim() || null,
       address: form.address.trim() || null,
     };
-    const baseline = baselineServices;
-    const nextServices = services;
-
-    // Đóng drawer NGAY (close + revalidate) — createLab sinh id + syncServices fan-out → không patch.
     setLoading(true);
-    onClose();
     try {
-      if (isEdit && labId) {
-        const result = await updateLab(labId, labPayload);
-
-        if (!result.success) {
-          throw new Error(result.error);
-        }
-
-        await syncServices({
-          labId,
-          initialServices: baseline,
-          nextServices,
-        });
-
-        toast("Cập nhật lab thành công", "success");
-      } else {
-        const result = await createLab(labPayload);
-
-        if (!result.success) {
-          throw new Error(result.error);
-        }
-
-        await syncServices({
-          labId: result.data.id,
-          initialServices: [],
-          nextServices,
-        });
-
-        toast("Tạo lab thành công", "success");
-      }
-
-      await Promise.resolve(onSaved());
+      const result = lab ? await updateLab(lab.id, labPayload) : await createLab(labPayload);
+      if (!result.success) throw new Error(result.error);
+      toast(lab ? "Đã cập nhật Lab" : "Đã tạo Lab. Mở Bảng giá dịch vụ để thêm giá Lab thu.", "success");
+      onClose();
+      void Promise.resolve(onSaved()).catch(() => {});
     } catch (error) {
       toast(
         error instanceof Error ? error.message : "Không thể lưu lab",
@@ -280,7 +118,7 @@ export default function LabFormModal({
     <>
       <UnifiedModal
         isOpen={isOpen}
-        onClose={onClose}
+        onClose={() => { if (!loading) onClose(); }}
         title={lab ? `Sửa lab: ${lab.lab_name}` : "Tạo lab mới"}
         size="2xl"
         footer={
@@ -297,7 +135,7 @@ export default function LabFormModal({
               <div />
             )}
             <div className="flex items-center gap-2">
-              <Button onClick={onClose} variant="ghost">
+              <Button onClick={onClose} variant="ghost" disabled={loading}>
                 Đóng
               </Button>
               <Button
@@ -379,7 +217,7 @@ export default function LabFormModal({
             />
           </div>
 
-          <LabServicesEditor services={services} onChange={setServices} />
+          <p className="text-body-sm text-text-secondary">Thêm hoặc sửa Giá Lab thu tại Bảng giá dịch vụ.</p>
         </div>
       </UnifiedModal>
 

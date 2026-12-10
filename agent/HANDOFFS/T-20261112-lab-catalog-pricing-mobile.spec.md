@@ -184,3 +184,50 @@ Bản vá header đã lên `main` (`d7e1f7a7`). Mục tiêu mới: PO đang ở 
 - Kiểm tra: 39/39 unit, lint, build PWA đạt. PostgreSQL 15 cô lập qua ca ACL, gắn/tạo, chống trùng, lệch phiên bản, lỗi UPDATE/audit rollback sạch và gỡ RPC giữ dữ liệu. Chrome dùng component/CSS thật với API giả ở 390/768/1023/1366px: gắn có sẵn, tạo mới, báo trùng giữ nội dung, tra đúng giá/đơn vị và giữ giá vốn. Chưa chấm 10/10 trước thao tác PC bằng dữ liệu thật.
 - PO đã duyệt phát hành. Migration `supabase/migrations/20261112130000_link_lab_service_sku.sql` đã áp production trước deploy app. Backup gitignored tại `supabase/backups/20261112_lab_sku_link/`; restore bản ẩn tên trên PostgreSQL cô lập, áp/gỡ RPC giữ nguyên 22 dòng. Production so trước/sau khớp toàn bộ 1 Lab, 22 dịch vụ và 0 SKU. PostgREST: anon bị từ chối; service role có RPC, từ chối tham số không hợp lệ trước khi ghi. `verify:printing` đạt, 4/4 kiểm tra toàn vẹn có 0 lỗi. Không seed hay gắn SKU thật qua script.
 - Rollback app trước, rồi `supabase/rollback/20261112130000_link_lab_service_sku_down.sql`; giữ SKU/mapping/audit đã nhập. Nghiệm thu PC với giá thật sau deploy.
+
+## 10. Rà soát nghiệp vụ sau khi PO nhập SKU thật
+
+**Quyết định:** §10 thay các quy tắc giá bán riêng tại §1/§4. Lab bán dịch vụ in cho Studio; Studio bán sản phẩm cho khách. PO nói “tiến hành” cho phạm vi tách hai nơi sửa giá; chưa duyệt push, migration hay thay quyền.
+
+### 10.1. Nguồn dữ liệu và thao tác đích
+
+| Nghiệp vụ | Nguồn chuẩn | Nhập ở đâu / không làm gì |
+| --- | --- | --- |
+| Sản phẩm khách mua | `print_products`: SKU + vật liệu, quy cách, hoàn thiện, đơn vị bán | Danh mục SKU. Một quy cách bán dùng cùng mã ở mọi Lab đủ điều kiện. Không coi tên giống là đủ để gắn; không ép đổi mã đã dùng trong đợt này. |
+| Giá Studio bán khách | Một giá theo SKU (`default_selling_price` hiện có); đây là giá danh mục, không phải giá đã chốt trên hợp đồng | Danh mục SKU: thêm **Sửa giá bán**, xác nhận rõ số tiền và đơn vị. Tạo SKU tại dòng vẫn được, nhưng giá lưu vào danh mục dùng chung. Không tự tính từ giá Lab. |
+| Giá Lab thu | `lab_services.cost_price` trên dịch vụ Lab; gắn bằng `product_id` sau khi kiểm tra tương đương | Bảng giá dịch vụ của Lab. Sửa giá Lab không sửa giá bán, và ngược lại. Form Sửa Lab quản thông tin; không dựng hai nơi sửa cùng giá. |
+| Tra giá | Giá khách từ SKU; Lab chỉ xác định nơi làm được và giá Lab thu | Chọn Lab khác có thể đổi chi phí hoặc báo **Lab này chưa cung cấp**; không đổi giá khách. Dòng có cost nhưng chưa gắn có nhãn **Chưa có giá bán**. SKU ngừng bán không hiện giá để báo khách. |
+| Đơn gửi Lab | Đơn giá chi phí đã lưu trên từng dòng đơn × số lượng; `printing_orders.total_amount` là cam kết trả Lab | Không ghi lại đơn cũ khi đổi catalog/cost. Không đưa giá bán khách vào đơn Lab. Nếu đổi Lab trước khi lưu, phải xác nhận lại giá Lab; vấn đề này chạm đơn in nên mở riêng. |
+| Công nợ và thu/chi | Phải trả Lab = cam kết còn hiệu lực trừ phân bổ phiếu chi hợp lệ; hợp đồng/thu khách là luồng riêng | Cập nhật danh mục/bảng Lab không tạo hay sửa phiếu thu, phiếu chi, công nợ, hợp đồng. `Giá bán − giá Lab thu` chỉ là chênh lệch cùng đơn vị, không phải lợi nhuận. |
+
+**Đơn vị:** ví dụ `10.000đ/tấm` và `2.700đ/tấm`. Nếu Lab báo theo bộ nhưng Studio bán theo tấm, xác minh số tấm và quy đổi về đúng đơn vị trước khi gắn hoặc so chênh lệch; chưa biết thì không giả định. Giá bỏ trống không được thành `0`; chỉ lưu `0đ` khi người dùng nhập và xác nhận rõ. Dịch vụ chưa có giá khách hợp lệ vẫn được giữ ở bảng Lab.
+
+### 10.2. Phát hiện đã xác minh
+
+- **P0 – Sai giá khi chỉ sửa vốn.** `lab-price-lookup.tsx` khởi tạo ô giá riêng từ `NULL` thành `0`; nút **Lưu** gửi `override=0` cả khi chỉ chỉnh cost. `lab-services-editor.tsx` cũng hiện `0` cho `NULL`, trong khi thẻ ghi đang lấy giá mặc định. Không bấm **Sửa giá → Lưu** để đổi vốn tại màn này trước bản sửa. DB thực tế chưa có override nào; ảnh đúng giá Studio `10.000đ/tấm`, vốn `2.700đ`, dòng đang dùng giá SKU.
+- **P0 – Quyền đọc trực tiếp rộng hơn app.** `withPrintingAccess` chỉ admin/manager; DB `labs`, `lab_services`, `print_products` có `SELECT USING (true)` và authenticated có quyền SELECT (anon không có). Tài khoản đăng nhập ngoài nhóm có khả năng đọc trực tiếp dữ liệu Lab/giá. Kiểm tra phụ thuộc rồi trình duyệt siết quyền trong ticket riêng; không tự đổi RLS khi đang rà.
+- **P1 – Danh mục chưa quản được hết vòng đời giá.** `CatalogTab` chỉ gọi `upsertPrintProduct` với `id:null`; chưa có UI sửa giá SKU dù server action hỗ trợ. Đường tạo SKU cũ khởi tạo `0`, không bắt đơn vị và quy cách; luồng tạo ngay tại dòng đã bắt nhập cả ba. Gộp quy tắc để không còn đường tạo giá 0 do bỏ trống.
+- **P1 – Quá nhiều nơi ghi.** `LabFormModal.syncServices` ghi thông tin Lab rồi ghi nhiều dịch vụ bằng các action độc lập, modal đóng trước kết quả; một lỗi không rollback các dòng đã thành công. RPC gắn SKU mới xử lý nguyên tử cho đúng một dòng. Tách sửa thông tin khỏi lưu giá từng dòng; gắn SKU vẫn dùng RPC. Cũ: `upsertLabProductPrice` cập nhật chỉ lọc `id`, không ràng `lab_id`/`product_id` đã gửi, thiếu audit cho nhánh đó. Production `lab_services` không có trigger audit; audit gắn SKU đã có, các đường cũ không đồng nhất.
+- **P1 – Trạng thái báo giá lệch.** Tra giá nhanh chặn SKU ngừng bán; drawer quản lý vẫn hiển thị số dưới nhãn **Giá bán** cho SKU ngừng bán. Cùng trạng thái/nhãn trên cả hai màn. Chi tiết Lab nhận `services: []` từ `fetchLabsList`, nên bảng xem trước bị ẩn dù đếm có dịch vụ; dùng nút **Bảng giá dịch vụ** làm lối vào duy nhất thay vì nhân đôi dữ liệu.
+- **Theo dõi riêng – Đơn in/công nợ.** Form tạo đơn từ hợp đồng tự điền `cost_price` khi tên khớp, không lấy giá bán, nhưng đổi Lab hoặc gõ tên không khớp có thể giữ đơn giá trước đó; request tải dịch vụ cũ cũng có thể về sau. `fetchLabUnpaidOrders` dùng INNER JOIN hợp đồng/khách nên không liệt kê đơn không hợp đồng nếu có. Hôm rà không có đơn rời; `total_amount` khớp tổng dòng ở mọi đơn chưa xóa, `verify:printing` 4/4 kiểm tra lỗi đều 0. Không sửa đơn/công nợ trong ticket giá.
+
+### 10.3. Thứ tự sửa và nghiệm thu
+
+1. **Chặn sai giá trước:** thống nhất một giá bán/SKU; bỏ điều khiển giá riêng và ngừng ghi từ mọi đường Lab. Trước khi ngừng đọc giá riêng, đo lại production: nếu có bất kỳ override nào phát sinh, dừng và đối chiếu từng dòng; không xóa/reset tự động. Giữ cột cũ, không migration xóa dữ liệu. Hiện 1 Lab hoạt động, 22 dịch vụ, 1 SKU hoạt động gắn 1 dòng, 21 chưa gắn, 0 override, 0 dòng thiếu cost.
+2. **Chốt nơi sửa:** một chỗ sửa giá bán SKU, một chỗ sửa giá Lab; lưu đúng dòng, lỗi giữ nội dung nhập, audit cả hai loại giá. Dùng nhãn **Giá Lab thu** và **Giá Studio bán khách** xuyên suốt. Không mở Excel/giá bậc thang/chiết khấu nếu chưa có nhu cầu thật.
+3. **Kiểm tra trước push:** cùng SKU ở hai Lab, ví dụ cost 2.700/3.100 nhưng đều bán 10.000; đổi cost chỉ đổi chênh lệch; chỉnh giá SKU cập nhật cả hai chỗ tra; trống khác 0; sai quy cách và khác đơn vị không tự gắn; giá đã thay đổi khi đang sửa phải báo tải lại; Lab tạm dừng/SKU ngừng bán/thiếu mapping có trạng thái đúng; giá và đơn vị khớp trên PC/mobile; quyền và audit đúng, đơn/hợp đồng/công nợ giữ nguyên. 39/39 unit cũ xanh chỉ chứng minh hành vi hiện tại, **không** chứng minh thiết kế nghiệp vụ đúng.
+4. **Cổng riêng:** PO xem diff trước push; siết quyền DB hoặc sửa luồng đơn in cần duyệt phạm vi riêng.
+
+### 10.4. Kết quả triển khai local
+
+- **Bảng giá dịch vụ** thêm/sửa/xóa từng dòng, sửa giá Lab hoặc mapping; **Danh mục SKU** sửa giá bán ngay tại dòng SKU. Form Sửa Lab chỉ lưu thông tin. Tạo/gắn SKU tại dịch vụ vẫn một RPC, không sửa giá Lab. Nhập `0` phải xác nhận; ô trống không thể lưu. Gắn SKU yêu cầu xác nhận khớp quy cách và đơn vị; không tự map theo tên.
+- Kiểm tra production chỉ đọc: `0` override, `1` dịch vụ gắn SKU, `0` giá Lab có phần lẻ. Nếu override phát sinh trước phát hành, dừng đối chiếu. App chặn báo giá dòng có override cũ; cột và dữ liệu giữ nguyên. Không migration, không ghi production, không đổi đơn/công nợ/RLS.
+- Audit: giá SKU dùng trigger sẵn; gắn SKU giữ audit nguyên tử trong RPC; sửa dịch vụ chờ audit app có người thực hiện, chưa nguyên tử. Muốn audit Lab bắt buộc cùng giao dịch cần duyệt migration riêng.
+- Kiểm thử: 34/34 unit Labs, ESLint, TypeScript, UTF-8, build + PWA đạt. Chrome fixture 6/6 (375/390/500/768/1023/1366px): đổi giữa hai Lab thấy 2.700/3.100 và cùng giá bán 10.000; ô trống và 0 chưa xác nhận không ghi. PC tạo/gắn một lần lưu thành công; lỗi trùng mã giữ nội dung để sửa. `verify:printing` 4/4 sạch. Full unit 786/799; đúng 13 ca Gallery/Moodie đã tái hiện cùng tên trên HEAD `d5545de1`, ngoài scope Lab.
+
+### 10.5. Cổng phát hành
+
+- Đã phân biệt **Giá hiện tại / Giá mới** khi sửa SKU, tăng độ tương phản số phụ trên màn tra giá. Fixture 25 dòng kiểm focus/blur ô tìm, 390px thấy ít nhất hai dòng, cuộn hết `#main-scroll` không che dòng cuối dưới BottomNav. Đây chưa phải kiểm bàn phím điện thoại thật.
+- Production đọc lại: 22 dịch vụ, 1 gắn SKU, 0 override, 0 thiếu chi phí. SKU `13x18 In lụa`: Lab thu **2.700đ/tấm**, Studio bán **10.000đ/tấm**. 21 dòng chưa gắn không được suy giá bán.
+- Cần tài khoản admin/manager cho 7 ca E2E chỉ đọc (`E2E_LAB_EMAIL`/`E2E_LAB_PASSWORD` chưa có; đều skip). Trên điện thoại thật: mở Tra giá in một chạm, tìm `13x18`, đối chiếu giá/đơn vị, mở/tắt bàn phím, xóa từ khóa rồi cuộn hết. Trên PC: mở đúng SKU, đối chiếu giá hiện tại/giá mới rồi hủy, không đổi giá thật chỉ để test.
+- Chưa push. PO duyệt diff trước phát hành; không migration, không seed, không đổi quyền/đơn/công nợ.

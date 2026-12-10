@@ -57,7 +57,7 @@ test.describe("Lab tra giá — responsive", () => {
       await expect(rows.first()).toBeVisible();
       if (vp.width === 390) {
         // Dòng chỉ có giá vốn không chứng minh được luồng báo giá thực tế.
-        await expect(rows.filter({ hasNotText: /Chưa thiết lập|Ngừng bán/ }).first(), "Cần ít nhất một giá bán thật đã xác nhận SKU").toBeAttached();
+        await expect(lookup.getByTestId("lab-sale-price").first(), "Cần ít nhất một giá bán thật đã xác nhận SKU").toBeAttached();
         const header = page.getByRole("banner");
         await expect(header.getByRole("heading", { name: "Tra giá in", exact: true })).toBeVisible();
         await expect(rows.nth(1)).toBeInViewport({ ratio: 1 });
@@ -79,9 +79,31 @@ test.describe("Lab tra giá — responsive", () => {
       await expect(search).toBeFocused();
       await expect(rows.first()).toBeVisible();
       if (vp.width < 1024) {
+        await search.blur();
+        const bottomNav = page.getByRole("navigation").filter({ visible: true }).last();
+        await expect(bottomNav).toBeVisible();
+        await page.locator("#main-scroll").evaluate((main) => main.scrollTo({ top: main.scrollHeight, behavior: "instant" }));
+        const last = await rows.last().boundingBox();
+        const nav = await bottomNav.boundingBox();
+        expect(last!.y + last!.height).toBeLessThanOrEqual(nav!.y);
         await page.getByRole("link", { name: "Quay lại Xưởng in" }).click();
         await expect(page.getByRole("banner").getByRole("button", { name: "Tìm kiếm", exact: true })).toBeVisible();
       }
     });
   }
+
+  test("PC: phân biệt giá SKU hiện tại và giá mới, không ghi dữ liệu", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await login(page);
+    await page.goto("/printing/labs");
+    await page.getByRole("button", { name: "Danh mục SKU", exact: true }).click();
+    const catalog = page.getByRole("dialog", { name: "Danh mục SKU" });
+    const row = catalog.getByRole("article").filter({ has: page.getByRole("button", { name: "Sửa giá bán", exact: true }) }).first();
+    await expect(row.getByText(/^Giá hiện tại: .+ VND \/ .+$/)).toBeVisible();
+    await row.getByRole("button", { name: "Sửa giá bán", exact: true }).click();
+    const form = row.getByRole("form", { name: "Sửa giá bán SKU" });
+    await expect(form.getByLabel("Giá mới (VND)")).toHaveValue(/^\d+$/);
+    await form.getByRole("button", { name: "Hủy", exact: true }).click();
+    await expect(form).toHaveCount(0);
+  });
 });

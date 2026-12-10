@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import { withPrintingAccess } from "@/lib/auth_utils";
-import { fireAuditLog } from "@/lib/audit";
+import { fireAuditLog, writeAuditLog } from "@/lib/audit";
 import {
   createLabSchema,
   createLabServiceSchema,
@@ -13,7 +13,8 @@ import {
   linkLabServiceSkuSchema,
   updateLabSchema,
   updateLabServiceSchema,
-  upsertLabProductPriceSchema,
+  labServiceVersionSchema,
+  updatePrintProductPriceSchema,
   upsertPrintProductSchema,
 } from "@/lib/validations/lab.schema";
 import type { Lab } from "@/types/printing";
@@ -203,124 +204,54 @@ export async function toggleLabStatus(
   });
 }
 
-export async function createLabService(
-  rawData: unknown,
-): Promise<ActionResult<null>> {
+export async function createLabService(rawData: unknown): Promise<ActionResult<null>> {
   const parsed = createLabServiceSchema.safeParse(rawData);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: parsed.error.issues[0]?.message || "Du lieu khong hop le",
-    };
-  }
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ" };
 
-  return withPrintingAccess(async (supabase: SupabaseClient<Database>) => {
-    const now = new Date().toISOString();
-    const { error } = await supabase.from("lab_services").insert({
-      ...parsed.data,
-      product_id: parsed.data.product_id ?? null,
-      selling_price_override: parsed.data.selling_price_override ?? null,
-      created_at: now,
-      updated_at: now,
-    });
-
-    if (error) {
-      if (error.code === "23505") {
-        throw new Error("Dich vu nay da duoc map vao san pham trong lab");
-      }
-      throw new Error(`Khong the tao dich vu lab: ${error.message}`);
-    }
-
-    fireAuditLog({
-      action: "CREATE",
-      tableName: "lab_services",
-      description: `Them dich vu ${parsed.data.item_name}`,
-      newData: parsed.data as Record<string, unknown>,
-      source: "server_action",
-    });
-
+  return withPrintingAccess(async (supabase, userId) => {
+    const { data, error } = await supabase.from("lab_services").insert(parsed.data).select("id").single();
+    if (error) throw new Error("Không thể thêm dịch vụ Lab.");
+    await writeAuditLog({ action: "CREATE", tableName: "lab_services", recordId: data.id, newData: parsed.data, performedBy: userId });
     revalidatePath("/printing/labs");
     return null;
   });
 }
 
-export async function updateLabService(
-  id: string,
-  rawData: unknown,
-): Promise<ActionResult<null>> {
+export async function updateLabService(rawData: unknown): Promise<ActionResult<null>> {
   const parsed = updateLabServiceSchema.safeParse(rawData);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: parsed.error.issues[0]?.message || "Du lieu khong hop le",
-    };
-  }
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ" };
 
-  return withPrintingAccess(async (supabase: SupabaseClient<Database>) => {
-    // expected_updated_at là token so sánh, không phải cột được ghi.
-    const { expected_updated_at, ...patch } = parsed.data;
-    const nextUpdatedAt = new Date().toISOString();
-    let query = supabase
-      .from("lab_services")
-      .update({
-        ...patch,
-        product_id: patch.product_id ?? null,
-        selling_price_override: patch.selling_price_override ?? null,
-        updated_at: nextUpdatedAt,
-      })
-      .eq("id", id);
-
-    // Spec §9.5: chặn ghi đè âm thầm khi có người khác vừa sửa giá.
-    if (expected_updated_at) {
-      query = query.eq("updated_at", expected_updated_at);
+  return withPrintingAccess(async (supabase, userId) => {
+    const { id, lab_id, expected_updated_at, ...patch } = parsed.data;
+    if (patch.product_id !== undefined && isLabCatalogDisabled()) throw new Error("Tính năng gắn SKU đang tắt.");
+    if (patch.product_id) {
+      const { data, error } = await supabase.from("print_products").select("unit, specification").eq("id", patch.product_id).eq("active", true).is("deleted_at", null).maybeSingle();
+      if (error || !data?.unit?.trim() || !data.specification?.trim()) throw new Error("SKU không còn bán hoặc thiếu quy cách, đơn vị. Hãy chọn lại.");
     }
-
-    const { data, error } = await query.select("id");
-
-    if (error) {
-      if (error.code === "23505") {
-        throw new Error("Dich vu nay da duoc map vao san pham trong lab");
-      }
-      throw new Error(`Khong the cap nhat dich vu lab: ${error.message}`);
-    }
-
-    if (expected_updated_at && (data ?? []).length === 0) {
-      throw new Error(
-        "Bang gia da bi nguoi khac thay doi. Vui long tai lai roi sua lai.",
-      );
-    }
-
-    fireAuditLog({
-      action: "UPDATE",
-      tableName: "lab_services",
-      recordId: id,
-      description: `Cap nhat dich vu ${parsed.data.item_name}`,
-      source: "server_action",
-    });
-
+    const query = supabase.from("lab_services").update(patch).eq("id", id).eq("lab_id", lab_id);
+    if (patch.product_id !== undefined) query.is("selling_price_override", null);
+    const { data, error } = await (expected_updated_at === null ? query.is("updated_at", null) : query.eq("updated_at", expected_updated_at)).select("id").maybeSingle();
+    if (error?.code === "23505") throw new Error("SKU đã gắn với dịch vụ khác trong Lab.");
+    if (error) throw new Error("Không thể lưu dịch vụ Lab.");
+    if (!data) throw new Error("Dịch vụ đã thay đổi. Hãy tải lại bảng giá.");
+    // ponytail: audit app không nguyên tử; chuyển sang trigger khi migration được duyệt.
+    await writeAuditLog({ action: "UPDATE", tableName: "lab_services", recordId: id, newData: patch, performedBy: userId });
     revalidatePath("/printing/labs");
     return null;
   });
 }
 
-export async function deleteLabService(
-  id: string,
-): Promise<ActionResult<null>> {
-  return withPrintingAccess(async (supabase: SupabaseClient<Database>) => {
-    const { error } = await supabase.from("lab_services").delete().eq("id", id);
+export async function deleteLabService(rawData: unknown): Promise<ActionResult<null>> {
+  const parsed = labServiceVersionSchema.safeParse(rawData);
+  if (!parsed.success) return { success: false, error: "Dòng dịch vụ không hợp lệ" };
 
-    if (error) {
-      throw new Error(`Khong the xoa dich vu lab: ${error.message}`);
-    }
-
-    fireAuditLog({
-      action: "DELETE",
-      tableName: "lab_services",
-      recordId: id,
-      description: `Xoa dich vu lab ${id}`,
-      source: "server_action",
-    });
-
+  return withPrintingAccess(async (supabase, userId) => {
+    const { id, lab_id, expected_updated_at } = parsed.data;
+    const query = supabase.from("lab_services").delete().eq("id", id).eq("lab_id", lab_id).is("selling_price_override", null);
+    const { data, error } = await (expected_updated_at === null ? query.is("updated_at", null) : query.eq("updated_at", expected_updated_at)).select("id").maybeSingle();
+    if (error) throw new Error("Không thể xóa dịch vụ Lab.");
+    if (!data) throw new Error("Dịch vụ đã thay đổi. Hãy tải lại bảng giá.");
+    await writeAuditLog({ action: "DELETE", tableName: "lab_services", recordId: id, performedBy: userId });
     revalidatePath("/printing/labs");
     return null;
   });
@@ -399,79 +330,32 @@ const LAB_CATALOG_DISABLED: UpsertResult = {
 export async function upsertPrintProduct(rawData: unknown): Promise<UpsertResult> {
   if (isLabCatalogDisabled()) return LAB_CATALOG_DISABLED;
   const parsed = upsertPrintProductSchema.safeParse(rawData);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: parsed.error.issues[0]?.message || "Du lieu khong hop le",
-    };
-  }
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ" };
 
-  return withPrintingAccess(async (supabase: SupabaseClient<Database>, userId) => {
-    const now = new Date().toISOString();
-    const payload = {
-      sku: parsed.data.sku,
-      name: parsed.data.name,
-      category: parsed.data.category,
-      specification: parsed.data.specification,
-      unit: parsed.data.unit,
-      default_selling_price: parsed.data.default_selling_price,
-      active: parsed.data.active,
-      updated_at: now,
-      updated_by: userId,
-    };
-
-    if (parsed.data.id) {
-      let query = supabase
-        .from("print_products")
-        .update(payload)
-        .eq("id", parsed.data.id)
-        .is("deleted_at", null);
-
-      // Optimistic token (spec §9.5)
-      if (parsed.data.expected_updated_at) {
-        query = query.eq("updated_at", parsed.data.expected_updated_at);
-      }
-
-      const { data, error } = await query.select("id, updated_at");
-
-      if (error) {
-        if (error.code === "23505") {
-          throw new Error("Ma SKU nay da ton tai");
-        }
-        throw new Error(`Khong the cap nhat san pham: ${error.message}`);
-      }
-
-      const row = (data ?? [])[0] as
-        | { id: string; updated_at: string | null }
-        | undefined;
-
-      if (!row) {
-        throw new Error(
-          parsed.data.expected_updated_at
-            ? "San pham da bi nguoi khac thay doi. Vui long tai lai roi sua lai."
-            : "Khong tim thay san pham",
-        );
-      }
-
-      revalidatePath("/printing/labs");
-      return { id: row.id, updated_at: row.updated_at };
-    }
-
-    const { data, error } = await supabase
-      .from("print_products")
-      .insert({ ...payload, created_at: now, created_by: userId })
-      .select("id, updated_at")
-      .single();
-
-    if (error) {
-      if (error.code === "23505") {
-        throw new Error("Ma SKU nay da ton tai");
-      }
-      throw new Error(`Khong the tao san pham: ${error.message}`);
-    }
-
+  return withPrintingAccess(async (supabase, userId) => {
+    const { data, error } = await supabase.from("print_products")
+      .insert({ ...parsed.data, created_by: userId, updated_by: userId }).select("id, updated_at").single();
+    if (error?.code === "23505") throw new Error("Mã SKU đã tồn tại.");
+    if (error) throw new Error("Không thể tạo SKU.");
     revalidatePath("/printing/labs");
-    return data as { id: string; updated_at: string | null };
+    return data;
+  });
+}
+
+export async function updatePrintProductPrice(rawData: unknown): Promise<UpsertResult> {
+  if (isLabCatalogDisabled()) return LAB_CATALOG_DISABLED;
+  const parsed = updatePrintProductPriceSchema.safeParse(rawData);
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ" };
+
+  return withPrintingAccess(async (supabase, userId) => {
+    const { id, expected_updated_at, default_selling_price } = parsed.data;
+    const query = supabase.from("print_products").update({ default_selling_price, updated_by: userId })
+      .eq("id", id).eq("active", true).is("deleted_at", null);
+    const { data, error } = await (expected_updated_at === null ? query.is("updated_at", null) : query.eq("updated_at", expected_updated_at)).select("id, updated_at").maybeSingle();
+    if (error) throw new Error("Không thể lưu giá bán.");
+    if (!data) throw new Error("SKU đã thay đổi. Hãy tải lại danh mục.");
+    revalidatePath("/printing/labs");
+    return data;
   });
 }
 
@@ -482,6 +366,12 @@ export async function linkLabServiceSku(rawData: unknown): Promise<ActionResult<
 
   return withPrintingAccess(async (supabase, userId) => {
     const { lab_id, service_id, expected_updated_at, product } = parsed.data;
+    const { data: service, error: serviceError } = await supabase.from("lab_services").select("id").eq("id", service_id).eq("lab_id", lab_id).is("selling_price_override", null).maybeSingle();
+    if (serviceError || !service) throw new Error("Dịch vụ không tồn tại hoặc có giá cũ cần đối chiếu trước khi gắn SKU.");
+    if (product.mode === "existing") {
+      const { data, error } = await supabase.from("print_products").select("unit, specification").eq("id", product.id).maybeSingle();
+      if (error || !data?.unit?.trim() || !data.specification?.trim()) throw new Error("SKU chưa có quy cách hoặc đơn vị bán.");
+    }
     const { data, error } = await supabase.rpc("link_lab_service_sku", {
       p_lab_id: lab_id,
       p_service_id: service_id,
@@ -499,92 +389,5 @@ export async function linkLabServiceSku(rawData: unknown): Promise<ActionResult<
     }
     revalidatePath("/printing/labs");
     return data;
-  });
-}
-
-/**
- * Ghi cost + selling override của 1 Lab cho 1 SKU.
- * selling_price_override = null → reset về giá mặc định (spec §4). 0 là giá hợp lệ.
- */
-export async function upsertLabProductPrice(rawData: unknown): Promise<UpsertResult> {
-  if (isLabCatalogDisabled()) return LAB_CATALOG_DISABLED;
-  const parsed = upsertLabProductPriceSchema.safeParse(rawData);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: parsed.error.issues[0]?.message || "Du lieu khong hop le",
-    };
-  }
-
-  return withPrintingAccess(async (supabase: SupabaseClient<Database>) => {
-    const now = new Date().toISOString();
-    const payload = {
-      cost_price: parsed.data.cost_price,
-      selling_price_override: parsed.data.selling_price_override,
-      updated_at: now,
-    };
-
-    if (parsed.data.id) {
-      let query = supabase
-        .from("lab_services")
-        .update(payload)
-        .eq("id", parsed.data.id);
-
-      if (parsed.data.expected_updated_at) {
-        query = query.eq("updated_at", parsed.data.expected_updated_at);
-      }
-
-      const { data, error } = await query.select("id, updated_at");
-
-      if (error) {
-        throw new Error(`Khong the cap nhat gia lab: ${error.message}`);
-      }
-
-      const row = (data ?? [])[0] as
-        | { id: string; updated_at: string | null }
-        | undefined;
-
-      if (!row) {
-        throw new Error(
-          parsed.data.expected_updated_at
-            ? "Gia da bi nguoi khac thay doi. Vui long tai lai roi sua lai."
-            : "Khong tim thay dong gia cua lab",
-        );
-      }
-
-      revalidatePath("/printing/labs");
-      return { id: row.id, updated_at: row.updated_at };
-    }
-
-    // Dòng giá mới: item_name giữ tên SKU để báo cáo cũ và service_preview
-    // (printing_lab_overview) không bị trống.
-    const { data: product } = await supabase
-      .from("print_products")
-      .select("name")
-      .eq("id", parsed.data.product_id)
-      .is("deleted_at", null)
-      .maybeSingle();
-
-    const { data, error } = await supabase
-      .from("lab_services")
-      .insert({
-        lab_id: parsed.data.lab_id,
-        product_id: parsed.data.product_id,
-        item_name: (product as { name?: string } | null)?.name ?? "SKU",
-        ...payload,
-        created_at: now,
-      })
-      .select("id, updated_at")
-      .single();
-
-    if (error) {
-      if (error.code === "23505") {
-        throw new Error("San pham nay da co gia trong lab");
-      }
-      throw new Error(`Khong the them gia lab: ${error.message}`);
-    }
-
-    revalidatePath("/printing/labs");
-    return data as { id: string; updated_at: string | null };
   });
 }

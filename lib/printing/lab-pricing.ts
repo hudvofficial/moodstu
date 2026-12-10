@@ -1,47 +1,19 @@
-import type { LabProductPrice, PriceSource, PrintProduct } from "@/types/printing";
+import type { LabProductPrice, PrintProduct } from "@/types/printing";
+import { formatVnd } from "@/lib/utils";
 
-/**
- * Giá bán hiệu lực của 1 dòng bảng giá Lab.
- *
- * Luật (spec §4): override khác NULL thì dùng override, ngược lại dùng giá mặc định
- * của SKU. Override 0 là giá hợp lệ — TUYỆT ĐỐI không dùng truthy check.
- */
-export function resolveLabPrice(input: {
-  costPrice: number;
-  defaultSellingPrice: number | null | undefined;
-  sellingPriceOverride: number | null | undefined;
-}): {
-  effectiveSellingPrice: number | null;
-  priceSource: PriceSource;
-  margin: number | null;
-} {
-  const defaultPrice =
-    input.defaultSellingPrice === null || input.defaultSellingPrice === undefined
-      ? null
-      : Number(input.defaultSellingPrice);
-
-  if (defaultPrice === null) {
-    // SKU chưa map (hoặc catalog không còn dòng giá) → không có giá bán để so.
-    return { effectiveSellingPrice: null, priceSource: "unmapped", margin: null };
-  }
-
-  const override = input.sellingPriceOverride;
-  const hasOverride = override !== null && override !== undefined;
-  const effective = hasOverride ? Number(override) : defaultPrice;
-  const cost = Number(input.costPrice || 0);
-
-  return {
-    effectiveSellingPrice: effective,
-    priceSource: hasOverride ? "override" : "default",
-    margin: effective - cost,
-  };
+export function parseVndInput(value: string): number | undefined {
+  // Giá VND: chấp nhận số hoặc dấu chấm nhóm hàng nghìn khi dán từ bảng giá.
+  const text = value.trim();
+  if (!/^\d{1,13}$/.test(text) && !/^\d{1,3}(?:\.\d{3}){1,4}$/.test(text)) return undefined;
+  const amount = Number(text.replaceAll(".", ""));
+  return amount <= 9_999_999_999_999 ? amount : undefined;
 }
 
-export const PRICE_SOURCE_LABELS: Record<PriceSource, string> = {
-  override: "Giá riêng Lab",
-  default: "Giá mặc định",
-  unmapped: "Chưa map SKU",
-};
+export function labSaleLabel(row: LabProductPrice) {
+  if (row.productActive === false) return "Ngừng bán";
+  if (row.sellingPriceOverride != null) return "Cần đối chiếu giá cũ";
+  return row.effectiveSellingPrice === null ? "Chưa có giá bán" : formatVnd(row.effectiveSellingPrice);
+}
 
 /** Dữ liệu thô từ PostgREST: lab_services + embed print_products */
 export type LabPriceRowInput = {
@@ -63,26 +35,14 @@ export type LabPriceRowInput = {
   } | null;
 };
 
-/** Chuẩn hoá 1 dòng bảng giá Lab → LabProductPrice (giá hiệu lực + nguồn giá). */
 export function mapLabPriceRow(row: LabPriceRowInput): LabProductPrice {
   const product = row.print_products;
-  const costPrice = Number(row.cost_price ?? 0);
-  const defaultSellingPrice =
-    product?.default_selling_price === null ||
-    product?.default_selling_price === undefined
-      ? null
-      : Number(product.default_selling_price);
-  const sellingPriceOverride =
-    row.selling_price_override === null ||
-    row.selling_price_override === undefined
-      ? null
-      : Number(row.selling_price_override);
-
-  const resolved = resolveLabPrice({
-    costPrice,
-    defaultSellingPrice,
-    sellingPriceOverride,
-  });
+  const costPrice = row.cost_price == null ? null : Number(row.cost_price);
+  const productActive = product?.deleted_at ? false : product?.active ?? null;
+  const sellingPriceOverride = row.selling_price_override == null ? null : Number(row.selling_price_override);
+  // Dữ liệu cũ bất ngờ xuất hiện: không báo giá sai, không xóa hay dùng lại override.
+  const effectiveSellingPrice = productActive && sellingPriceOverride === null && product?.unit?.trim() && product.specification?.trim() && product.default_selling_price != null
+    ? Number(product.default_selling_price) : null;
 
   return {
     labServiceId: row.id,
@@ -94,12 +54,10 @@ export function mapLabPriceRow(row: LabPriceRowInput): LabProductPrice {
     specification: product?.specification ?? null,
     unit: product?.unit ?? null,
     costPrice,
-    defaultSellingPrice,
     sellingPriceOverride,
-    effectiveSellingPrice: resolved.effectiveSellingPrice,
-    priceSource: resolved.priceSource,
-    margin: resolved.margin,
-    productActive: product?.deleted_at ? false : product?.active ?? null,
+    effectiveSellingPrice,
+    margin: effectiveSellingPrice !== null && costPrice !== null ? effectiveSellingPrice - costPrice : null,
+    productActive,
     updatedAt: row.updated_at,
   };
 }

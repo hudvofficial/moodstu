@@ -269,7 +269,7 @@ export async function getPrintProducts(params?: {
 
     const items = ((data ?? []) as PrintProduct[]).map((row) => ({
       ...row,
-      default_selling_price: Number(row.default_selling_price ?? 0),
+      default_selling_price: Number(row.default_selling_price),
     }));
 
     return { items, total: count ?? items.length, page, pageSize };
@@ -277,8 +277,8 @@ export async function getPrintProducts(params?: {
 }
 
 /**
- * Bảng giá 1 Lab: cost, giá bán mặc định, override và giá hiệu lực.
- * Dòng chưa map SKU → priceSource='unmapped', giữ nguyên cost cũ (spec §4).
+ * Bảng giá một Lab: giá Lab thu và giá Studio bán theo SKU chung (spec §10).
+ * Override cũ chỉ được đọc để chặn báo nhầm giá.
  */
 export async function getLabProductPrices(params: {
   labId: string;

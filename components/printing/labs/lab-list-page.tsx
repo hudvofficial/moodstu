@@ -452,7 +452,7 @@ function LabListInner({ initialLabs }: Props) {
                 </Link>
                 <Button variant="outline" onClick={() => setLookupOpen(true)} className="flex-1 gap-2 whitespace-nowrap lg:flex-none">
                   <Tags className="hidden size-4 sm:block" aria-hidden />
-                  Danh mục &amp; giá
+                  Danh mục SKU
                 </Button>
               </>
             )}
@@ -545,10 +545,10 @@ function LabListInner({ initialLabs }: Props) {
                 onDelete={setDeleteTarget}
                 onPayDebt={handlePayDebt}
                 onViewDetail={handleViewDetail}
-                onViewPrices={process.env.NEXT_PUBLIC_LAB_CATALOG !== "0" ? (lab) => {
+                onViewPrices={(lab) => {
                   setLookupLabId(lab.id);
                   setLookupOpen(true);
-                } : undefined}
+                }}
               />
             ))}
           </div>
@@ -590,6 +590,7 @@ function LabListInner({ initialLabs }: Props) {
         isOpen={lookupOpen}
         onClose={() => { setLookupOpen(false); setLookupLabId(undefined); }}
         initialLabId={lookupLabId}
+        onServicesSaved={handleSaved}
         labs={labs.map((lab) => ({ id: lab.id, lab_name: lab.lab_name }))}
       />
 

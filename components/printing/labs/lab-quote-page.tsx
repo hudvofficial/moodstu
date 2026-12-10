@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SelectForm } from "@/components/ui/select/SelectForm";
 import { useSetHeaderSlots } from "@/contexts/header-slots-context";
-import { filterLabPrices, PRICE_SOURCE_LABELS } from "@/lib/printing/lab-pricing";
+import { filterLabPrices, labSaleLabel } from "@/lib/printing/lab-pricing";
 import { formatVnd } from "@/lib/utils";
 import type { LabOption, LabProductPrice } from "@/types/printing";
 
@@ -18,7 +18,7 @@ const manageHref = "/printing/labs";
 const quoteCache = { provider: () => new Map() };
 
 function QuoteRow({ row }: { row: LabProductPrice }) {
-  const canQuote = row.productActive !== false && row.effectiveSellingPrice !== null;
+  const canQuote = row.effectiveSellingPrice !== null;
   const name = row.productName ?? row.itemName;
 
   return (
@@ -30,16 +30,15 @@ function QuoteRow({ row }: { row: LabProductPrice }) {
         )}
       </div>
       <div className="max-w-40 text-right wrap-anywhere sm:max-w-56">
-        <p className="text-caption text-text-secondary">Giá bán</p>
-        <p className="text-base font-bold tabular-nums text-text-primary">
-          {canQuote ? formatVnd(row.effectiveSellingPrice) : row.productActive === false ? "Ngừng bán" : "Chưa thiết lập"}
+        <p className="text-caption text-text-secondary">Giá Studio bán khách</p>
+        <p data-testid={canQuote ? "lab-sale-price" : undefined} className="text-base font-bold tabular-nums text-text-primary">
+          {labSaleLabel(row)}
         </p>
         {canQuote && row.unit && <p className="text-caption text-text-secondary">/ {row.unit}</p>}
       </div>
-      <div className="col-span-2 flex flex-wrap items-baseline justify-between gap-x-3 text-caption text-text-secondary">
-        <span>Giá vốn <strong className="font-semibold tabular-nums">{formatVnd(row.costPrice)}</strong></span>
-        {canQuote && row.margin !== null && <span>Chênh lệch <strong className="font-semibold tabular-nums">{formatVnd(row.margin)}</strong></span>}
-        {canQuote && <span>{PRICE_SOURCE_LABELS[row.priceSource]}</span>}
+      <div className="col-span-2 flex flex-wrap items-baseline justify-between gap-x-3 text-caption text-text-secondary wrap-anywhere">
+        <span>Giá Lab thu <strong className="font-semibold tabular-nums text-text-primary">{row.costPrice === null ? "Chưa có giá Lab" : formatVnd(row.costPrice)}</strong>{row.costPrice !== null && row.unit ? ` / ${row.unit}` : ""}</span>
+        {canQuote && row.margin !== null && <span>Chênh lệch <strong className="font-semibold tabular-nums text-text-primary">{formatVnd(row.margin)}</strong></span>}
       </div>
     </li>
   );

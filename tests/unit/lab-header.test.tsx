@@ -26,13 +26,13 @@ describe("Lối vào tra giá Lab trên điện thoại", () => {
   it("trang quản lý còn lối tra giá và chỉnh danh mục riêng", () => {
     const html = renderToStaticMarkup(<LabListPage initialLabs={[]} />);
     expect(html).toContain('href="/printing/labs?view=prices"');
-    expect(html).toContain("Danh mục &amp; giá");
+    expect(html).toContain("Danh mục SKU");
   });
 
   const base = {
     id: "service", lab_id: "lab", item_name: "In lụa", cost_price: 5200,
-    product_id: "product", selling_price_override: 0, updated_at: null,
-    print_products: { sku: "LUA-1318", name: "Ảnh lụa", specification: "13 × 18 cm", default_selling_price: 12000, active: true },
+    product_id: "product", selling_price_override: null, updated_at: null,
+    print_products: { sku: "LUA-1318", name: "Ảnh lụa", specification: "13 × 18 cm", unit: "tấm", default_selling_price: 0, active: true },
   };
   const rows = [
     mapLabPriceRow(base),
@@ -48,8 +48,9 @@ describe("Lối vào tra giá Lab trên điện thoại", () => {
     const html = renderToStaticMarkup(<LabQuotePage labs={[{ id: "lab", lab_name: "Lab A" }]} firstPrices={{ success: true, data: rows }} />);
     expect(html).toContain("Tìm kích thước, sản phẩm hoặc SKU");
     expect(html).toContain("13 × 18 cm");
-    expect(html).toContain("0 VND");
-    expect(html).toContain("Chưa thiết lập");
+    expect(html).toContain('data-testid="lab-sale-price"');
+    expect(html).toContain(">0 VND<");
+    expect(html).toContain("Chưa có giá bán");
     expect(html).not.toMatch(/role="combobox"|Sửa giá/);
     expect(filterLabPrices(rows, "LUA-1318")).toEqual([rows[0]]);
     expect(filterLabPrices(rows, "999x999")).toEqual([]);
@@ -61,6 +62,7 @@ describe("Lối vào tra giá Lab trên điện thoại", () => {
     const row = mapLabPriceRow({ ...base, print_products: { ...base.print_products, deleted_at: "2026-11-12" } });
     const html = renderToStaticMarkup(<LabQuotePage labs={[{ id: "lab", lab_name: "Lab A" }]} firstPrices={{ success: true, data: [row] }} />);
     expect(html).toContain("Ngừng bán");
+    expect(html).not.toContain('data-testid="lab-sale-price"');
     expect(html).not.toContain(">0 VND<");
   });
 });

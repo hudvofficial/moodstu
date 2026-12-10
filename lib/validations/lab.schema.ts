@@ -33,27 +33,23 @@ export const updateLabSchema = z.object({
   status: labStatusSchema.optional(),
 });
 
-export const createLabServiceSchema = z.object({
-  lab_id: z.string().uuid("Lab khong hop le"),
-  item_name: z.string().trim().min(1, "Ten dich vu la bat buoc"),
-  cost_price: z.number().min(0, "Gia dich vu khong duoc am"),
-  // T-20261112: map sang SKU chung (null = chưa map)
-  product_id: z.string().uuid("San pham khong hop le").nullable().optional(),
-  // null = dùng giá bán mặc định của SKU; 0 là giá hợp lệ
-  selling_price_override: z
-    .union([z.number().min(0, "Gia ban khong duoc am"), z.null()])
-    .optional(),
+export const createLabServiceSchema = z.strictObject({
+  lab_id: z.string().uuid("Lab không hợp lệ"),
+  item_name: z.string().trim().min(1, "Nhập tên dịch vụ").max(255),
+  cost_price: z.number().min(0).max(9_999_999_999_999),
 });
 
-export const updateLabServiceSchema = z.object({
-  item_name: z.string().trim().min(1, "Ten dich vu la bat buoc"),
-  cost_price: z.number().min(0, "Gia dich vu khong duoc am"),
-  product_id: z.string().uuid("San pham khong hop le").nullable().optional(),
-  selling_price_override: z
-    .union([z.number().min(0, "Gia ban khong duoc am"), z.null()])
-    .optional(),
-  // Optimistic token (spec §9.5)
-  expected_updated_at: z.string().optional(),
+export const labServiceVersionSchema = z.strictObject({
+  lab_id: createLabServiceSchema.shape.lab_id,
+  id: z.string().uuid("Dịch vụ không hợp lệ"),
+  expected_updated_at: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export const updateLabServiceSchema = labServiceVersionSchema.extend({
+  item_name: createLabServiceSchema.shape.item_name,
+  cost_price: createLabServiceSchema.shape.cost_price,
+  // Chỉ gửi khi người nhập chủ động sửa/bỏ mapping; không đổi SKU khi sửa giá Lab.
+  product_id: z.string().uuid("SKU không hợp lệ").nullable().optional(),
 });
 
 export const labPaymentSchema = z.object({
@@ -85,37 +81,21 @@ const priceVnd = z
   .max(9_999_999_999_999, "Giá vượt giới hạn")
   .refine((value) => Number.isFinite(value), "Giá không hợp lệ");
 
-/** Override NULL = dùng giá mặc định của SKU; 0 là giá hợp lệ. */
-const optionalPriceVnd = z
-  .union([priceVnd, z.null()])
-  .optional()
-  .transform((value) => (value === undefined ? null : value));
+const requiredSkuDetail = z.string().trim().min(1, "Nhập đủ quy cách và đơn vị bán").max(128);
 
-export const upsertPrintProductSchema = z.object({
-  // id null/thiếu = tạo mới
-  id: z.string().uuid("SKU không hợp lệ").nullable().optional(),
+export const upsertPrintProductSchema = z.strictObject({
   sku: z.string().trim().min(1, "Mã SKU là bắt buộc").max(64, "Mã SKU quá dài"),
   name: z.string().trim().min(1, "Tên sản phẩm là bắt buộc").max(255),
-  category: optionalText,
-  specification: optionalText,
-  unit: optionalText,
+  specification: requiredSkuDetail,
+  unit: requiredSkuDetail,
   default_selling_price: priceVnd,
-  active: z.boolean().default(true),
-  // Optimistic token khi sửa (bỏ trống khi tạo mới)
-  expected_updated_at: z.string().optional(),
 });
 
-export const upsertLabProductPriceSchema = z.object({
-  // id null/thiếu = tạo dòng giá mới cho Lab
-  id: z.string().uuid("Dòng giá không hợp lệ").nullable().optional(),
-  lab_id: z.string().uuid("Lab không hợp lệ"),
-  product_id: z.string().uuid("Sản phẩm không hợp lệ"),
-  cost_price: priceVnd,
-  selling_price_override: optionalPriceVnd,
-  expected_updated_at: z.string().optional(),
+export const updatePrintProductPriceSchema = z.strictObject({
+  id: z.string().uuid("SKU không hợp lệ"),
+  expected_updated_at: z.iso.datetime({ offset: true }).nullable(),
+  default_selling_price: priceVnd,
 });
-
-const requiredSkuDetail = z.string().trim().min(1, "Nhập đủ quy cách và đơn vị bán").max(128);
 
 export const linkLabServiceSkuSchema = z.object({
   lab_id: z.string().uuid("Lab không hợp lệ"),
@@ -137,7 +117,6 @@ export const linkLabServiceSkuSchema = z.object({
 
 export type LabStatus = z.infer<typeof labStatusSchema>;
 export type ValidatedUpsertPrintProduct = z.infer<typeof upsertPrintProductSchema>;
-export type ValidatedUpsertLabProductPrice = z.infer<typeof upsertLabProductPriceSchema>;
 export type ValidatedCreateLab = z.infer<typeof createLabSchema>;
 export type ValidatedUpdateLab = z.infer<typeof updateLabSchema>;
 export type ValidatedCreateLabService = z.infer<typeof createLabServiceSchema>;
