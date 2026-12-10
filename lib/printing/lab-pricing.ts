@@ -1,4 +1,4 @@
-import type { LabProductPrice, PriceSource } from "@/types/printing";
+import type { LabProductPrice, PriceSource, PrintProduct } from "@/types/printing";
 
 /**
  * Giá bán hiệu lực của 1 dòng bảng giá Lab.
@@ -56,6 +56,7 @@ export type LabPriceRowInput = {
     sku: string | null;
     name: string | null;
     specification?: string | null;
+    unit?: string | null;
     default_selling_price: number | null;
     active: boolean | null;
     deleted_at?: string | null;
@@ -91,6 +92,7 @@ export function mapLabPriceRow(row: LabPriceRowInput): LabProductPrice {
     sku: product?.sku ?? null,
     productName: product?.name ?? null,
     specification: product?.specification ?? null,
+    unit: product?.unit ?? null,
     costPrice,
     defaultSellingPrice,
     sellingPriceOverride,
@@ -108,16 +110,24 @@ function normalizePriceSearch(value: string) {
     .replace(/đ/g, "d").replace(/(\d)\s*[x×]\s*(?=\d)/g, "$1x").trim();
 }
 
-export function filterLabPrices(rows: LabProductPrice[], search: string) {
+function filterPriceItems<T>(items: T[], search: string, label: (item: T) => string) {
   const query = normalizePriceSearch(search);
-  if (!query) return rows;
+  if (!query) return items;
   const terms = query.split(/\s+/).map((term) =>
     /^\d+x\d+$/.test(term) ? new RegExp(`(?:^|[^\\d.,])${term}(?!\\d|[.,]\\d)`) : term,
   );
-  return rows.filter((row) => {
-    const text = normalizePriceSearch([row.specification, row.productName, row.itemName, row.sku].join(" "));
+  return items.filter((item) => {
+    const text = normalizePriceSearch(label(item));
     return terms.every((term) => typeof term === "string" ? text.includes(term) : term.test(text));
   });
+}
+
+export function filterLabPrices(rows: LabProductPrice[], search: string) {
+  return filterPriceItems(rows, search, (row) => [row.specification, row.productName, row.itemName, row.sku].join(" "));
+}
+
+export function filterPrintProducts(products: PrintProduct[], search: string) {
+  return filterPriceItems(products, search, (product) => [product.sku, product.name, product.specification, product.unit].join(" "));
 }
 
 export type { LabProductPrice };

@@ -315,7 +315,7 @@ export async function getLabProductPrices(params: {
     let query = supabase
       .from("lab_services")
       .select(
-        "id, lab_id, item_name, cost_price, product_id, selling_price_override, updated_at, print_products!lab_services_product_id_fkey(sku, name, specification, default_selling_price, active, deleted_at)",
+        "id, lab_id, item_name, cost_price, product_id, selling_price_override, updated_at, print_products!lab_services_product_id_fkey(sku, name, specification, unit, default_selling_price, active, deleted_at)",
       )
       .eq("lab_id", params.labId)
       .order("item_name");

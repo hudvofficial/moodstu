@@ -10,6 +10,7 @@ import {
   createLabServiceSchema,
   labPaymentSchema,
   labStatusSchema,
+  linkLabServiceSkuSchema,
   updateLabSchema,
   updateLabServiceSchema,
   upsertLabProductPriceSchema,
@@ -471,6 +472,33 @@ export async function upsertPrintProduct(rawData: unknown): Promise<UpsertResult
 
     revalidatePath("/printing/labs");
     return data as { id: string; updated_at: string | null };
+  });
+}
+
+export async function linkLabServiceSku(rawData: unknown): Promise<ActionResult<string>> {
+  if (isLabCatalogDisabled()) return { success: false, error: "Tính năng tra giá đang tắt" };
+  const parsed = linkLabServiceSkuSchema.safeParse(rawData);
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ" };
+
+  return withPrintingAccess(async (supabase, userId) => {
+    const { lab_id, service_id, expected_updated_at, product } = parsed.data;
+    const { data, error } = await supabase.rpc("link_lab_service_sku", {
+      p_lab_id: lab_id,
+      p_service_id: service_id,
+      p_expected_updated_at: expected_updated_at,
+      p_actor_id: userId,
+      ...(product.mode === "existing"
+        ? { p_product_id: product.id, p_product_updated_at: product.updated_at }
+        : { p_new_product: product }),
+    });
+    if (error) {
+      if (error.code === "23505") throw new Error(product.mode === "new" ? "Mã SKU đã tồn tại. Hãy chọn SKU có sẵn." : "SKU này đã gắn với dịch vụ khác trong Lab.");
+      if (error.code === "P0001") throw new Error(error.message);
+      console.error("[linkLabServiceSku]", error.code, error.message);
+      throw new Error("Không thể lưu SKU. Hãy tải lại bảng giá trước khi thử lại.");
+    }
+    revalidatePath("/printing/labs");
+    return data;
   });
 }
 

@@ -34,6 +34,7 @@ function QuoteRow({ row }: { row: LabProductPrice }) {
         <p className="text-base font-bold tabular-nums text-text-primary">
           {canQuote ? formatVnd(row.effectiveSellingPrice) : row.productActive === false ? "Ngừng bán" : "Chưa thiết lập"}
         </p>
+        {canQuote && row.unit && <p className="text-caption text-text-secondary">/ {row.unit}</p>}
       </div>
       <div className="col-span-2 flex flex-wrap items-baseline justify-between gap-x-3 text-caption text-text-secondary">
         <span>Giá vốn <strong className="font-semibold tabular-nums">{formatVnd(row.costPrice)}</strong></span>

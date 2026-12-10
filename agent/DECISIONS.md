@@ -31,6 +31,11 @@
 - **Ngày:** 2026-07-14 · **Trạng thái:** Accepted
 - **Quyết định:** Chỉ Claude đề xuất kiến trúc, mọi đổi kiến trúc (data-flow, thêm lib, đổi state pattern, đổi schema, client-direct/RLS) phải có ADR ở đây + user duyệt trước khi Codex chạm.
 
+### Áp dụng ADR-004 — Gắn SKU tại dòng Lab
+
+- PO duyệt luồng một lần lưu: chọn SKU có sẵn hoặc tạo và gắn ngay vào dịch vụ chưa có SKU, không lưu dở nếu lỗi.
+- Giữ Server Action `withPrintingAccess`; thêm RPC PostgreSQL `SECURITY INVOKER`, chỉ `service_role`, để ghi hai bảng trong một giao dịch. Không đổi bảng, policy, cách tính giá hay đường ghi cũ. Giữ audit SKU bằng trigger; ghi audit gắn SKU trong cùng giao dịch vì `lab_services` chỉ có trigger cập nhật timestamp. Migration chỉ thêm RPC; PO đã duyệt, áp production sau backup và thử rollback cô lập.
+
 ## ADR-005 — Perf: coi như "đủ tốt", đo trước khi làm thêm; ưu tiên PPR hơn client-direct
 - **Ngày:** 2026-07-14 · **Trạng thái:** Accepted (định hướng)
 - **Bối cảnh:** Phần lớn perf đã ship; repo đã pivot sang feature. PLAN `260603` lỗi thời.

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import useSWR from "swr";
 import { Loader2, PackageSearch, Pencil, Plus, Search, Undo2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,15 +11,13 @@ import { Input } from "@/components/ui/input";
 import { SelectForm } from "@/components/ui/select/SelectForm";
 import { TabsFilter } from "@/components/ui/tabs-filter";
 import { EmptyState } from "@/components/ui/ux-states";
-import {
-  getLabProductPrices,
-  getPrintProducts,
-} from "@/app/actions/lab-queries";
+import { getLabProductPrices } from "@/app/actions/lab-queries";
 import {
   upsertLabProductPrice,
   upsertPrintProduct,
 } from "@/app/actions/lab-mutations";
-import { PRICE_SOURCE_LABELS } from "@/lib/printing/lab-pricing";
+import { filterLabPrices, PRICE_SOURCE_LABELS } from "@/lib/printing/lab-pricing";
+import LabSkuLinkEditor, { useSkuCatalog } from "./lab-sku-link-editor";
 import { toast } from "@/lib/toast-utils";
 import { cn, formatVnd } from "@/lib/utils";
 import type { LabProductPrice, LabOption, PrintProduct } from "@/types/printing";
@@ -44,9 +43,19 @@ const SOURCE_BADGE: Record<
 function PriceRow({
   row,
   onSaved,
+  linking,
+  onLink,
+  onCancelLink,
+  canLink,
+  onLinkSaving,
 }: {
   row: LabProductPrice;
   onSaved: () => Promise<void> | void;
+  linking: boolean;
+  onLink: () => void;
+  onCancelLink: () => void;
+  canLink: boolean;
+  onLinkSaving: (saving: boolean) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [cost, setCost] = useState(row.costPrice);
@@ -104,6 +113,7 @@ function PriceRow({
             {row.effectiveSellingPrice === null
               ? "—"
               : formatVnd(row.effectiveSellingPrice)}
+            {row.effectiveSellingPrice !== null && row.unit && ` / ${row.unit}`}
           </p>
         </div>
         <div>
@@ -129,7 +139,17 @@ function PriceRow({
         </div>
       </div>
 
-      {editing ? (
+      {linking ? (
+        <LabSkuLinkEditor row={row} onCancel={onCancelLink} onSaving={onLinkSaving} onSaved={async () => {
+          toast("Đã gắn SKU", "success");
+          await onSaved();
+          onCancelLink();
+        }} />
+      ) : !row.productId && process.env.NEXT_PUBLIC_LAB_CATALOG !== "0" ? (
+        <Button type="button" size="sm" variant="outline" className="mt-2" onClick={onLink} disabled={!canLink}>
+          Gắn SKU
+        </Button>
+      ) : editing ? (
         <div className="mt-3 space-y-2 border-t border-border pt-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <div>
@@ -343,68 +363,51 @@ export function LabPriceLookup({
   const [tab, setTab] = useState<TabValue>("lookup");
   const [labId, setLabId] = useState(initialLabId ?? labs[0]?.id ?? "");
   const [search, setSearch] = useState("");
-  const [rows, setRows] = useState<LabProductPrice[]>([]);
-  const [products, setProducts] = useState<PrintProduct[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [linkingId, setLinkingId] = useState<string>();
+  const [linkSaving, setLinkSaving] = useState(false);
+  const catalog = useSkuCatalog(isOpen && tab === "catalog");
+  const { data, error, mutate } = useSWR(
+    isOpen && labId && tab === "lookup" ? ["lab-manage-prices", labId] as const : null,
+    async ([, id]) => {
+      const result = await getLabProductPrices({ labId: id });
+      if (!result.success) throw new Error(result.error);
+      return result.data;
+    },
+    { keepPreviousData: false, shouldRetryOnError: false },
+  );
+  const rows = filterLabPrices(data ?? [], search);
+  const loadPrices = () => mutate().catch(() => {});
 
-  const loadPrices = useCallback(async () => {
-    if (!labId) {
-      setRows([]);
-      return;
+  useEffect(() => {
+    if (isOpen) {
+      setLabId(initialLabId ?? labs[0]?.id ?? "");
+      setLinkingId(undefined);
+      setSearch("");
+      setTab("lookup");
     }
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await getLabProductPrices({ labId, search });
-      if (!result.success) {
-        setError(result.error);
-        setRows([]);
-        return;
-      }
-      setRows(result.data);
-    } finally {
-      setLoading(false);
-    }
-  }, [labId, search]);
-
-  const loadProducts = useCallback(async () => {
-    const result = await getPrintProducts({ pageSize: 200 });
-    if (result.success) setProducts(result.data.items);
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    void loadPrices();
-  }, [isOpen, loadPrices]);
-
-  useEffect(() => {
-    if (!isOpen || tab !== "catalog") return;
-    void loadProducts();
-  }, [isOpen, tab, loadProducts]);
-
-  useEffect(() => {
-    if (isOpen && initialLabId) setLabId(initialLabId);
+    // Reset on drawer open or an explicit preselected Lab, not on list revalidation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialLabId]);
 
   return (
-    <Drawer isOpen={isOpen} onClose={onClose} title="Tra giá Xưởng in" size="lg">
+    <Drawer isOpen={isOpen} onClose={() => { if (!linkSaving) onClose(); }} title="Bảng giá dịch vụ" size="lg">
       <div className="space-y-3">
         <TabsFilter
           tabs={[
-            { value: "lookup", label: "Tra giá" },
+            { value: "lookup", label: "Dịch vụ Lab" },
             { value: "catalog", label: "Danh mục SKU" },
           ]}
           activeTab={tab}
-          onChange={(value) => setTab(value as TabValue)}
+          onChange={(value) => { if (!linkSaving) { setLinkingId(undefined); setTab(value as TabValue); } }}
         />
 
         {tab === "lookup" ? (
           <>
             <SelectForm
               label="Chọn Lab"
+              disabled={linkSaving}
               value={labId}
-              onChange={setLabId}
+              onChange={(id) => { setLinkingId(undefined); setLabId(id); }}
               options={labs.map((lab) => ({
                 value: lab.id,
                 label: lab.lab_name,
@@ -416,8 +419,9 @@ export function LabPriceLookup({
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
               <Input
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tìm theo SKU hoặc tên dịch vụ"
+                onChange={(event) => { setLinkingId(undefined); setSearch(event.target.value); }}
+                disabled={linkSaving}
+                placeholder="Tìm theo SKU, kích thước hoặc dịch vụ"
                 className="h-10 pl-9"
                 aria-label="Tìm SKU hoặc dịch vụ"
               />
@@ -430,7 +434,7 @@ export function LabPriceLookup({
                 description="Chọn một Lab để xem bảng giá."
                 compact
               />
-            ) : loading ? (
+            ) : !data && !error ? (
               <div className="flex justify-center py-8">
                 <Loader2 className="h-5 w-5 animate-spin text-text-muted" />
               </div>
@@ -438,7 +442,7 @@ export function LabPriceLookup({
               <EmptyState
                 icon={PackageSearch}
                 title="Không tải được bảng giá"
-                description={error}
+                description={error.message}
                 actionLabel="Thử lại"
                 onAction={() => void loadPrices()}
                 compact
@@ -453,20 +457,26 @@ export function LabPriceLookup({
             ) : (
               <div className="space-y-2">
                 {rows.map((row) => (
-                  <PriceRow key={row.labServiceId} row={row} onSaved={loadPrices} />
+                  <PriceRow
+                    key={`${labId}:${row.labServiceId}`}
+                    row={row}
+                    linking={linkingId === row.labServiceId}
+                    canLink={!linkSaving}
+                    onLink={() => setLinkingId(row.labServiceId)}
+                    onLinkSaving={setLinkSaving}
+                    onCancelLink={() => setLinkingId(undefined)}
+                    onSaved={async () => { await loadPrices(); }}
+                  />
                 ))}
               </div>
             )}
           </>
         ) : (
-          <CatalogTab
-            products={products}
-            loading={false}
-            onSaved={async () => {
-              await loadProducts();
-              await loadPrices();
-            }}
-          />
+          catalog.error ? (
+            <EmptyState icon={PackageSearch} title="Không tải được danh mục SKU" description="Thử tải lại danh mục." actionLabel="Thử lại" onAction={() => void catalog.mutate().catch(() => {})} compact />
+          ) : (
+            <CatalogTab products={catalog.data ?? []} loading={!catalog.data} onSaved={async () => { await catalog.mutate().catch(() => {}); }} />
+          )
         )}
       </div>
     </Drawer>

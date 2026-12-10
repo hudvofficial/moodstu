@@ -115,6 +115,26 @@ export const upsertLabProductPriceSchema = z.object({
   expected_updated_at: z.string().optional(),
 });
 
+const requiredSkuDetail = z.string().trim().min(1, "Nhập đủ quy cách và đơn vị bán").max(128);
+
+export const linkLabServiceSkuSchema = z.object({
+  lab_id: z.string().uuid("Lab không hợp lệ"),
+  service_id: z.string().uuid("Dịch vụ không hợp lệ"),
+  expected_updated_at: z.iso.datetime({ offset: true }).nullable(),
+  product: z.discriminatedUnion("mode", [
+    z.object({
+      mode: z.literal("existing"),
+      id: z.string().uuid("SKU không hợp lệ"),
+      updated_at: z.iso.datetime({ offset: true }).nullable(),
+    }),
+    upsertPrintProductSchema.pick({ sku: true, name: true, default_selling_price: true }).extend({
+      mode: z.literal("new"),
+      specification: requiredSkuDetail,
+      unit: requiredSkuDetail,
+    }),
+  ]),
+});
+
 export type LabStatus = z.infer<typeof labStatusSchema>;
 export type ValidatedUpsertPrintProduct = z.infer<typeof upsertPrintProductSchema>;
 export type ValidatedUpsertLabProductPrice = z.infer<typeof upsertLabProductPriceSchema>;

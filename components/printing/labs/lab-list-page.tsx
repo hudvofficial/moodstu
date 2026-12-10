@@ -93,9 +93,10 @@ interface LabCardProps {
   onDelete: (lab: Lab) => void;
   onPayDebt?: (lab: Lab) => void;
   onViewDetail?: (lab: Lab) => void;
+  onViewPrices?: (lab: Lab) => void;
 }
 
-function LabCard({ lab, debt, onEdit, onToggleStatus, onDelete, onPayDebt, onViewDetail }: LabCardProps) {
+function LabCard({ lab, debt, onEdit, onToggleStatus, onDelete, onPayDebt, onViewDetail, onViewPrices }: LabCardProps) {
   const isActive = lab.status === "active";
   const statusActionLabel = isActive ? "Tạm dừng" : "Kích hoạt";
   const StatusIcon = isActive ? PauseCircle : PlayCircle;
@@ -204,6 +205,11 @@ function LabCard({ lab, debt, onEdit, onToggleStatus, onDelete, onPayDebt, onVie
       </div>
 
       {/* Footer Actions */}
+      {onViewPrices && (
+        <Button unstyled className="min-h-11 border-t border-border px-4 text-body-sm font-semibold text-primary hover:bg-bg-hover" onClick={() => onViewPrices(lab)}>
+          Bảng giá dịch vụ
+        </Button>
+      )}
       <div className="flex border-t border-border bg-bg-card">
         {debt > 0 && onPayDebt && (
           <Button
@@ -255,6 +261,7 @@ function LabListInner({ initialLabs }: Props) {
 
   // Price lookup state (T-20261112)
   const [lookupOpen, setLookupOpen] = useState(false);
+  const [lookupLabId, setLookupLabId] = useState<string>();
 
   const {
     data: labsResult,
@@ -538,6 +545,10 @@ function LabListInner({ initialLabs }: Props) {
                 onDelete={setDeleteTarget}
                 onPayDebt={handlePayDebt}
                 onViewDetail={handleViewDetail}
+                onViewPrices={process.env.NEXT_PUBLIC_LAB_CATALOG !== "0" ? (lab) => {
+                  setLookupLabId(lab.id);
+                  setLookupOpen(true);
+                } : undefined}
               />
             ))}
           </div>
@@ -577,7 +588,8 @@ function LabListInner({ initialLabs }: Props) {
 
       <LabPriceLookup
         isOpen={lookupOpen}
-        onClose={() => setLookupOpen(false)}
+        onClose={() => { setLookupOpen(false); setLookupLabId(undefined); }}
+        initialLabId={lookupLabId}
         labs={labs.map((lab) => ({ id: lab.id, lab_name: lab.lab_name }))}
       />
 

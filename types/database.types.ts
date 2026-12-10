@@ -5631,6 +5631,18 @@ export type Database = {
       }
     }
     Functions: {
+      link_lab_service_sku: {
+        Args: {
+          p_lab_id: string
+          p_service_id: string
+          p_expected_updated_at: string | null
+          p_actor_id: string
+          p_product_id?: string
+          p_product_updated_at?: string | null
+          p_new_product?: Json
+        }
+        Returns: string
+      }
       add_fulfillment_transaction_atomic: {
         Args: {
           p_new_item_id: string
