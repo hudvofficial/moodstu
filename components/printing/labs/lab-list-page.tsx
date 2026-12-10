@@ -439,14 +439,15 @@ function LabListInner({ initialLabs }: Props) {
 
           <div className="flex items-center gap-2 empty:hidden lg:shrink-0">
             {process.env.NEXT_PUBLIC_LAB_CATALOG !== "0" && (
-              <Button
-                onClick={() => setLookupOpen(true)}
-                className="w-full gap-2 whitespace-nowrap lg:w-auto"
-                aria-label="Tra giá xưởng in"
-              >
-                <Tags className="size-4" aria-hidden />
-                Tra giá
-              </Button>
+              <>
+                <Link href="/printing/labs?view=prices" className="btn btn-primary min-h-11 flex-1 whitespace-nowrap lg:flex-none">
+                  Tra giá in
+                </Link>
+                <Button variant="outline" onClick={() => setLookupOpen(true)} className="flex-1 gap-2 whitespace-nowrap lg:flex-none">
+                  <Tags className="hidden size-4 sm:block" aria-hidden />
+                  Danh mục &amp; giá
+                </Button>
+              </>
             )}
             <div className="hidden lg:flex items-center gap-2 shrink-0">
               <Link href="/printing" className="btn btn-outline">

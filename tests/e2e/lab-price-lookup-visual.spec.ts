@@ -7,7 +7,8 @@ import { test, expect, type Page } from "@playwright/test";
  * Cần credential thật trong env:
  *   E2E_LAB_EMAIL=...  E2E_LAB_PASSWORD=...
  *
- *   PLAYWRIGHT_BASE_URL=http://127.0.0.1:3000 npx playwright test lab-price-lookup-visual
+ *   npx playwright test -c playwright.lab.config.ts
+ * Trỏ PLAYWRIGHT_BASE_URL tới app đã chạy; không dùng config E2E mặc định.
  *
  * Không có env → skip toàn bộ (không fail CI).
  */
@@ -37,35 +38,50 @@ test.describe("Lab tra giá — responsive", () => {
   test.setTimeout(120_000);
 
   for (const vp of VIEWPORTS) {
-    test(`${vp.name}: mở drawer tra giá, không tràn ngang`, async ({ page }) => {
+    test(`${vp.name}: tra giá một chạm trong app shell`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await login(page);
-      await page.goto("/printing/labs");
+      await page.goto("/printing");
 
-      await page.getByRole("button", { name: /Tra giá/ }).first().click();
+      const entry = page.getByRole("link", { name: "Tra giá in", exact: true });
+      await expect(entry).toBeInViewport();
+      expect((await entry.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await entry.click();
+      await expect(page).toHaveURL(/\/printing\/labs\?view=prices$/);
 
-      const drawer = page.getByRole("dialog");
-      await expect(drawer.getByText("Tra giá Xưởng in")).toBeVisible();
-
-      // search box và label nguồn giá phải hiện
-      await expect(
-        drawer.getByLabel("Tìm SKU hoặc dịch vụ"),
-      ).toBeVisible();
-
-      // Không tràn ngang: scrollWidth không vượt clientWidth quá 1px
+      const lookup = page.getByRole("region", { name: "Tra giá in" });
+      const search = lookup.getByRole("searchbox");
+      await expect(search).toBeInViewport();
+      await expect(lookup.getByRole("link", { name: "Quản lý Lab" })).toHaveAttribute("href", "/printing/labs");
+      const rows = lookup.getByRole("list", { name: "Bảng giá in" }).getByRole("listitem");
+      await expect(rows.first()).toBeVisible();
+      if (vp.width === 390) {
+        // Dòng chỉ có giá vốn không chứng minh được luồng báo giá thực tế.
+        await expect(rows.filter({ hasNotText: /Chưa thiết lập|Ngừng bán/ }).first(), "Cần ít nhất một giá bán thật đã xác nhận SKU").toBeAttached();
+        const header = page.getByRole("banner");
+        await expect(header.getByRole("heading", { name: "Tra giá in", exact: true })).toBeVisible();
+        await expect(rows.nth(1)).toBeInViewport({ ratio: 1 });
+        const row = await rows.nth(1).boundingBox();
+        const nav = await page.getByRole("navigation").filter({ visible: true }).last().boundingBox();
+        expect(row!.y + row!.height).toBeLessThanOrEqual(nav!.y);
+      }
       const overflow = await page.evaluate(() => {
-        const el = document.scrollingElement as HTMLElement;
-        return el.scrollWidth - el.clientWidth;
+        const main = document.getElementById("main-scroll");
+        return Math.max(document.documentElement.scrollWidth - innerWidth, main ? main.scrollWidth - main.clientWidth : 0);
       });
       expect(overflow).toBeLessThanOrEqual(1);
 
-      // Thao tác chạm đủ lớn: mọi button trong drawer ≥ 32px cao
-      const tooSmall = await drawer.evaluate((node) =>
-        Array.from(node.querySelectorAll("button"))
-          .filter((b) => b.offsetHeight > 0 && b.offsetHeight < 32)
-          .map((b) => b.textContent?.trim() || b.getAttribute("aria-label") || "?"),
-      );
-      expect(tooSmall).toEqual([]);
+      await search.fill("khong-co-ket-qua-83319");
+      await expect(lookup.getByText("Không tìm thấy kích thước hoặc sản phẩm phù hợp.")).toBeVisible();
+      const clear = lookup.getByRole("button", { name: "Xóa tìm kiếm", exact: true }).first();
+      expect((await clear.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await clear.press("Enter");
+      await expect(search).toBeFocused();
+      await expect(rows.first()).toBeVisible();
+      if (vp.width < 1024) {
+        await page.getByRole("link", { name: "Quay lại Xưởng in" }).click();
+        await expect(page.getByRole("banner").getByRole("button", { name: "Tìm kiếm", exact: true })).toBeVisible();
+      }
     });
   }
 });

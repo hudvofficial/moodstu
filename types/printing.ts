@@ -123,6 +123,7 @@ export interface LabProductPrice {
   productId: string | null;
   sku: string | null;
   productName: string | null;
+  specification: string | null;
   costPrice: number;
   defaultSellingPrice: number | null;
   sellingPriceOverride: number | null;

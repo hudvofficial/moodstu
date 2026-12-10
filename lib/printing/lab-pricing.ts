@@ -55,8 +55,10 @@ export type LabPriceRowInput = {
   print_products: {
     sku: string | null;
     name: string | null;
+    specification?: string | null;
     default_selling_price: number | null;
     active: boolean | null;
+    deleted_at?: string | null;
   } | null;
 };
 
@@ -88,15 +90,34 @@ export function mapLabPriceRow(row: LabPriceRowInput): LabProductPrice {
     productId: row.product_id,
     sku: product?.sku ?? null,
     productName: product?.name ?? null,
+    specification: product?.specification ?? null,
     costPrice,
     defaultSellingPrice,
     sellingPriceOverride,
     effectiveSellingPrice: resolved.effectiveSellingPrice,
     priceSource: resolved.priceSource,
     margin: resolved.margin,
-    productActive: product?.active ?? null,
+    productActive: product?.deleted_at ? false : product?.active ?? null,
     updatedAt: row.updated_at,
   };
+}
+
+// Giữ nguyên tên dịch vụ; chuẩn hóa chỉ để tìm kiếm, không suy ra hay gán SKU.
+function normalizePriceSearch(value: string) {
+  return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
+    .replace(/đ/g, "d").replace(/(\d)\s*[x×]\s*(?=\d)/g, "$1x").trim();
+}
+
+export function filterLabPrices(rows: LabProductPrice[], search: string) {
+  const query = normalizePriceSearch(search);
+  if (!query) return rows;
+  const terms = query.split(/\s+/).map((term) =>
+    /^\d+x\d+$/.test(term) ? new RegExp(`(?:^|[^\\d.,])${term}(?!\\d|[.,]\\d)`) : term,
+  );
+  return rows.filter((row) => {
+    const text = normalizePriceSearch([row.specification, row.productName, row.itemName, row.sku].join(" "));
+    return terms.every((term) => typeof term === "string" ? text.includes(term) : term.test(text));
+  });
 }
 
 export type { LabProductPrice };

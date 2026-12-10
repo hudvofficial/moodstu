@@ -151,3 +151,28 @@ Spec này chỉ được coi là sẵn sàng code khi PO xác nhận 4 điểm c
 - `/printing`: đưa **Lab & tra giá** ra ngoài nhóm `hidden lg:flex`. `/printing/labs`: luôn hiện chữ **Tra giá** khi tính năng bật. Hai nút có hàng riêng trên điện thoại/tablet.
 - `tests/unit/lab-header.test.tsx`: 2 lỗi tái hiện trước bản sửa, 2/2 pass sau bản sửa; tổng 26/26 test Lab. ESLint file đổi sạch. `npm run verify:printing`: 4/4 kiểm tra toàn vẹn có 0 lỗi, chỉ đọc.
 - Chrome với HTML từ component và CSS build: nút hiện, cao ≥44px, không tràn ngang tại 375/390/500/768/1023/1366px. Đây là kiểm tra layout cô lập, chưa thay thế E2E đăng nhập. Không ghi DB; chưa push/deploy.
+
+### 9.11. Thiết kế lại tra giá mobile — PO duyệt triển khai
+
+Bản vá header đã lên `main` (`d7e1f7a7`). Mục tiêu mới: PO đang ở trang Xưởng in có thể mở bảng giá bằng **một chạm**, tìm kích thước và đọc giá bán mà không vào màn quản lý. Bản mẫu: `plans/261112-labs-only/mobile-price-prototype.html` (dữ liệu giả, không gọi API). Phương án A là đề xuất mặc định; B/C để đối chiếu.
+
+- **Lối vào:** `/printing` có nút **Tra giá in**, mở thẳng chế độ đọc ở `/printing/labs?view=prices`. `/printing/labs` không đổi chế độ quản lý mặc định. Màn tra giá có lối riêng về **Quản lý Lab**, giữ luồng quản trị hiện có; không đưa form hay nút sửa giá vào kết quả.
+- **Ưu tiên nội dung:** ô tìm ở đầu màn hình; Lab là bộ lọc, tự chọn nếu chỉ có một Lab. Ưu tiên kích thước/quy cách + tên sản phẩm (cùng kích thước có thể khác vật liệu), sau đó là giá bán. Hiện giá vốn, chênh lệch dự kiến và nguồn giá ở cấp phụ theo quyền hiện tại; không lấy giá vốn làm giá bán. `0 VND` là giá hợp lệ; thiếu dữ liệu ghi **Chưa thiết lập**. Chọn Lab khác không được hiện giá cũ dưới tên Lab mới.
+- **Tìm kiếm:** nhận `13x18`, `13 × 18`, tìm theo Quy cách, tên dịch vụ và SKU. Phân biệt trống bảng giá, không có kết quả, lỗi tải và đang tải; luôn cho xóa tìm kiếm/thử lại. Không suy diễn quy cách hoặc tự map SKU theo tên.
+- **Thước nghiệm thu 10 điểm:** lối vào một chạm, có chữ, nhìn thấy ngay (3đ); tìm kích thước các dạng trên, đổi Lab đúng dữ liệu (2,5đ); phân biệt giá bán, giá vốn, giá 0, thiếu giá, vật liệu (2,5đ); 375/390/500/768/1023/1366px không tràn, nút chính ≥44px, thao tác bàn phím và trạng thái rõ (2đ). Chỉ nhận ≥9,5/10 khi luồng thật qua các ca trên và PO đọc đúng giá trên điện thoại. Mock không được tính nghiệm thu giá production.
+- **Không đổi:** schema, quyền, dữ liệu giá, đơn in, công nợ, tài chính, UI dùng chung. Khi catalog chưa có SKU/giá bán, PO vẫn xem được giá vốn nhưng chưa thể báo giá cho khách. Không seed hoặc nhập giá giả vào DB dùng chung. PO duyệt triển khai A đã chỉnh; xem diff trước push.
+- **Kết quả bản mẫu:** 18/18 tổ hợp phương án × viewport qua Chrome (tìm `13x18` / `13 × 18` / SKU, đổi Lab, giá 0, thiếu giá, xóa tìm kiếm, không tràn ngang). Ảnh A tại 390px: `plans/261112-labs-only/mobile-price-preview.png`. Mẫu chỉ chốt phân cấp thông tin; logo, header riêng và thanh đổi A/B/C không phải UI sẽ ship.
+
+### 9.12. Đối chiếu bố cục với app mobile hiện tại
+
+- `components/layout/app-shell.tsx` giữ `Header`, `BottomNav` và vùng cuộn `#main-scroll` cho cả `/printing` và `/printing/labs`. Dưới 1024px, header và nav đáy cố định; app tự chừa safe area và nav đáy. Không dựng shell mới, không lồng thêm vùng cuộn toàn màn.
+- `components/layout/header.tsx` mặc định dùng chung tiêu đề **Xưởng in (Labs)** cho cả hai route (`getModuleFromPath` lấy segment đầu). Mobile có logo về Dashboard, tiêu đề căn giữa, tìm kiếm `q` và chuông. `rightSlot` sẽ thay nút tìm kiếm mobile và ẩn chuông; không nhét thêm CTA vào đó trên trang đơn in.
+- **Trang `/printing`:** giữ header và tìm đơn chung, đặt **Tra giá in** (chính) và **Quản lý Lab** (phụ) trong hàng thao tác gọn ngay dưới header, trước thống kê. Hai đích riêng, không buộc PO đi qua quản lý. Giữ FAB tạo đơn.
+- **Chế độ tra giá:** dùng `HeaderSlotsContext` theo mẫu trang chi tiết hợp đồng: mũi tên về `/printing`, tiêu đề mobile **Tra giá in**, ẩn tìm kiếm chung, giữ chuông. Không lặp logo/breadcrumb/hero trên phone; desktop dùng tiêu đề nội dung vì `titleOverride` chỉ đổi tiêu đề mobile. Một ô tìm theo kích thước, Lab hiện dạng nhãn nếu chỉ có một lựa chọn. Dùng token và component Mood Studio hiện có. Giữ BottomNav, không dùng drawer 85vh cho luồng tra nhanh; drawer và chỉnh giá ở luồng quản lý.
+- **Nghiệm thu trong app shell thật:** 390px thấy ô tìm và ≥2 dòng giá đầy đủ trước khi cuộn (với dữ liệu có ≥2 dòng); kiểm 375/390/500/768/1023/1366px, bàn phím mobile, cuộn tới dòng cuối không bị nav che, điều hướng đi/về không lưu sót header slot, tìm đơn in không bị ảnh hưởng. Đối chiếu trên ít nhất một điện thoại thật với tài khoản PO trước khi chấm 9,5.
+
+### 9.13. Kết quả triển khai phương án A
+
+- `/printing/labs?view=prices` dùng bảng giá chỉ đọc, header/BottomNav hiện có. `/printing/labs` vẫn quản lý Lab; **Danh mục & giá** mở luồng chỉnh cũ. Giá bán `0` hợp lệ; SKU ngừng bán/xóa không báo giá; chưa map hiện **Chưa thiết lập**.
+- Chrome chạy component và CSS build trong app shell, mô phỏng dữ liệu/API: qua 6 viewport. 390px thấy ô tìm và ≥2 dòng đầy đủ cùng header và nav đáy; CTA ≥44px; tìm theo kích thước/SKU, đổi Lab bằng bàn phím, lỗi/thử lại, không hiện giá cũ, quay lại khôi phục tìm đơn đều qua. Đây không phải E2E đăng nhập.
+- E2E không seed: `npx playwright test -c playwright.lab.config.ts`. Chưa chạy ca đăng nhập do thiếu `E2E_LAB_EMAIL`/`E2E_LAB_PASSWORD`. Truy vấn chỉ đọc: 1 Lab hoạt động, 22 dịch vụ, 0 SKU hoạt động, 0 dòng báo giá. Chưa chốt ≥9,5: cần PO xác nhận mapping/giá bán thật, kiểm trên điện thoại. Không thay dữ liệu, schema, quyền hoặc push.

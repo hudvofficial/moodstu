@@ -280,8 +280,13 @@ function PrintingListInner({
           <PrintingStatsBar stats={stats} compact={isMobile} />
 
           <div className="flex items-center gap-2 lg:shrink-0">
-            <Link href="/printing/labs" className="btn btn-primary min-h-11 w-full whitespace-nowrap lg:w-auto">
-              Lab &amp; tra giá
+            {process.env.NEXT_PUBLIC_LAB_CATALOG !== "0" && (
+              <Link href="/printing/labs?view=prices" className="btn btn-primary min-h-11 flex-1 whitespace-nowrap lg:flex-none">
+                Tra giá in
+              </Link>
+            )}
+            <Link href="/printing/labs" className="btn btn-outline min-h-11 flex-1 whitespace-nowrap lg:flex-none">
+              Quản lý Lab
             </Link>
             <div className="hidden lg:flex">
               <Button
