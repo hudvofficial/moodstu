@@ -398,7 +398,7 @@ function LabListInner({ initialLabs }: Props) {
           ]}
         />
 
-        <div className="flex items-center justify-between gap-4 py-3 px-5 bg-bg-card rounded-xl shadow-xs">
+        <div className="flex flex-col-reverse gap-2 rounded-xl bg-bg-card px-5 py-3 shadow-xs lg:flex-row lg:items-center lg:gap-4">
           <StatsBar
             items={[
               {
@@ -437,16 +437,15 @@ function LabListInner({ initialLabs }: Props) {
             ]}
           />
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 empty:hidden lg:shrink-0">
             {process.env.NEXT_PUBLIC_LAB_CATALOG !== "0" && (
               <Button
-                variant="outline"
                 onClick={() => setLookupOpen(true)}
-                className="gap-2"
+                className="w-full gap-2 whitespace-nowrap lg:w-auto"
                 aria-label="Tra giá xưởng in"
               >
-                <Tags className="w-4 h-4" />
-                <span className="hidden sm:inline">Tra giá</span>
+                <Tags className="size-4" aria-hidden />
+                Tra giá
               </Button>
             )}
             <div className="hidden lg:flex items-center gap-2 shrink-0">

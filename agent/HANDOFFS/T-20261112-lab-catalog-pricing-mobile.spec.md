@@ -145,3 +145,9 @@ Spec này chỉ được coi là sẵn sàng code khi PO xác nhận 4 điểm c
   catalog đã nhập vẫn còn.
 - Còn chờ: visual 375/390/500/768/1023/1366 cần credential (`E2E_LAB_EMAIL`/`E2E_LAB_PASSWORD`)
   vì `playwright/global-setup.ts` chặn seed trên DB production.
+
+### 9.10. Sửa lối vào tra giá trên header
+
+- `/printing`: đưa **Lab & tra giá** ra ngoài nhóm `hidden lg:flex`. `/printing/labs`: luôn hiện chữ **Tra giá** khi tính năng bật. Hai nút có hàng riêng trên điện thoại/tablet.
+- `tests/unit/lab-header.test.tsx`: 2 lỗi tái hiện trước bản sửa, 2/2 pass sau bản sửa; tổng 26/26 test Lab. ESLint file đổi sạch. `npm run verify:printing`: 4/4 kiểm tra toàn vẹn có 0 lỗi, chỉ đọc.
+- Chrome với HTML từ component và CSS build: nút hiện, cao ≥44px, không tràn ngang tại 375/390/500/768/1023/1366px. Đây là kiểm tra layout cô lập, chưa thay thế E2E đăng nhập. Không ghi DB; chưa push/deploy.

@@ -276,23 +276,25 @@ function PrintingListInner({
   return (
     <>
       <div className="main-container gap-3!">
-        <div className="flex items-center justify-between gap-4 py-3 px-5 bg-bg-card rounded-xl shadow-xs">
+        <div className="flex flex-col-reverse gap-2 rounded-xl bg-bg-card px-5 py-3 shadow-xs lg:flex-row lg:items-center lg:gap-4">
           <PrintingStatsBar stats={stats} compact={isMobile} />
 
-          <div className="hidden lg:flex items-center gap-2">
-            <Link href="/printing/labs" className="btn btn-outline">
-              Quản lý labs
+          <div className="flex items-center gap-2 lg:shrink-0">
+            <Link href="/printing/labs" className="btn btn-primary min-h-11 w-full whitespace-nowrap lg:w-auto">
+              Lab &amp; tra giá
             </Link>
-            <Button
-              className="gap-2"
-              onClick={() => {
-                setEditingOrder(null);
-                setShowForm(true);
-              }}
-            >
-              <Plus className="w-4 h-4" />
-              <span>Tạo đơn in</span>
-            </Button>
+            <div className="hidden lg:flex">
+              <Button
+                className="gap-2"
+                onClick={() => {
+                  setEditingOrder(null);
+                  setShowForm(true);
+                }}
+              >
+                <Plus className="w-4 h-4" />
+                <span>Tạo đơn in</span>
+              </Button>
+            </div>
           </div>
         </div>
 
