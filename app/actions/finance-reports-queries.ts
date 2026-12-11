@@ -1,7 +1,8 @@
 "use server";
 
 import { withFinanceRead } from "@/lib/auth_utils";
-import { asNumber, asString, isMissingRpcError } from "@/lib/finance-utils";
+import { asNumber, asString, isMissingRpcError, readLedgerNumber } from "@/lib/finance-utils";
+import { creditVisible } from "@/lib/inventory-credit";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import {
@@ -123,15 +124,15 @@ function normalizeReportsSnapshotPayload(
   return {
     range,
     summary: {
-      totalRevenue: asNumber(summary.totalRevenue),
-      totalCost: asNumber(summary.totalCost),
-      directCost: asNumber(summary.directCost),
-      inventoryCost: asNumber(summary.inventoryCost),
-      operatingCost: asNumber(summary.operatingCost),
-      salaryCost: asNumber(summary.salaryCost),
-      fixedCost: asNumber(summary.fixedCost),
-      netProfit: asNumber(summary.netProfit),
-      profitMargin: asNumber(summary.profitMargin),
+      totalRevenue: readLedgerNumber(summary.totalRevenue),
+      totalCost: readLedgerNumber(summary.totalCost),
+      directCost: readLedgerNumber(summary.directCost),
+      inventoryCost: readLedgerNumber(summary.inventoryCost),
+      operatingCost: readLedgerNumber(summary.operatingCost),
+      salaryCost: readLedgerNumber(summary.salaryCost),
+      fixedCost: readLedgerNumber(summary.fixedCost),
+      netProfit: readLedgerNumber(summary.netProfit),
+      profitMargin: readLedgerNumber(summary.profitMargin),
       totalContracts: asNumber(summary.totalContracts),
       completedContracts: asNumber(summary.completedContracts),
       avgContractValue: asNumber(summary.avgContractValue),
@@ -153,17 +154,17 @@ function normalizeReportsSnapshotPayload(
       const row = asRecord(item);
       return {
         label: getReportRevenueLabel(asString(row.label)),
-        amount: asNumber(row.amount),
-        percentage: asNumber(row.percentage),
+        amount: readLedgerNumber(row.amount),
+        percentage: readLedgerNumber(row.percentage),
       };
     }),
     cashflowSummary: {
-      totalInflow: asNumber(cashflowSummary.totalInflow),
-      totalOutflow: asNumber(cashflowSummary.totalOutflow),
-      salaryCost: asNumber(cashflowSummary.salaryCost),
-      fixedCost: asNumber(cashflowSummary.fixedCost),
-      operatingNet: asNumber(cashflowSummary.operatingNet),
-      netAfterOverhead: asNumber(cashflowSummary.netAfterOverhead),
+      totalInflow: readLedgerNumber(cashflowSummary.totalInflow),
+      totalOutflow: readLedgerNumber(cashflowSummary.totalOutflow),
+      salaryCost: readLedgerNumber(cashflowSummary.salaryCost),
+      fixedCost: readLedgerNumber(cashflowSummary.fixedCost),
+      operatingNet: readLedgerNumber(cashflowSummary.operatingNet),
+      netAfterOverhead: readLedgerNumber(cashflowSummary.netAfterOverhead),
     },
   };
 }
@@ -184,7 +185,7 @@ export async function getReportsSnapshot(filters: ReportFiltersInput) {
     if (!rpcError) {
       return normalizeReportsSnapshotPayload(rpcData, range);
     }
-    if (!isMissingRpcError(rpcError) || process.env.NODE_ENV === "production") {
+    if (!isMissingRpcError(rpcError) || process.env.NODE_ENV === "production" || creditVisible) {
       throw new Error(`Loi tai bao cao: ${rpcError.message}`);
     }
     return calculateFallbackSnapshot(supabase, range);

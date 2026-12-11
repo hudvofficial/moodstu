@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { creditFinancePath, creditVisible } from "@/lib/inventory-credit";
 import { fetchDebts, fetchDebtStats } from "@/app/actions/finance-operations-queries";
 import { fetchIntegrityReports } from "@/app/actions/integrity-actions";
 import { getStudioInfo } from "@/app/actions/settings-queries";
@@ -35,12 +37,15 @@ export default async function DebtsPage() {
   });
 
   return (
+    <>
+    {creditVisible && <div className="main-container pt-3"><Link className="btn btn-outline min-h-11" href={creditFinancePath}>Công nợ bán thiệp</Link></div>}
     <DebtsClient
       initialData={debtData}
       initialStats={debtStats}
       initialIntegrity={unwrap<IntegrityReportItem[]>(integrity, [])}
       bankInfo={unwrap(studioInfo, null)?.bank_info || null}
     />
+    </>
   );
 }
 

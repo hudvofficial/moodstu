@@ -1,4 +1,7 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { fetchInventoryCredit } from "@/app/actions/inventory-credit-actions";
+import { creditPath, creditVisible } from "@/lib/inventory-credit";
 import {
   AlertTriangle,
   CheckCircle,
@@ -293,7 +296,10 @@ async function EventsSection({ visibility }: { visibility: DashboardVisibility }
 }
 
 async function PaymentsSection({ visibility }: { visibility: DashboardVisibility }) {
-  const result = await getDashboardPaymentRemindersSection();
+  const [result, credit] = await Promise.all([
+    getDashboardPaymentRemindersSection(),
+    creditVisible && visibility.canViewFinancials ? fetchInventoryCredit({ filter: "alerts" }) : null,
+  ]);
   return (
     <>
       <SectionErrorNotice errors={result.errors} />
@@ -301,6 +307,11 @@ async function PaymentsSection({ visibility }: { visibility: DashboardVisibility
         reminders={result.data}
         canView={visibility.canViewFinancials}
       />
+      {credit && <Link className="card-base block min-h-11 p-3 underline" href={`${creditPath}?filter=alerts`}>
+        {credit.success
+          ? `Bán thiệp: ${credit.data.view.totals.alerts} đơn cần nhắc · ${formatVnd(credit.data.view.totals.overdue)} quá hạn`
+          : "Công nợ bán thiệp · Chưa tải được số nhắc hạn"}
+      </Link>}
     </>
   );
 }

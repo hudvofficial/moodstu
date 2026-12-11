@@ -16,10 +16,12 @@ export function AgingBarsChart({ data }: AgingBarsChartProps) {
     // M3: tuổi nợ đếm từ ngày GIAO sản phẩm; chưa giao = chờ giao
     return [
       { name: 'Chờ giao', value: data.not_delivered?.total ?? 0, count: data.not_delivered?.count ?? 0 },
-      { name: 'Đã giao 0-30đ', value: data['0_30'].total, count: data['0_30'].count },
-      { name: 'Đã giao 31-60đ', value: data['31_60'].total, count: data['31_60'].count },
-      { name: 'Đã giao 61-90đ', value: data['61_90'].total, count: data['61_90'].count },
-      { name: 'Đã giao >90đ', value: data['90_plus'].total, count: data['90_plus'].count },
+      ...(data.credit_no_due?.count ? [{ name: 'Thiệp chưa hẹn', value: data.credit_no_due.total, count: data.credit_no_due.count }] : []),
+      ...(data.credit_not_overdue?.count ? [{ name: 'Thiệp chưa quá hạn', value: data.credit_not_overdue.total, count: data.credit_not_overdue.count }] : []),
+      { name: '0–30 ngày', value: data['0_30'].total, count: data['0_30'].count },
+      { name: '31–60 ngày', value: data['31_60'].total, count: data['31_60'].count },
+      { name: '61–90 ngày', value: data['61_90'].total, count: data['61_90'].count },
+      { name: '>90 ngày', value: data['90_plus'].total, count: data['90_plus'].count },
     ];
   }, [data]);
 
@@ -52,7 +54,7 @@ export function AgingBarsChart({ data }: AgingBarsChartProps) {
             <YAxis dataKey="name" type="category" width={110} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: 'var(--color-text-muted)' }} />
             <Tooltip 
                
-              formatter={(value: any, name: any, props: any) => [formatVnd(Number(value)), `Số lượng: ${props.payload.count} HĐ`]}
+              formatter={(value: any, name: any, props: any) => [formatVnd(Number(value)), `Số lượng: ${props.payload.count} khoản`]}
               contentStyle={{ borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg-card)' }}
             />
             <Bar dataKey="value" fill="var(--color-primary)" radius={[0, 4, 4, 0]} barSize={20} />

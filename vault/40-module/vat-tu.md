@@ -20,9 +20,15 @@ Nhập lô = **phải trả nhà cung cấp** (`inventory_items.supplier_id → 
 
 Modal **Xuất kho** (`components/inventory/stock-out-modal.tsx`) 4 chế độ: Bán lẻ (`create_sale_receipt_atomic`) · Xuất HĐ (`inventory_stock_out_atomic` có `contract_id`, thiệp nằm trong gói — chỉ giá vốn) · Bán thêm HĐ (`create_contract_inventory_addon_sale_atomic` → hạng mục phát sinh + `payments` + `stock_out` gắn HĐ) · Nội bộ. Ba lối vào: `/inventory` (nút Xuất, dòng, chi tiết) và **ô "Thiệp" trong Thao tác nhanh của trang HĐ** (modal mở sẵn HĐ, mặc định Bán thêm HĐ, prop `initialMode`/`initialContract`/`onSuccess`). Ở chế độ Bán lẻ, gõ đủ SĐT trùng khách HĐ → banner gợi ý chuyển sang Bán thêm HĐ (khớp chính xác chữ số). Ô chọn HĐ tìm theo mã · tên · **SĐT** (`fetchInventoryContractOptions`, ≥ 4 chữ số). Giá vốn gắn HĐ = `contract_financials.cogs` (chỉ `contract_fulfillment` + `contract_addon_sale`) → drawer lợi nhuận "Giá vốn vật tư". Đo 26/08: 4 lần bán thiệp trước đó đều khách lẻ thật (SĐT không khớp khách HĐ) — không di trú.
 
+## Bán thiệp ghi nợ (11/12/2026, ADR-026)
+
+Đối tác đặt thiệp có thể nhận hàng trước, trả sau. **Đơn ghi nợ** (`inventory_credit_sales`) là nguồn doanh thu/giá vốn theo ngày giao; **phiếu thu nợ** (`receipts.receipt_type = inventory_credit_collection`) là tiền thực nhận và được phân bổ vào một hay nhiều đơn cùng đối tác (`inventory_credit_allocations`, mỗi phiếu một dòng, tổng phân bổ bằng tiền nhận). Điều chỉnh/trả hàng ở `inventory_credit_adjustments`; khoản giảm vượt số còn nợ thành **cần hoàn**, chỉ ghi tiền ra khi thực hoàn (phiếu chi `legacy_source = inventory_credit_refund`). Mọi ghi qua một RPC nguyên tử `inventory_credit_write` (khóa chống gửi lại, khóa kỳ, audit); đọc qua `inventory_credit_read` và `inventory_credit_balances`.
+
+Quyền: admin lập/thu/đổi hẹn/hủy thu/điều chỉnh/hoàn; manager lập/thu/đổi hẹn. Trigger chặn đường sửa/xóa phiếu thu, phiếu chi, giao dịch kho của nghiệp vụ này. Cờ `NEXT_PUBLIC_INVENTORY_CREDIT=1` mở ghi, `NEXT_PUBLIC_INVENTORY_CREDIT_READ=1` mở chỉ đọc. Hủy phiếu thu nợ **không hoàn kho**; hàng trả chỉ nhập lại phần dùng lại được. Không backfill nợ cũ.
+
 ## Route
 
-`/inventory` · `/inventory/[id]`
+`/inventory` · `/inventory/[id]` · `/inventory/credit-sales` · `/finance/debts/credit-sales`
 
 ## Mọi thay đổi tồn kho đi qua RPC atomic
 

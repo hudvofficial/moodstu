@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import { requireFinanceAccess, withAuth } from "@/lib/auth_utils";
 import { profileAction } from "@/lib/action-profiler";
-import { isMissingRpcError, monthWindow, relationText, asNumber, asString } from "@/lib/finance-utils";
+import { readLedgerNumber, isMissingRpcError, monthWindow, relationText, asNumber, asString } from "@/lib/finance-utils";
 import { getPaymentStageLabel } from "@/types/contract-constants";
 import { MAX_LEDGER_PAGE_SIZE } from "@/lib/finance-constants";
 import type {
@@ -110,41 +110,41 @@ function mapMonthSummary(row: RpcRow, month: number, year: number): MonthSummary
     month,
     year,
     cash: {
-      in: asNumber(row.cash_in),
-      inContract: asNumber(row.cash_in_contract),
-      inRetail: asNumber(row.cash_in_retail),
-      out: asNumber(row.cash_out),
-      outSettlement: asNumber(row.cash_out_settlement),
-      outOther: asNumber(row.cash_out_other),
-      net: asNumber(row.cash_net),
-      netPrev: asNumber(row.cash_net_prev),
+      in: readLedgerNumber(row.cash_in),
+      inContract: readLedgerNumber(row.cash_in_contract),
+      inRetail: readLedgerNumber(row.cash_in_retail),
+      out: readLedgerNumber(row.cash_out),
+      outSettlement: readLedgerNumber(row.cash_out_settlement),
+      outOther: readLedgerNumber(row.cash_out_other),
+      net: readLedgerNumber(row.cash_net),
+      netPrev: readLedgerNumber(row.cash_net_prev),
     },
     pnl: {
-      revenue: asNumber(row.revenue),
-      revenueContract: asNumber(row.revenue_contract),
-      revenueRetail: asNumber(row.revenue_retail),
-      cost: asNumber(row.cost_total),
-      costTask: asNumber(row.cost_task),
-      costPrint: asNumber(row.cost_print),
-      costCogs: asNumber(row.cost_cogs),
-      costDirect: asNumber(row.cost_direct),
-      costOverhead: asNumber(row.cost_overhead),
-      costSalaryBase: asNumber(row.cost_salary_base),
-      profit: asNumber(row.profit),
-      profitPrev: asNumber(row.profit_prev),
-      margin: asNumber(row.profit_margin),
+      revenue: readLedgerNumber(row.revenue),
+      revenueContract: readLedgerNumber(row.revenue_contract),
+      revenueRetail: readLedgerNumber(row.revenue_retail),
+      cost: readLedgerNumber(row.cost_total),
+      costTask: readLedgerNumber(row.cost_task),
+      costPrint: readLedgerNumber(row.cost_print),
+      costCogs: readLedgerNumber(row.cost_cogs),
+      costDirect: readLedgerNumber(row.cost_direct),
+      costOverhead: readLedgerNumber(row.cost_overhead),
+      costSalaryBase: readLedgerNumber(row.cost_salary_base),
+      profit: readLedgerNumber(row.profit),
+      profitPrev: readLedgerNumber(row.profit_prev),
+      margin: readLedgerNumber(row.profit_margin),
       contractsShot: asNumber(row.contracts_shot),
       contractsMissingWorkDate: asNumber(row.contracts_missing_work_date),
     },
     debt: {
-      receivable: asNumber(row.receivable),
-      receivableDue: asNumber(row.receivable_due),
-      receivableWaiting: asNumber(row.receivable_waiting),
-      payable: asNumber(row.payable),
-      payableLab: asNumber(row.payable_lab),
-      payableVendor: asNumber(row.payable_vendor),
-      payableSupplier: asNumber(row.payable_supplier),
-      payableEmployee: asNumber(row.payable_employee),
+      receivable: readLedgerNumber(row.receivable),
+      receivableDue: readLedgerNumber(row.receivable_due),
+      receivableWaiting: readLedgerNumber(row.receivable_waiting),
+      payable: readLedgerNumber(row.payable),
+      payableLab: readLedgerNumber(row.payable_lab),
+      payableVendor: readLedgerNumber(row.payable_vendor),
+      payableSupplier: readLedgerNumber(row.payable_supplier),
+      payableEmployee: readLedgerNumber(row.payable_employee),
     },
   };
 }
@@ -162,12 +162,12 @@ function mapPnlRows(data: unknown): RevenueByMonthItem[] {
   return ((data || []) as RpcRow[]).map((row) => ({
     month: asString(row.month_label),
     rawMonth: asNumber(row.raw_month),
-    revenue: asNumber(row.revenue),
-    cost: asNumber(row.cost),
-    profit: asNumber(row.profit),
-    cashIn: asNumber(row.cash_in),
-    cashOut: asNumber(row.cash_out),
-    signedRevenue: asNumber(row.signed_revenue),
+    revenue: readLedgerNumber(row.revenue),
+    cost: readLedgerNumber(row.cost),
+    profit: readLedgerNumber(row.profit),
+    cashIn: readLedgerNumber(row.cash_in),
+    cashOut: readLedgerNumber(row.cash_out),
+    signedRevenue: readLedgerNumber(row.signed_revenue),
   })) satisfies RevenueByMonthItem[];
 }
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { creditPath, creditVisible } from "@/lib/inventory-credit";
 import { Edit2, Eye, Printer, QrCode, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ReceiptQrPaymentModal } from "@/components/finance/receipts/receipt-qr-payment-modal";
@@ -29,7 +30,8 @@ export function ReceiptRowActions({
   const isDeleting = deletingId === receipt.id;
   const isContractGenerated = receipt.source_table === "payments" || receipt.id.startsWith("payment:");
   const isSaleReceipt = receipt.receipt_type === "sale_receipt";
-  const isEditLocked = isContractGenerated || isSaleReceipt;
+  const isCreditReceipt = receipt.receipt_type === "inventory_credit_collection";
+  const isEditLocked = isContractGenerated || isSaleReceipt || isCreditReceipt;
 
   const strokeWg = 1.75;
   const linkClassName = "btn-icon text-text-secondary";
@@ -56,7 +58,7 @@ export function ReceiptRowActions({
           type="button"
           variant="ghost"
           onClick={() => setIsQrOpen(true)}
-          disabled={receipt.receipt_amount <= 0 || isDeleting}
+          disabled={receipt.receipt_amount <= 0 || isDeleting || isCreditReceipt}
           className={linkClassName}
           style={btnStyle}
           aria-label="QR thanh toan"
@@ -90,7 +92,7 @@ export function ReceiptRowActions({
           type="button"
           variant="ghost"
           onClick={() => onDelete(receipt.id)}
-          disabled={isDeleting}
+          disabled={isDeleting || isCreditReceipt}
           className={`btn-icon ${isDeleting ? "animate-pulse text-text-muted" : "text-error hover:text-error hover:bg-error/10"}`}
           style={btnStyle}
           aria-label={isContractGenerated ? "Huy phieu thu hop dong" : "Xoa phieu thu"}
@@ -98,6 +100,7 @@ export function ReceiptRowActions({
         >
           <Trash2 style={iconStyle} strokeWidth={strokeWg} />
         </Button>
+        {isCreditReceipt && creditVisible && <Link className="underline" href={`${creditPath}?receipt=${receipt.id}`}>Đơn đã cấn</Link>}
       </div>
 
       <ReceiptQrPaymentModal

@@ -70,6 +70,12 @@ export function asNumber(value: unknown): number {
   return Math.max(0, Math.min(10_000_000_000, num));
 }
 
+/** Số từ ledger: bút toán giảm trừ/hoàn có thể làm tổng kỳ âm. */
+export function readLedgerNumber(value: unknown): number {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
 /** Safe string coercion with fallback */
 export function asString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;

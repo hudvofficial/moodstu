@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
+import { creditPath, creditVisible } from "@/lib/inventory-credit";
 import { toast } from "sonner";
 
 /**
@@ -194,8 +196,12 @@ function InventoryListInner({ initialList, initialStats, userRole = "viewer" }: 
     setDrawerItem(item);
   }, []);
   const handleTxRowClick = useCallback((txn: InventoryTransaction) => {
+    if (creditVisible && txn.source_id && (txn.source_type === "inventory_credit_sale" || txn.source_type === "inventory_credit_return")) {
+      router.push(`${creditPath}?sale=${txn.source_id}`);
+      return;
+    }
     setDrawerTxn(txn);
-  }, []);
+  }, [router]);
   const handleHover = useCallback((id: string) => {
     prefetchInventory(id);
     router.prefetch(`/inventory/${id}`);
@@ -306,6 +312,8 @@ function InventoryListInner({ initialList, initialStats, userRole = "viewer" }: 
           },
         ]}
       />
+
+      {creditVisible && <Link className="btn btn-outline min-h-11" href={creditPath}>Công nợ bán thiệp</Link>}
 
       {/* ── Tabs & Filters Row ── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

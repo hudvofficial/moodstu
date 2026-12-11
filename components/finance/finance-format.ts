@@ -61,6 +61,7 @@ export function financeReceiptTypeLabel(type: string | null | undefined): string
     other_income: "Thu nhập khác",
     service_fee: "Phí dịch vụ",
     sale_receipt: "Bán vật tư",
+    inventory_credit_collection: "Thu nợ bán thiệp",
   };
   return labels[type || ""] || type || "Khoản thu";
 }

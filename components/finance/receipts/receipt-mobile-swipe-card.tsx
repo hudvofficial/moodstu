@@ -29,6 +29,7 @@ export function ReceiptMobileSwipeCard({
   const isDeleting = deletingId === receipt.id;
   const isContractGenerated = receipt.source_table === "payments" || receipt.id.startsWith("payment:");
   const isSaleReceipt = receipt.receipt_type === "sale_receipt";
+  const isCreditReceipt = receipt.receipt_type === "inventory_credit_collection";
 
   // ── Swipe Actions configuration (Apple HIG) ── //
   
@@ -96,8 +97,8 @@ export function ReceiptMobileSwipeCard({
   return (
     <>
       <SwipeableCard
-        leftActions={leftActions}
-        rightActions={rightActions}
+        leftActions={isCreditReceipt ? leftActions.slice(1) : leftActions}
+        rightActions={isCreditReceipt ? [] : rightActions}
         actionWidth={72}
       >
         <article 

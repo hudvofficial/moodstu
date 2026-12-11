@@ -9,6 +9,7 @@ import {
   asString,
   isMissingRpcError,
   monthWindow,
+  readLedgerNumber,
   relationText,
 } from "@/lib/finance-utils";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -166,12 +167,6 @@ function signedPercentChange(current: number, previous: number): number | null {
   return Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
 }
 
-// asNumber kẹp sàn 0 (không dùng được cho lãi/lỗ) — giữ trần 10 tỷ, cho phép âm
-function asSignedNumber(value: unknown): number {
-  const num = Number(value) || 0;
-  return Math.max(-10_000_000_000, Math.min(10_000_000_000, num));
-}
-
 function emptyKpis(): DashboardKPIs {
   return {
     totalRevenue: 0,
@@ -295,9 +290,9 @@ async function queryLedgerKpis(
     return ((result.data || []) as QueryRow[]).map((row) => ({
       year: years[index],
       month: asNumber(row.raw_month),
-      revenue: asNumber(row.revenue),
-      cashIn: asNumber(row.cash_in),
-      profit: asSignedNumber(row.profit),
+      revenue: readLedgerNumber(row.revenue),
+      cashIn: readLedgerNumber(row.cash_in),
+      profit: readLedgerNumber(row.profit),
     }));
   });
 
@@ -543,7 +538,7 @@ function mapDashboardRevenueChartFromAggregate(
     month:
       asString(row.month_label, "") ||
       `T${asNumber(row.month_index) || ""}`.trim(),
-    revenue: asNumber(row.revenue),
+    revenue: readLedgerNumber(row.revenue),
   }));
 }
 

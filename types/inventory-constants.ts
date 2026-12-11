@@ -62,6 +62,8 @@ export const INVENTORY_SOURCE_TYPE_MAP: Record<string, StatusConfig> = {
   stock_in: { label: "Nhập kho", variant: "success" },
   contract_fulfillment: { label: "Xuất HĐ", variant: "primary" },
   retail_sale: { label: "Bán lẻ", variant: "success" },
+  inventory_credit_sale: { label: "Bán thiệp ghi nợ", variant: "warning" },
+  inventory_credit_return: { label: "Nhập trả thiệp", variant: "info" },
   contract_addon_sale: { label: "Bán thêm HĐ", variant: "primary" },
   internal_use: { label: "Nội bộ", variant: "warning" },
   loss_adjustment: { label: "Hao hụt", variant: "error" },

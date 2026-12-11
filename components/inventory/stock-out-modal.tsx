@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { format } from "date-fns";
 import { CircleMinus, Search, X } from "lucide-react";
+import { findInventoryCreditCustomers, writeInventoryCredit } from "@/app/actions/inventory-credit-actions";
+import { createCustomer } from "@/app/actions/customer-actions";
+import { normalizePhone } from "@/lib/phone";
+import { creditEnabled, parseCreditVnd, type CreditCustomer } from "@/lib/inventory-credit";
+import { getTodayInTimeZone } from "@/lib/studio-date";
 import { toast } from "sonner";
 import { createInventoryContractAddonSale, createInventoryRetailSale, stockOut } from "@/app/actions/inventory-mutations";
 import {
@@ -83,6 +88,32 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
   const [saleUnitPrice, setSaleUnitPrice] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("tien_mat");
   const [receiptDate, setReceiptDate] = useState(today());
+  const [credit, setCredit] = useState(false);
+  const [creditSearch, setCreditSearch] = useState("");
+  const [creditCustomers, setCreditCustomers] = useState<CreditCustomer[]>([]);
+  const [creditCustomer, setCreditCustomer] = useState<CreditCustomer | null>(null);
+  const [creditLookupError, setCreditLookupError] = useState(false);
+  const [newPartner, setNewPartner] = useState(false);
+  const [partnerName, setPartnerName] = useState("");
+  const [partnerPhone, setPartnerPhone] = useState("");
+  const [soldOn, setSoldOn] = useState(getTodayInTimeZone);
+  const [dueOn, setDueOn] = useState("");
+  const [received, setReceived] = useState("");
+  const creditAttempt = useRef<{ id: string; payload: string } | null>(null);
+  const creditWriting = useRef(false);
+  const isCredit = creditEnabled && mode === "retail_sale" && credit;
+  const creditQuery = useDebounce(creditSearch, 250);
+
+  useEffect(() => {
+    if (!isOpen || !isCredit || creditCustomer || newPartner) return;
+    let cancelled = false;
+    void findInventoryCreditCustomers(creditQuery).then(result => {
+      if (cancelled) return;
+      setCreditLookupError(!result.success);
+      setCreditCustomers(result.success ? result.data : []);
+    }).catch(() => { if (!cancelled) setCreditLookupError(true); });
+    return () => { cancelled = true; };
+  }, [isOpen, isCredit, creditQuery, creditCustomer, newPartner]);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   // M3b: SĐT khách lẻ trùng khách HĐ → gợi ý chuyển "Bán thêm HĐ" (doanh thu + giá vốn gắn HĐ)
@@ -103,7 +134,11 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
   const hasValidQuantity = quantityInput.trim() !== "" && Number.isInteger(quantity) && quantity >= 1;
   const quantityExceedsStock = Boolean(activeItem && hasValidQuantity && quantity > activeItem.current_stock);
   const retailTotal = hasValidQuantity ? quantity * saleUnitPrice : 0;
-  const canSell = mode === "retail_sale" && saleUnitPrice > 0 && Boolean(receiptDate);
+  const receivedValue = received === "" ? 0 : parseCreditVnd(received);
+  const validCreditSale = Boolean(creditCustomer && soldOn && soldOn <= getTodayInTimeZone() && (!dueOn || dueOn >= soldOn)
+    && Number.isSafeInteger(retailTotal) && retailTotal > 0 && retailTotal <= 1_000_000_000_000
+    && receivedValue !== undefined && receivedValue < retailTotal);
+  const canSell = mode === "retail_sale" && saleUnitPrice > 0 && (isCredit ? validCreditSale : Boolean(receiptDate));
   const canFulfillContract = mode === "contract_fulfillment" && Boolean(selectedContract);
   const canSellContractAddon = mode === "contract_addon_sale" && Boolean(selectedContract) && saleUnitPrice > 0 && Boolean(receiptDate);
   const canUseInternal = mode === "internal_use" && reason.trim().length >= 3;
@@ -134,6 +169,18 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
     setSaleUnitPrice(0);
     setPaymentMethod("tien_mat");
     setReceiptDate(today());
+    setCredit(false);
+    setCreditSearch("");
+    setCreditCustomer(null);
+    setCreditCustomers([]);
+    setCreditLookupError(false);
+    setNewPartner(false);
+    setPartnerName("");
+    setPartnerPhone("");
+    setSoldOn(getTodayInTimeZone());
+    setDueOn("");
+    setReceived("");
+    creditAttempt.current = null;
     setCustomerName("");
     setCustomerPhone("");
     setCustomerAddress("");
@@ -144,6 +191,7 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
   };
 
   const handleClose = () => {
+    if (isPending || creditWriting.current) return;
     resetForm();
     onClose();
   };
@@ -300,6 +348,11 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
 
   const handleSubmit = (event?: React.FormEvent) => {
     event?.preventDefault();
+    if (isPending || creditWriting.current) return;
+    if (isCredit && !validCreditSale) {
+      setError("Chọn đối tác, ngày giao, ngày hẹn hợp lệ và số thu nhỏ hơn tổng bán");
+      return;
+    }
 
     const baseError = validateBase();
     if (baseError) {
@@ -329,7 +382,22 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
     setError("");
     startTransition(async () => {
       const result =
-        mode === "retail_sale"
+        isCredit && creditCustomer
+          ? await (async () => {
+              const input = { kind: "sale", item: activeItem.id, customer: creditCustomer.id, quantity, price: saleUnitPrice,
+                amount: receivedValue ?? 0, date: soldOn, due: dueOn || null, method: paymentMethod, note: notes.trim() };
+              const payload = JSON.stringify(input);
+              if (creditAttempt.current?.payload !== payload) creditAttempt.current = { id: crypto.randomUUID(), payload };
+              creditWriting.current = true;
+              try {
+                return await writeInventoryCredit(creditAttempt.current.id, input);
+              } catch {
+                return { success: false as const, error: "Chưa xác nhận được kết quả. Thử lại cùng dữ liệu hoặc kiểm tra Công nợ bán thiệp trước khi tạo đơn khác." };
+              } finally {
+                creditWriting.current = false;
+              }
+            })()
+          : mode === "retail_sale"
           ? await createInventoryRetailSale({
               itemId: activeItem.id,
               itemName: activeItem.name,
@@ -377,7 +445,8 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
           await invalidateInventoryAfterWrite(activeItem.id);
         }
         onSuccess?.();
-        handleClose();
+        resetForm();
+        onClose();
       } else {
         setError(
           result && "error" in result && typeof result.error === "string"
@@ -402,7 +471,7 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
 
   const submitLabel =
     mode === "retail_sale"
-      ? "Bán lẻ"
+      ? (isCredit ? "Xuất ghi nợ" : "Bán lẻ")
       : mode === "contract_fulfillment"
         ? "Xuất HĐ"
         : mode === "contract_addon_sale"
@@ -566,7 +635,58 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
           </div>
         )}
 
-        {mode === "retail_sale" && (
+        {creditEnabled && mode === "retail_sale" && (
+          <SimpleSelect label="Cách thu" value={credit ? "credit" : "now"}
+            onChange={value => { setCredit(value === "credit"); setError(""); }}
+            options={[{ value: "now", label: "Thu ngay" }, { value: "credit", label: "Ghi nợ" }]} />
+        )}
+        {isCredit && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              {creditCustomer ? <div className="flex items-center justify-between gap-2">
+                <strong>{creditCustomer.full_name} · {creditCustomer.phone || creditCustomer.customer_code}</strong>
+                <Button type="button" variant="ghost" onClick={() => { setCreditCustomer(null); setCreditSearch(""); }}>Đổi đối tác</Button>
+              </div> : <>
+                <ComboboxSearch label="Đối tác đứng nợ *" placeholder="Tên, mã khách hoặc SĐT"
+                  options={creditCustomers.map(c => ({ value: c.id, label: `${c.full_name} · ${c.customer_code}${c.phone ? ` · ${c.phone}` : ""}` }))}
+                  onSearchChange={setCreditSearch} onChange={id => setCreditCustomer(creditCustomers.find(c => c.id === id) ?? null)} />
+                {creditLookupError && <p role="alert" className="error-text">Không tải được đối tác. Hãy thử tìm lại.</p>}
+                {newPartner ? <div className="mt-2 grid gap-2">
+                  <p>Tạo hồ sơ CRM cho đối tác. Thao tác này chưa xuất kho.</p>
+                  <Input aria-label="Tên đối tác mới" placeholder="Tên đối tác" value={partnerName} maxLength={160} onChange={e => setPartnerName(e.target.value)} />
+                  <Input aria-label="SĐT đối tác mới" placeholder="SĐT đối tác" type="tel" value={partnerPhone} maxLength={25} onChange={e => setPartnerPhone(e.target.value)} />
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" disabled={isPending} onClick={() => setNewPartner(false)}>Quay lại tìm</Button>
+                    <Button type="button" disabled={isPending || !partnerName.trim() || !/^0\d{9}$/.test(normalizePhone(partnerPhone) ?? "")} onClick={() => {
+                      const name = partnerName.trim();
+                      const phone = normalizePhone(partnerPhone) ?? "";
+                      startTransition(async () => {
+                        setError("");
+                        try {
+                          const result = await createCustomer({ full_name: name, phone });
+                          if (!result.success) { setError(result.error); return; }
+                          setNewPartner(false);
+                          if (result.data.duplicate) {
+                            setCreditSearch(phone);
+                            setError("SĐT đã có hồ sơ CRM. Hãy tìm và chọn đối tác; không tự ghép.");
+                          } else {
+                            setCreditCustomer({ id: result.data.customer_id, full_name: name, phone, customer_code: "" });
+                          }
+                        } catch { setError("Chưa xác nhận được hồ sơ. Hãy tìm theo SĐT trước khi tạo lại."); }
+                      });
+                    }}>Tạo hồ sơ CRM</Button>
+                  </div>
+                </div> : <Button type="button" variant="ghost" onClick={() => setNewPartner(true)}>Tạo đối tác mới</Button>}
+              </>}
+            </div>
+            <Input label="Ngày giao / xuất" type="date" value={soldOn} max={getTodayInTimeZone()} onChange={e => setSoldOn(e.target.value)} />
+            <Input label="Ngày hẹn thu (không bắt buộc)" type="date" min={soldOn} value={dueOn} onChange={e => setDueOn(e.target.value)} />
+            <CurrencyInput label="Thu lúc giao" value={received} parseInput={parseCreditVnd} onChange={setReceived} />
+            {receivedValue !== undefined && receivedValue > 0 && <SimpleSelect label="Phương thức nhận tiền" value={paymentMethod}
+              onChange={value => setPaymentMethod(value === "chuyen_khoan" ? value : "tien_mat")} options={PAYMENT_METHOD_OPTIONS} />}
+          </div>
+        )}
+        {mode === "retail_sale" && !isCredit && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="label-base">Tên khách</label>
@@ -710,7 +830,12 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
 
         <div className="rounded-lg border border-border bg-bg-base px-3 py-2.5">
           <p className="text-caption font-semibold uppercase text-text-muted">Ảnh hưởng báo cáo</p>
-          {mode === "retail_sale" ? (
+          {isCredit ? (
+            <p className="mt-1 text-body-sm text-text-secondary">
+              Bán {formatVnd(retailTotal)} · Thu lúc giao {formatVnd(receivedValue ?? 0)} · <strong>Còn nợ {formatVnd(Math.max(0, retailTotal - (receivedValue ?? 0)))}</strong>.
+              {receivedValue === 0 && " Không tạo phiếu thu."}
+            </p>
+          ) : mode === "retail_sale" ? (
             <p className="mt-1 text-body-sm text-text-secondary">
               Ghi phiếu thu {formatVnd(retailTotal)} và xuất tồn theo giá vốn.
             </p>

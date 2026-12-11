@@ -17,6 +17,7 @@ const RECEIPT_TYPE_TABS = [
   { label: "Cọc hợp đồng", value: "contract_deposit" },
   { label: "Phát sinh", value: "contract_adjustment" },
   { label: "Bán vật tư", value: "sale_receipt" },
+  { label: "Thu nợ bán thiệp", value: "inventory_credit_collection" },
   { label: "Thu khác", value: "other_income" },
 ];
 

@@ -460,3 +460,14 @@ buoc:
     adr: ADR-023
     bang_chung: "Live Google Calendar API read-only: OAuth decrypt OK, calendarList 3 nguồn (primary 0, selected secondary 0, unselected reader 1 sự kiện tháng 11). Jest 44/44 (gồm admin save/refresh token/forbidden ID), tsc/eslint, verify:settings, verify:calendar static, diff --check PASS; npm run build LẦN CUỐI sau patch lưu token exit 0 (40/40 static pages, PWA verified). Offline Playwright GoogleCalendarCard 6/6 Chromium/WebKit 375-1366px (mock save 3 sources, 0 JS errors, 0 network). Không tự bật source selected=false trong DB; admin sẽ chọn tại Settings."
     can_cu: "PO full quyền xử lý Google Calendar, nhưng quyền chọn chia sẻ nguồn unselected trong studio dành cho admin tại Settings. Không tự bật lịch chưa chọn."
+
+  - id: inventory-credit-sales-20261211
+    gd: 2
+    ten: "Vật tư: bán thiệp ghi nợ, thu gộp và đối chiếu kho–két–doanh thu"
+    hinh_thuc: db
+    gate: []
+    status: dang-lam
+    ngay_bat_dau: 2026-12-11
+    spec: agent/HANDOFFS/T-20261211-inventory-credit-sales.spec.md
+    can_cu: "PO duyệt nghiệp vụ, quyền admin/manager và áp migration production; push app và bật ghi theo cổng riêng."
+    bang_chung: "ADR-026. Clone PostgreSQL 17 từ dump 11/12: supabase/tests/inventory_credit_sales.sql PASS (tồn, thu một phần/gộp, chặn khác đối tác/vượt nợ/quyền, hủy thu không hoàn kho, trả hàng, khoản cần hoàn, kỳ khóa, ACL, audit, két/sổ kỳ); 3/3 unit; tsc/eslint/build PWA/verify:inventory/verify:utf8 đạt; 2 route 307 khi chưa đăng nhập. Production COMMIT 3 migration, 6/6 fingerprint khớp, 0 đơn/0 thao tác; backup 94 bảng restore/rollback đạt. Vercel Production READ=1, ghi=0 cho lần deploy sau. Chưa push app, chưa nghiệm thu UI thật."

@@ -88,6 +88,10 @@ Một hàm sổ kỳ **`finance_period_ledger(start, end)`** là nguồn chung c
 
 `payment_plans` có **view `payment_plan_states`** đi kèm — khi hai bên lệch, view là bản dẫn xuất, bảng là gốc.
 
+## Bán thiệp ghi nợ trong sổ (ADR-026, 11/12/2026)
+
+`finance_period_ledger`: `revenue_retail` giờ = bán lẻ cũ + **doanh thu đơn ghi nợ theo ngày giao − giảm trừ trong kỳ**; `cost_cogs_retail` = giá vốn đơn − giá vốn phần nhập lại. `finance_cash_entries` vẫn chỉ đếm tiền thực nhận/chi, và loại phiếu hoàn bán thiệp khỏi `cost_overhead` (hoàn tiền là tiền ra, không phải chi phí). `finance_debt_stats`/`get_receivable_aging` cộng số dư thiệp theo ngày hẹn (bucket `credit_no_due`, `credit_not_overdue`); `get_cashflow_forecast` cộng dự thu theo ngày hẹn. `finance_reports_snapshot` đổi nhãn dòng thu lẻ thành **Doanh thu ngoài hợp đồng** (lấy `revenue_retail`, không lấy tiền thu). App đọc ledger bằng `readLedgerNumber` để không kẹp số âm thành 0.
+
 ## RPC chính
 
 Đọc: `finance_month_summary` (3 khối), `finance_pnl_by_month`, `finance_period_ledger` (sổ kỳ dùng chung), `finance_reports_snapshot`, `finance_cashflow_timeline`, `finance_ledger` / `finance_ledger_range`, `finance_payable_summary` (lab · thợ · NCC · ekip), `payable_items`, `payee_payment_history`, `vendor_cost_report`, `finance_debt_stats` (M3: phải thu = hợp đồng theo mốc giao), `finance_pending_collections` (M3/M4: cả card "Cần thu tiền" trên `/dashboard` — `lib/api/dashboard.ts` `queryPaymentReminders`, service role — đọc hàm này: đã giao lên đầu = đến hạn, còn lại chờ giao), `get_receivable_aging` (M3: `not_delivered` + tuổi nợ từ ngày giao), `get_finance_intelligence`, `get_cashflow_forecast`, `get_budget_vs_actual`, `get_expense_breakdown`.

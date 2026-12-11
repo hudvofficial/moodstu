@@ -43,6 +43,7 @@ export function getReportRevenueLabel(value: string | null | undefined): string 
     contract: "Doanh thu hợp đồng",
     contracts: "Doanh thu hợp đồng",
     doanh_thu_hop_dong: "Doanh thu hợp đồng",
+    doanh_thu_ngoai_hop_dong: "Doanh thu ngoài hợp đồng",
     package_revenue: "Doanh thu gói",
     doanh_thu_goi: "Doanh thu gói",
     addon_revenue: "Doanh thu phát sinh",

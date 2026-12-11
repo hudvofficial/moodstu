@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { creditPath, creditVisible } from "@/lib/inventory-credit";
 import Image from "next/image";
 import { format } from "date-fns";
 import { ArrowLeft, ChevronRight } from "lucide-react";
@@ -64,6 +65,7 @@ export default async function ReceiptDetailPage(props: {
   return (
     <div className="min-h-screen bg-surface-base flex flex-col pt-4 lg:pt-6">
       <div className="w-full max-w-[230mm] mx-auto px-4 lg:px-6 grow">
+        {creditVisible && receipt.receipt_type === "inventory_credit_collection" && <Link className="inline-block min-h-11 py-2 underline print:hidden" href={`${creditPath}?receipt=${receipt.id}`}>Xem các đơn đã cấn</Link>}
         {/* Mobile Header */}
         <div className="lg:hidden flex items-center justify-between mb-4 print:hidden">
           <Link

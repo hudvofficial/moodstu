@@ -61,6 +61,7 @@ export async function deleteReceipt(id: string) {
     }
 
     if (!receipt) throw new Error("Không tìm thấy phiếu thu");
+    if (receipt.receipt_type === "inventory_credit_collection") throw new Error("Hủy phiếu thu nợ tại Công nợ bán thiệp");
 
     await checkPeriodLock(supabase, receipt.receipt_date);
 
@@ -141,6 +142,7 @@ export async function createReceipt(input: CreateReceiptInput) {
       throw new Error("Gan hop dong chi duoc tao qua loai thu hop dong hoac coc hop dong.");
     }
 
+    if (parsed.data.receipt_type === "inventory_credit_collection") throw new Error("Lập phiếu thu nợ tại Công nợ bán thiệp");
     const status = getReceiptStatus(parsed.data.receipt_type);
 
     const insertData = {
@@ -205,6 +207,7 @@ export async function updateReceipt(input: z.infer<typeof updateReceiptWithLockS
       .single();
 
     if (fetchError || !currentReceipt) throw new Error("Không tìm thấy phiếu thu hoặc phiếu thu đã bị xóa.");
+    if (currentReceipt.receipt_type === "inventory_credit_collection" || data.receipt_type === "inventory_credit_collection") throw new Error("Sửa phiếu thu nợ tại Công nợ bán thiệp");
     if (currentReceipt.receipt_type === "sale_receipt") {
       throw new Error("Phiếu bán vật tư phải được xử lý từ luồng kho để giữ khớp giá bán, tồn kho và giá vốn.");
     }

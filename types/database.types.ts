@@ -5631,6 +5631,14 @@ export type Database = {
       }
     }
     Functions: {
+      inventory_credit_write: {
+        Args: { p_id: string; p_actor: string; p_request: Json }
+        Returns: Json
+      }
+      inventory_credit_read: {
+        Args: { p_customer: string | null; p_search: string; p_filter: string; p_from: string | null; p_to: string | null; p_offset: number; p_sale: string | null; p_receipt: string | null }
+        Returns: Json
+      }
       link_lab_service_sku: {
         Args: {
           p_lab_id: string
