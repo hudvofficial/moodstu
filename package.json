@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/prepare-dev-sw.mjs && next dev",
-    "build": "next build --webpack && node scripts/verify-pwa-build-artifact.mjs",
+    "build": "node --max-old-space-size=5120 node_modules/next/dist/bin/next build --webpack && node scripts/verify-pwa-build-artifact.mjs",
     "start": "next start",
     "lint": "eslint",
     "test": "jest",

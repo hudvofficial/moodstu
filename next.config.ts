@@ -174,6 +174,9 @@ const nextConfig: NextConfig = {
   turbopack: {},
 
   experimental: {
+    // Custom webpack config disables the worker by default. Release its memory before type checking.
+    webpackBuildWorker: true,
+    webpackMemoryOptimizations: true,
     // ⚡ Partial Prerendering — enable per-route via export const experimental_ppr = true
     // Note: Not using global cacheComponents due to conflict with API route segment configs
     // ⚡ Client Router Cache — reduce SSR re-renders on navigation
