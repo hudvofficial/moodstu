@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.12] - 2026-12-11
+
+### Added
+
+- Thêm màn Công nợ bán thiệp để nghiệm thu: theo dõi đối tác, ngày hẹn thu, phân bổ phiếu thu và bảng kê. Chưa mở xuất ghi nợ mới.
+
 ## [2.0.11] - 2026-12-11
 
 ### Changed

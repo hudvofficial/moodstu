@@ -20,6 +20,13 @@ export const CHANGELOG_EMOJI: Record<string, string> = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.0.12",
+    date: "2026-12-11",
+    changes: [
+      { type: "new", text: "Thêm màn Công nợ bán thiệp để nghiệm thu: theo dõi đối tác, ngày hẹn thu, phân bổ phiếu thu và bảng kê. Chưa mở xuất ghi nợ mới." },
+    ],
+  },
+  {
     version: "2.0.11",
     date: "2026-12-11",
     changes: [
