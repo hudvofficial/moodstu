@@ -235,4 +235,10 @@ Bản vá header đã lên `main` (`d7e1f7a7`). Mục tiêu mới: PO đang ở 
 ### 10.6. Sửa hiển thị tiền khi nhập
 
 - PO thấy ô Giá mới hiển thị `10000` thay vì `10.000`. `LabMoneyField` trước đây dùng `Input`; chuyển sang `CurrencyInput` theo `components/ui/REGISTRY.md` cho giá Lab và giá SKU. Chế độ chuỗi bổ sung giữ nguyên kiểm tra nhập, không đổi hành vi các ô tiền hiện có. Ô trống không thành 0; nhập 0 vẫn phải xác nhận.
-- Chrome fixture 6/6: tự nhóm khi gõ/xóa, giữ con trỏ khi chèn số, từ chối số âm, dấu nhóm sai, vượt giới hạn. 35/35 unit Labs, ESLint, build PWA và `verify:printing` đạt. Bản sửa hiển thị chưa push.
+- Chrome fixture 6/6: tự nhóm khi gõ/xóa, giữ con trỏ khi chèn số, từ chối số âm, dấu nhóm sai, vượt giới hạn. 35/35 unit Labs, ESLint, build PWA và `verify:printing` đạt. Bản sửa `b2f85794` đã `READY` trên production.
+
+### 10.7. Bảng giá gọn trên desktop
+
+- PO duyệt triển khai modal giữa từ 1024px, tối đa 1120px. Bảng bốn cột **Dịch vụ / SKU**, **Giá Lab thu**, **Giá Studio bán khách**, **Thao tác**; hai giá căn phải, thanh tìm và tiêu đề cột giữ nguyên khi cuộn. Sửa giá Lab và gắn/tạo SKU vẫn tại dòng, lưu một lần. Dưới 1024px giữ thẻ và drawer/sheet. Không đổi màn tra giá nhanh, mutation, quyền, DB hay luồng đơn in.
+- Chrome fixture 25 dòng: 7 dòng đủ ở 1024×768, 9 ở 1366×900 (đích ≥8), 10 ở 1920×1080. Qua 8 kích thước, kiểm cột không tràn, giữ vị trí khi lưu, gắn SKU báo trùng vẫn giữ dữ liệu nhập, Escape chỉ đóng xác nhận xóa. 35/35 unit Labs, lint, TypeScript, build/PWA, `verify:printing` đạt. PO duyệt push sau kiểm thử; còn nghiệm thu ≥9,5 với dữ liệu thật.
+- DB chỉ đọc: 22 dịch vụ, 3 dòng gắn SKU, 0 override. Xác nhận dịch vụ `15x21 Mika` đang gắn `MIKA-15x21` có quy cách `15x12 cm`. PO đối chiếu trước khi báo giá dòng này; không tự chỉnh.

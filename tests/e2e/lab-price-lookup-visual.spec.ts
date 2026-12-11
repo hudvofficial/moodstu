@@ -92,6 +92,42 @@ test.describe("Lab tra giá — responsive", () => {
     });
   }
 
+  test("PC: modal giá căn giữa, thấy tám dòng và giữ thanh tìm khi cuộn", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await login(page);
+    await page.goto("/printing/labs");
+    const opener = page.getByRole("button", { name: "Bảng giá dịch vụ", exact: true }).first();
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name: "Bảng giá dịch vụ" });
+    await expect(dialog.getByRole("columnheader", { name: "Giá Studio bán khách" })).toBeVisible();
+    const panel = await dialog.boundingBox();
+    expect(panel!.width).toBeGreaterThanOrEqual(1000);
+    expect(Math.abs(panel!.x + panel!.width / 2 - 683)).toBeLessThanOrEqual(4);
+    const rows = dialog.getByTestId("lab-service-row");
+    await expect(rows.nth(7)).toBeVisible();
+    const viewport = dialog.locator("table").locator("..");
+    const eighth = await rows.nth(7).boundingBox();
+    const clip = await viewport.boundingBox();
+    expect(eighth!.y + eighth!.height).toBeLessThanOrEqual(clip!.y + clip!.height);
+    const search = dialog.getByRole("searchbox");
+    const beforeScroll = await search.boundingBox();
+    await viewport.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+    await expect(dialog.getByRole("columnheader", { name: "Giá Lab thu" })).toBeInViewport({ ratio: 1 });
+    expect((await search.boundingBox())?.y).toBeCloseTo(beforeScroll!.y, 0);
+    const serviceName = await rows.first().getByRole("heading").innerText();
+    await search.fill(serviceName);
+    const edit = rows.first().getByRole("button", { name: "Sửa giá Lab" });
+    await edit.click();
+    const form = dialog.getByRole("form", { name: /Sửa dịch vụ/ });
+    await expect(form.getByLabel("Giá Lab thu (VND)")).toBeFocused();
+    await expect(form.getByLabel("Giá Lab thu (VND)")).toHaveValue(/^\d[\d.]*$/);
+    await form.getByRole("button", { name: "Hủy", exact: true }).click();
+    await expect(edit).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+
   test("PC: phân biệt giá SKU hiện tại và giá mới, không ghi dữ liệu", async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await login(page);
