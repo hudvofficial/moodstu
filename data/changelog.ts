@@ -20,6 +20,13 @@ export const CHANGELOG_EMOJI: Record<string, string> = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.0.11",
+    date: "2026-12-11",
+    changes: [
+      { type: "ui", text: "Bảng giá dịch vụ Lab mở giữa màn hình trên desktop, giữ ô tìm và tiêu đề cột khi cuộn. Sửa giá Lab và gắn SKU ngay tại dòng." },
+    ],
+  },
+  {
     version: "2.0.7",
     date: "2026-05-26",
     changes: [

@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.11] - 2026-12-11
+
+### Changed
+
+- Bảng giá dịch vụ Lab mở giữa màn hình trên desktop, giữ ô tìm và tiêu đề cột khi cuộn. Sửa giá Lab và gắn SKU ngay tại dòng.
+
 ## [2.0.8] - 2026-05-27
 
 ### Fixed
