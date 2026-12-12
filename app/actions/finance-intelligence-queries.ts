@@ -15,50 +15,19 @@ import type {
   ReceivableAgingResult,
 } from "@/types/finance-intelligence";
 
-const FINANCE_INTELLIGENCE_BASIS_TABLES = [
-  "contracts",
-  "payments",
-  "receipts",
-  "expenses",
-  "debts",
-  "budgets",
-  "fixed_costs",
-  "financial_goals",
-  "payment_plans",
-] as const;
-
-async function hasFinanceIntelligenceBasis(supabase: SupabaseClient) {
-  const checks = await Promise.all(
-    FINANCE_INTELLIGENCE_BASIS_TABLES.map(async (table) => {
-      const { count, error } = await supabase
-        .from(table)
-        .select("id", { count: "exact", head: true });
-
-      if (error) throw new Error(error.message);
-      return (count || 0) > 0;
-    }),
-  );
-
-  return checks.some(Boolean);
-}
-
 export async function getFinanceIntelligence(): Promise<ActionResult<FinanceIntelligenceResult | null>> {
   return profileAction("finance.getFinanceIntelligence", () =>
     withAuth(async (supabase: SupabaseClient<Database>, userId) => {
       await requireFinanceAccess(supabase, userId);
 
-      if (!(await hasFinanceIntelligenceBasis(supabase))) {
-        return null;
-      }
-
-      const { data, error } = await supabase.rpc("get_finance_intelligence");
+      const { data, error } = await supabase.rpc("get_finance_intelligence_checked");
 
       if (error) {
         if (isMissingRpcError(error)) return null;
         throw new Error(error.message);
       }
 
-      return data as unknown as FinanceIntelligenceResult;
+      return (data ?? null) as unknown as FinanceIntelligenceResult | null;
     }),
   );
 }

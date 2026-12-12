@@ -6423,6 +6423,7 @@ export type Database = {
         Returns: Json
       }
       get_finance_intelligence: { Args: never; Returns: Json }
+      get_finance_intelligence_checked: { Args: never; Returns: Json }
       get_gallery_data_v2: {
         Args: { p_gallery_id: string; p_limit?: number; p_offset?: number }
         Returns: Json
