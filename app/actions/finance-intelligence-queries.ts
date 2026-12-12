@@ -1,6 +1,7 @@
 "use server";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { headers } from "next/headers";
 import type { Database } from "@/types/database.types";
 import { requireFinanceAccess, withAuth } from "@/lib/auth_utils";
 import { profileAction } from "@/lib/action-profiler";
@@ -42,16 +43,44 @@ async function hasFinanceIntelligenceBasis(supabase: SupabaseClient) {
   return checks.some(Boolean);
 }
 
+type FinanceStages = Partial<Record<"authSetupMs" | "permissionMs" | "basisMs" | "rpcMs", number>>;
+
+async function withFinanceStageTrace<T>(
+  action: "critical" | "advanced",
+  read: (supabase: SupabaseClient<Database>, stages?: FinanceStages) => Promise<T>,
+): Promise<ActionResult<T>> {
+  const enabled = (await headers()).get("x-mood-finance-baseline") === "1";
+  const start = enabled ? performance.now() : 0;
+  return withAuth(async (supabase, userId) => {
+    const stages = enabled ? { authSetupMs: Math.round(performance.now() - start) } : undefined;
+    await timeStage(stages, "permissionMs", () => requireFinanceAccess(supabase, userId));
+    try {
+      return await read(supabase, stages);
+    } finally {
+      // ponytail: temporary, explicitly requested samples only; remove after the baseline.
+      if (stages) console.warn(`[finance-stage] ${action} ${JSON.stringify(stages)}`);
+    }
+  });
+}
+
+async function timeStage<T>(stages: FinanceStages | undefined, key: keyof FinanceStages, run: () => PromiseLike<T>): Promise<T> {
+  if (!stages) return run();
+  const start = performance.now();
+  try {
+    return await run();
+  } finally {
+    stages[key] = Math.round(performance.now() - start);
+  }
+}
+
 export async function getFinanceIntelligence(): Promise<ActionResult<FinanceIntelligenceResult | null>> {
   return profileAction("finance.getFinanceIntelligence", () =>
-    withAuth(async (supabase: SupabaseClient<Database>, userId) => {
-      await requireFinanceAccess(supabase, userId);
-
-      if (!(await hasFinanceIntelligenceBasis(supabase))) {
+    withFinanceStageTrace("critical", async (supabase, stages) => {
+      if (!(await timeStage(stages, "basisMs", () => hasFinanceIntelligenceBasis(supabase)))) {
         return null;
       }
 
-      const { data, error } = await supabase.rpc("get_finance_intelligence");
+      const { data, error } = await timeStage(stages, "rpcMs", () => supabase.rpc("get_finance_intelligence"));
 
       if (error) {
         if (isMissingRpcError(error)) return null;
@@ -136,13 +165,10 @@ export async function getFinanceAdvancedIntelligence(
   year: number,
 ): Promise<ActionResult<FinanceAdvancedIntelligenceResult | null>> {
   return profileAction("finance.getFinanceAdvancedIntelligence", () =>
-    withAuth(async (supabase: SupabaseClient<Database>, userId) => {
-      await requireFinanceAccess(supabase, userId);
-
-      const { data, error } = await supabase.rpc("get_finance_advanced_intelligence", {
-        p_month: month,
-        p_year: year,
-      });
+    withFinanceStageTrace("advanced", async (supabase, stages) => {
+      const { data, error } = await timeStage(stages, "rpcMs", () =>
+        supabase.rpc("get_finance_advanced_intelligence", { p_month: month, p_year: year }),
+      );
 
       if (error) {
         if (isMissingRpcError(error)) return null;
