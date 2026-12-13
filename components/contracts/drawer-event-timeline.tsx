@@ -20,6 +20,7 @@ import { contractKeys, markContractSelfMutation } from "@/lib/hooks/use-contract
 import { runOptimisticMutation } from "@/lib/optimistic-mutation";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils";
+import { getTodayInTimeZone } from "@/lib/studio-date";
 import { EVENT_TYPE_MAP, TASK_STATUS_MAP } from "@/types/contract-constants";
 import type { EventType, TaskStatus } from "@/types/contract";
 
@@ -77,6 +78,10 @@ export function DrawerEventTimeline({ contractId, events }: DrawerEventTimelineP
 
     const currentStatus = event.status as Exclude<TaskStatus, "da_huy">;
     const nextStatus = NEXT_STATUS[currentStatus];
+    const autoDeliveryDate =
+      event.event_type === "giao_san_pham" && nextStatus === "hoan_thanh" && !event.event_date
+        ? getTodayInTimeZone()
+        : null;
 
     await runOptimisticMutation({
       apply: () => {
@@ -89,7 +94,11 @@ export function DrawerEventTimeline({ contractId, events }: DrawerEventTimelineP
                   ...old,
                   events: old.events.map((cachedEvent) =>
                     cachedEvent.id === event.id
-                      ? { ...cachedEvent, status: nextStatus }
+                      ? {
+                          ...cachedEvent,
+                          status: nextStatus,
+                          ...(autoDeliveryDate ? { event_date: autoDeliveryDate } : {}),
+                        }
                       : cachedEvent,
                   ),
                 }
@@ -105,7 +114,7 @@ export function DrawerEventTimeline({ contractId, events }: DrawerEventTimelineP
                   ...old,
                   events: old.events.map((cachedEvent) =>
                     cachedEvent.id === event.id
-                      ? { ...cachedEvent, status: currentStatus }
+                      ? { ...cachedEvent, status: currentStatus, event_date: event.event_date }
                       : cachedEvent,
                   ),
                 }

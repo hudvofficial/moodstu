@@ -34,13 +34,30 @@ const BUCKET_META: Array<{
 export function DebtAgingCard({ stats }: Props) {
   if (!stats || !stats.aging) return null;
 
-  const total = Object.values(stats.aging).reduce((sum, value) => sum + value, 0);
-  const items: AgingBucketItem[] = BUCKET_META.map((item) => ({
-    label: item.label,
-    value: stats.aging[item.key] || 0,
-    variant: item.variant,
-    icon: item.icon,
-  }));
+  const total = Object.values(stats.aging).reduce((sum, value) => sum + (value || 0), 0);
+  const missingDateTotal = stats.aging.delivered_no_date || 0;
+  const items: AgingBucketItem[] = [
+    ...BUCKET_META.slice(0, 1).map((item) => ({
+      label: item.label,
+      value: stats.aging[item.key] || 0,
+      variant: item.variant,
+      icon: item.icon,
+    })),
+    ...(missingDateTotal > 0
+      ? [{
+          label: "Đã giao, thiếu ngày (cần đối chiếu)",
+          value: missingDateTotal,
+          variant: "warning" as BadgeVariant,
+          icon: AlertTriangle,
+        }]
+      : []),
+    ...BUCKET_META.slice(1).map((item) => ({
+      label: item.label,
+      value: stats.aging[item.key] || 0,
+      variant: item.variant,
+      icon: item.icon,
+    })),
+  ];
 
   return (
     <div className="card-base p-5">

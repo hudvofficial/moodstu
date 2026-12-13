@@ -79,6 +79,8 @@ export interface ReceivableAgingBucket {
 export interface ReceivableAgingResult {
   /** M3: HĐ chưa giao sản phẩm — chưa đến hạn thu (tuỳ chọn để tương thích dữ liệu cũ) */
   not_delivered?: ReceivableAgingBucket;
+  /** HĐ đã đánh dấu giao nhưng thiếu ngày giao — cần đối chiếu */
+  delivered_no_date?: ReceivableAgingBucket;
   credit_no_due?: ReceivableAgingBucket;
   credit_not_overdue?: ReceivableAgingBucket;
   '0_30': ReceivableAgingBucket;

@@ -551,6 +551,7 @@ export interface DebtStats {
   net_debt: number;
   aging: {
     not_due: number;
+    delivered_no_date?: number;
     days_1_30: number;
     days_31_60: number;
     days_61_90: number;
@@ -567,6 +568,7 @@ function mapDebtStatsRow(row: Record<string, unknown> | null | undefined): DebtS
     net_debt: Number(row?.net_debt) || 0,
     aging: {
       not_due: Number(aging.not_due) || 0,
+      ...(Number(aging.delivered_no_date) > 0 ? { delivered_no_date: Number(aging.delivered_no_date) } : {}),
       days_1_30: Number(aging.days_1_30) || 0,
       days_31_60: Number(aging.days_31_60) || 0,
       days_61_90: Number(aging.days_61_90) || 0,

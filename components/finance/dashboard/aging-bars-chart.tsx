@@ -16,6 +16,7 @@ export function AgingBarsChart({ data }: AgingBarsChartProps) {
     // M3: tuổi nợ đếm từ ngày GIAO sản phẩm; chưa giao = chờ giao
     return [
       { name: 'Chờ giao', value: data.not_delivered?.total ?? 0, count: data.not_delivered?.count ?? 0 },
+      ...(data.delivered_no_date?.count ? [{ name: 'Giao thiếu ngày', value: data.delivered_no_date.total, count: data.delivered_no_date.count }] : []),
       ...(data.credit_no_due?.count ? [{ name: 'Thiệp chưa hẹn', value: data.credit_no_due.total, count: data.credit_no_due.count }] : []),
       ...(data.credit_not_overdue?.count ? [{ name: 'Thiệp chưa quá hạn', value: data.credit_not_overdue.total, count: data.credit_not_overdue.count }] : []),
       { name: '0–30 ngày', value: data['0_30'].total, count: data['0_30'].count },

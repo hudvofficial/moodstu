@@ -14,6 +14,7 @@ import {
 } from "@/lib/contract-event-google-sync";
 import { createAdminClient } from "@/lib/supabase/server";
 import { invalidateContractPaths } from "@/lib/server-cache-invalidation";
+import { getTodayInTimeZone } from "@/lib/studio-date";
 import { isOnSetEvent } from "@/types/contract-constants";
 import {
   planContractScheduleReconciliation,
@@ -491,16 +492,30 @@ export async function updateEventStatus(
 ) {
   return withAuth(async (supabase: SupabaseClient<Database>, userId) => {
     await requireContractWriteAccess(supabase, userId);
-    // Hot path (tick từ drawer): CHỈ update status. KHÔNG revalidatePath /
-    // invalidateContractPaths / google sync / recalc — client optimistic patch
-    // + trailing reconcile lo đồng bộ (xem drawer-checklist.tsx).
+    // Hot path (tick từ drawer): giữ gọn. Riêng mốc giao_san_pham chuyển sang hoan_thanh
+    // khi chưa có ngày giao thì tự ghi nhận ngày VN hôm nay (tránh event_date NULL).
+    const patch: { status: "chua_lam" | "dang_lam" | "hoan_thanh"; event_date?: string; updated_at: string } = {
+      status,
+      updated_at: new Date().toISOString(),
+    };
+    if (status === "hoan_thanh") {
+      const { data: current, error: readErr } = await supabase
+        .from("contract_events")
+        .select("event_type, event_date")
+        .eq("id", eventId)
+        .maybeSingle();
+      if (readErr) throw new Error(`Lỗi đọc sự kiện: ${readErr.message}`);
+      if (current?.event_type === "giao_san_pham" && !current.event_date) {
+        patch.event_date = getTodayInTimeZone();
+      }
+    }
     const { error } = await supabase
       .from("contract_events")
-      .update({ status, updated_at: new Date().toISOString() })
+      .update(patch)
       .eq("id", eventId)
       .neq("status", "da_huy");
     if (error) throw new Error(`Lỗi cập nhật trạng thái sự kiện: ${error.message}`);
-    return { id: eventId, status };
+    return { id: eventId, status, ...(patch.event_date ? { event_date: patch.event_date } : {}) };
   });
 }
 
@@ -511,9 +526,30 @@ export async function updateContractEvent(
   return withAuth(async (supabase: SupabaseClient<Database>, userId) => {
     await requireContractWriteAccess(supabase, userId);
 
+    const nextUpdates: EventUpdateFields = { ...updates };
+    if ("status" in updates || "event_date" in updates) {
+      const { data: current, error: readErr } = await supabase
+        .from("contract_events")
+        .select("event_type, status, event_date")
+        .eq("id", eventId)
+        .maybeSingle();
+      if (readErr) throw new Error(`Lỗi đọc sự kiện: ${readErr.message}`);
+      if (current?.event_type === "giao_san_pham") {
+        const nextStatus = updates.status ?? current.status;
+        const clearingDate = "event_date" in updates && !updates.event_date;
+        const nextDate = "event_date" in updates ? updates.event_date : current.event_date;
+        if (nextStatus === "hoan_thanh" && !nextDate) {
+          if (clearingDate) {
+            throw new Error("Mốc giao sản phẩm đã hoàn thành bắt buộc có ngày giao.");
+          }
+          nextUpdates.event_date = getTodayInTimeZone();
+        }
+      }
+    }
+
     const { data, error } = await supabase
       .from("contract_events")
-      .update({ ...updates, updated_at: new Date().toISOString() })
+      .update({ ...nextUpdates, updated_at: new Date().toISOString() })
       .eq("id", eventId)
       .select("id, contract_id, event_type, sort_order, event_date, deadline")
       .single();
