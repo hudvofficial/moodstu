@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -11,29 +11,30 @@ import {
   Phone,
   ReceiptText,
   RotateCcw,
-  Search,
   Wallet,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SimpleSelect } from "@/components/ui/simple-select";
 import { StatsBar, type StatItem } from "@/components/ui/stats-bar";
 import { TableWrapper, THead, TBody, TH, TD, TR } from "@/components/ui/table";
 import { TabsFilter } from "@/components/ui/tabs-filter";
+import { useSetHeaderSlots } from "@/contexts/header-slots-context";
 import {
-  creditFilterLabels,
-  creditFilters,
   type CreditFilter,
   type CreditGroup,
   type CreditView,
 } from "@/lib/inventory-credit";
 import { formatVnd } from "@/lib/utils";
 
-const QUICK_TABS: { value: CreditFilter; label: string }[] = [
+const FILTER_TABS: { value: CreditFilter; label: string }[] = [
   { value: "active", label: "Còn nợ / cần hoàn" },
   { value: "alerts", label: "Cần nhắc" },
   { value: "overdue", label: "Quá hạn" },
+  { value: "today", label: "Hôm nay" },
+  { value: "soon", label: "Sắp hạn" },
+  { value: "unscheduled", label: "Chưa hẹn" },
+  { value: "closed", label: "Đã xong" },
   { value: "all", label: "Tất cả" },
 ];
 
@@ -58,6 +59,25 @@ function buildCreditHref(
   }
   if (params.receipt) qs.set("receipt", params.receipt);
   return `${path}?${qs.toString()}`;
+}
+
+export function CreditHeaderSync({
+  title,
+  hideSearch = false,
+}: {
+  title?: string;
+  hideSearch?: boolean;
+}) {
+  const setHeaderSlots = useSetHeaderSlots();
+  useEffect(() => {
+    setHeaderSlots({
+      titleOverride: title || "Công nợ bán thiệp",
+      subtitleOverride: "Theo đối tác đặt thiệp · Phiếu thu chỉ ghi tiền thực nhận",
+      hideSearch,
+    });
+    return () => setHeaderSlots({});
+  }, [setHeaderSlots, title, hideSearch]);
+  return null;
 }
 
 export function CreditStatsBar({
@@ -103,7 +123,7 @@ export function CreditStatsBar({
     },
     {
       icon: BellRing,
-      label: "đơn cần nhắc",
+      label: "cần nhắc",
       value: String(totals.alerts),
       tone: totals.alerts > 0 ? "warning" : "neutral",
       active: activeFilter === "alerts",
@@ -134,15 +154,16 @@ export function CreditFilterBar({
   receipt: string | null;
 }) {
   const router = useRouter();
-  const [query, setQuery] = useState(search);
   const [fromDate, setFromDate] = useState(from ?? "");
   const [toDate, setToDate] = useState(to ?? "");
 
-  const navigate = (overrides: Partial<{ filter: CreditFilter; search: string; from: string | null; to: string | null }>) => {
+  const navigate = (
+    overrides: Partial<{ filter: CreditFilter; search: string; from: string | null; to: string | null }>,
+  ) => {
     const nextFilter = overrides.filter ?? filter;
-    const nextSearch = overrides.search !== undefined ? overrides.search : query;
-    const nextFrom = overrides.from !== undefined ? overrides.from : (fromDate || null);
-    const nextTo = overrides.to !== undefined ? overrides.to : (toDate || null);
+    const nextSearch = overrides.search !== undefined ? overrides.search : search;
+    const nextFrom = overrides.from !== undefined ? overrides.from : fromDate || null;
+    const nextTo = overrides.to !== undefined ? overrides.to : toDate || null;
     router.push(
       buildCreditHref(path, {
         customer,
@@ -155,78 +176,44 @@ export function CreditFilterBar({
     );
   };
 
-  const handleSearchSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    navigate({ search: query });
-  };
-
   const handleDateSubmit = (e: FormEvent) => {
     e.preventDefault();
     navigate({ from: fromDate || null, to: toDate || null });
   };
 
-  const isQuickTab = QUICK_TABS.some((t) => t.value === filter);
-
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      {/* Left: Quick tabs + full status selector */}
-      <div className="flex flex-wrap items-center gap-2 min-w-0">
+      {/* Single clean status filter strip (search lives in global Header ⌘K via ?q=) */}
+      <div className="min-w-0 overflow-x-auto scrollbar-hide">
         <TabsFilter
-          tabs={QUICK_TABS}
-          activeTab={isQuickTab ? filter : ""}
+          tabs={FILTER_TABS}
+          activeTab={filter}
           onChange={(val) => navigate({ filter: val as CreditFilter })}
         />
-        <div className="w-44 shrink-0">
-          <SimpleSelect
-            value={filter}
-            onChange={(val) => navigate({ filter: val as CreditFilter })}
-            options={creditFilters.map((key) => ({ value: key, label: creditFilterLabels[key] }))}
-            aria-label="Trạng thái công nợ"
-          />
-        </div>
       </div>
 
-      {/* Right: Compact search (list mode) OR Statement date range (customer mode) */}
-      {!customer ? (
-        <form onSubmit={handleSearchSubmit} className="relative flex w-full items-center gap-2 lg:w-72 shrink-0">
-          <div className="relative flex-1 min-w-0">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-            <Input
-              unstyled
-              type="search"
-              name="q"
-              value={query}
-              maxLength={100}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm đối tác hoặc mã đơn..."
-              aria-label="Tìm đối tác hoặc mã đơn"
-              className="input-base h-10 w-full pl-9 pr-8 text-sm"
-            />
-            {query && (
-              <Button
-                unstyled
-                type="button"
-                aria-label="Xóa từ khóa"
-                onClick={() => {
-                  setQuery("");
-                  navigate({ search: "" });
-                }}
-                className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-text-muted hover:bg-bg-hover hover:text-text-primary"
-              >
-                <X className="h-3.5 w-3.5" />
-              </Button>
-            )}
-          </div>
-          {query !== search && (
-            <Button type="submit" size="sm" className="h-10 shrink-0 px-3">
-              Tìm
-            </Button>
-          )}
-        </form>
-      ) : (
+      {/* Active search chip (when user searched via Header ⌘K) */}
+      {!customer && search && (
+        <div className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-border bg-bg-card px-3 py-1.5 text-xs font-medium text-text-primary lg:self-auto">
+          <span className="text-text-muted">Tìm:</span>
+          <span className="max-w-44 truncate font-semibold">{search}</span>
+          <Button
+            unstyled
+            type="button"
+            aria-label="Xóa từ khóa tìm kiếm"
+            onClick={() => navigate({ search: "" })}
+            className="inline-flex h-4 w-4 items-center justify-center rounded-full text-text-muted hover:bg-bg-hover hover:text-text-primary"
+          >
+            <X className="h-3 w-3" />
+          </Button>
+        </div>
+      )}
+
+      {/* Statement date range (customer detail view only) */}
+      {customer && (
         <form onSubmit={handleDateSubmit} className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-bg-card px-2.5 h-10">
-            <Calendar className="h-3.5 w-3.5 text-text-muted shrink-0" />
+          <div className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-bg-card px-2.5">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-text-muted" />
             <Input
               unstyled
               type="date"
@@ -237,7 +224,7 @@ export function CreditFilterBar({
               onChange={(e) => setFromDate(e.target.value)}
               className="bg-transparent text-xs font-medium text-text-primary outline-none"
             />
-            <span className="text-text-muted text-xs">–</span>
+            <span className="text-xs text-text-muted">–</span>
             <Input
               unstyled
               type="date"
@@ -332,7 +319,7 @@ export function CreditGroupsTable({
               <TH className="text-right">Còn phải thu</TH>
               <TH className="text-right">Quá hạn</TH>
               <TH className="text-right">Cần hoàn</TH>
-              <TH className="text-right w-28">Chi tiết</TH>
+              <TH className="w-28 text-right">Chi tiết</TH>
             </tr>
           </THead>
           <TBody>
@@ -342,7 +329,7 @@ export function CreditGroupsTable({
                 <TR key={group.id} onClick={() => router.push(target)}>
                   <TD>
                     <div className="flex flex-col py-1.5">
-                      <span className="font-semibold text-text-primary group-hover:text-primary transition-colors">
+                      <span className="font-semibold text-text-primary transition-colors group-hover:text-primary">
                         {group.name}
                       </span>
                       {group.phone && (
@@ -424,7 +411,7 @@ export function CreditGroupsTable({
                   </div>
                 )}
               </div>
-              <div className="flex items-center gap-2 shrink-0 text-right">
+              <div className="flex shrink-0 items-center gap-2 text-right">
                 <div>
                   <div className="text-caption text-text-muted">Còn nợ</div>
                   <div className="font-bold tabular-nums text-text-primary">{formatVnd(group.remaining)}</div>

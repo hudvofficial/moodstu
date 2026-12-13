@@ -5,7 +5,12 @@ import { z } from "zod";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { fetchInventoryCredit } from "@/app/actions/inventory-credit-actions";
 import { creditFilters, creditPath, creditVisible } from "@/lib/inventory-credit";
-import { CreditFilterBar, CreditGroupsTable, CreditStatsBar } from "./credit-sales-controls";
+import {
+  CreditFilterBar,
+  CreditGroupsTable,
+  CreditHeaderSync,
+  CreditStatsBar,
+} from "./credit-sales-controls";
 import { CreditSalesDetail } from "./credit-sales-detail";
 
 export async function CreditSalesPage({
@@ -77,15 +82,15 @@ export async function CreditSalesPage({
 
   return (
     <main className="main-container gap-4!">
-      {/* ── Breadcrumb + Context Action ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Breadcrumb items={breadcrumbItems} />
-        <p className="hidden sm:block text-caption text-text-muted">
-          Theo dõi theo đối tác đặt thiệp · Phiếu thu chỉ ghi tiền thực nhận
-        </p>
-      </div>
+      <CreditHeaderSync
+        title={selectedCustomer ? account?.name ?? "Công nợ bán thiệp" : "Công nợ bán thiệp"}
+        hideSearch={Boolean(selectedCustomer)}
+      />
 
-      {/* ── Unified StatsBar + Quick Action (matching /inventory & /finance/debts) ── */}
+      {/* ── Breadcrumb ── */}
+      <Breadcrumb items={breadcrumbItems} />
+
+      {/* ── Unified StatsBar (+ customer detail back action only) ── */}
       <div className="flex items-center justify-between gap-4 rounded-xl bg-bg-card px-5 py-3 shadow-xs">
         <CreditStatsBar
           totals={view.totals}
@@ -95,8 +100,8 @@ export async function CreditSalesPage({
           search={search}
         />
 
-        <div className="hidden lg:flex items-center gap-2 shrink-0">
-          {selectedCustomer ? (
+        {selectedCustomer && (
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
             <Link
               href={saleId || receipt ? `${path}?customer=${selectedCustomer}&filter=all` : path}
               className="btn-secondary inline-flex h-10 items-center gap-2 whitespace-nowrap px-3.5 text-sm font-medium"
@@ -113,16 +118,8 @@ export async function CreditSalesPage({
                 </>
               )}
             </Link>
-          ) : (
-            <Link
-              href={backHref}
-              className="btn-secondary inline-flex h-10 items-center gap-2 whitespace-nowrap px-3.5 text-sm font-medium"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>{isInventoryRoute ? "Về Kho vật tư" : "Về Công nợ"}</span>
-            </Link>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Mobile back-to-list / statement shortcut when viewing a customer */}
@@ -147,7 +144,7 @@ export async function CreditSalesPage({
         </div>
       )}
 
-      {/* ── Filter Bar (TabsFilter + compact search / statement dates) ── */}
+      {/* ── Filter Bar (single TabsFilter strip; search uses global Header ⌘K) ── */}
       <CreditFilterBar
         key={`${customer ?? "list"}:${filter}:${search}:${from ?? ""}:${to ?? ""}`}
         path={path}

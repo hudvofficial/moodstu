@@ -1,7 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CreditSalesDetail } from "@/components/inventory/credit-sales-detail";
-import { CreditGroupsTable, CreditStatsBar } from "@/components/inventory/credit-sales-controls";
+import { CreditFilterBar, CreditGroupsTable, CreditStatsBar } from "@/components/inventory/credit-sales-controls";
 import type { CreditSale, CreditView } from "@/lib/inventory-credit";
 
 jest.mock("next/navigation", () => ({
@@ -137,7 +137,23 @@ describe("CreditSalesDetail & CreditSalesControls UI", () => {
     expect(statsHtml).toContain("Phải thu");
     expect(statsHtml).toContain("Quá hạn");
     expect(statsHtml).toContain("Cần hoàn");
-    expect(statsHtml).toContain("Đơn cần nhắc");
+    expect(statsHtml).toContain("Cần nhắc");
+
+    const filterHtml = renderToStaticMarkup(
+      <CreditFilterBar
+        path="/inventory/credit-sales"
+        customer={null}
+        filter="active"
+        search=""
+        from={null}
+        to={null}
+        today="2026-12-13"
+        receipt={null}
+      />,
+    );
+    expect(filterHtml).toContain("Còn nợ / cần hoàn");
+    expect(filterHtml).toContain("Đã xong");
+    expect(filterHtml).not.toContain("<input");
 
     const emptyHtml = renderToStaticMarkup(
       <CreditGroupsTable
