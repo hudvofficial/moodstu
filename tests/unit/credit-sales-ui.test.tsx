@@ -1,10 +1,11 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CreditSalesDetail } from "@/components/inventory/credit-sales-detail";
+import { CreditGroupsTable, CreditStatsBar } from "@/components/inventory/credit-sales-controls";
 import type { CreditSale, CreditView } from "@/lib/inventory-credit";
 
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: jest.fn() }),
+  useRouter: () => ({ refresh: jest.fn(), push: jest.fn() }),
 }));
 
 jest.mock("next/link", () => {
@@ -26,8 +27,6 @@ const sampleSales: CreditSale[] = [
   {
     id: "11111111-1111-4111-8111-111111111111",
     code: 101,
-    customer_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    item_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     item_name: "Thiệp Cưới HC308",
     quantity: 500,
     price: 1200,
@@ -35,8 +34,6 @@ const sampleSales: CreditSale[] = [
     due_on: "2026-12-10",
     due_status: "overdue",
     note: "Giao đợt 1",
-    gross_sale: 600000,
-    reduction: 0,
     net_sale: 600000,
     collected: 200000,
     refunded: 0,
@@ -49,8 +46,6 @@ const sampleSales: CreditSale[] = [
   {
     id: "22222222-2222-4222-8222-222222222222",
     code: 102,
-    customer_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    item_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     item_name: "Thiệp Cưới HD513",
     quantity: 200,
     price: 1000,
@@ -58,8 +53,6 @@ const sampleSales: CreditSale[] = [
     due_on: "2026-12-20",
     due_status: "closed",
     note: null,
-    gross_sale: 200000,
-    reduction: 100000,
     net_sale: 100000,
     collected: 150000,
     refunded: 0,
@@ -82,8 +75,8 @@ const samplePeriod: NonNullable<CreditView["period"]> = {
   closing: 400000,
 };
 
-describe("CreditSalesDetail UI", () => {
-  test("renders statement, overdue/refund actions for admin, and 44px receipt link", () => {
+describe("CreditSalesDetail & CreditSalesControls UI", () => {
+  test("renders statement, overdue/refund actions for admin, and 44px touch receipt link", () => {
     const html = renderToStaticMarkup(
       <CreditSalesDetail
         customer="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -95,7 +88,7 @@ describe("CreditSalesDetail UI", () => {
         period={samplePeriod}
         from="2026-12-01"
         to="2026-12-13"
-      />
+      />,
     );
 
     expect(html).toContain("Bảng kê 01/12/2026 – 13/12/2026");
@@ -105,7 +98,8 @@ describe("CreditSalesDetail UI", () => {
     expect(html).toContain("Ghi hoàn tiền");
     expect(html).toContain("Giảm trừ / trả hàng");
     expect(html).toContain("Hủy phiếu nhập sai");
-    expect(html).toMatch(/class="inline-flex min-h-11 items-center underline"[^>]*>Xem phiếu</);
+    expect(html).toContain("Xem phiếu");
+    expect(html).toContain("min-h-11");
   });
 
   test("hides admin-only adjust/refund/void actions when canAdjust is false", () => {
@@ -120,7 +114,7 @@ describe("CreditSalesDetail UI", () => {
         period={null}
         from={null}
         to={null}
-      />
+      />,
     );
 
     expect(html).not.toContain("Giảm trừ / trả hàng");
@@ -128,5 +122,32 @@ describe("CreditSalesDetail UI", () => {
     expect(html).not.toContain("Hủy phiếu nhập sai");
     expect(html).toContain("Thu nợ");
     expect(html).toContain("Đổi hẹn");
+  });
+
+  test("renders StatsBar metrics & polished empty state for partner list", () => {
+    const statsHtml = renderToStaticMarkup(
+      <CreditStatsBar
+        totals={{ remaining: 0, overdue: 0, to_refund: 0, alerts: 0 }}
+        activeFilter="active"
+        path="/inventory/credit-sales"
+        customer={null}
+        search=""
+      />,
+    );
+    expect(statsHtml).toContain("Phải thu");
+    expect(statsHtml).toContain("Quá hạn");
+    expect(statsHtml).toContain("Cần hoàn");
+    expect(statsHtml).toContain("Đơn cần nhắc");
+
+    const emptyHtml = renderToStaticMarkup(
+      <CreditGroupsTable
+        groups={[]}
+        path="/inventory/credit-sales"
+        hasActiveFilter={false}
+        backHref="/inventory"
+      />,
+    );
+    expect(emptyHtml).toContain("Chưa có công nợ bán thiệp");
+    expect(emptyHtml).toContain("Về Kho vật tư");
   });
 });

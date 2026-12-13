@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Plus } from "lucide-react";
+import Link from "next/link";
+import { Plus, ReceiptText } from "lucide-react";
 import { toast } from "sonner";
+import { creditFinancePath, creditVisible } from "@/lib/inventory-credit";
 import { deleteDebt, updateDebt } from "@/app/actions/debt-actions";
 import { fetchDebts, fetchDebtStats } from "@/app/actions/finance-operations-queries";
 import { DebtFormModal } from "@/components/finance/debts/debt-form-modal";
@@ -98,12 +100,23 @@ export function DebtsClient({ initialData, initialStats, initialIntegrity, bankI
 
   return (
     <div className="main-container gap-4!">
-      <Breadcrumb
-        items={[
-          { label: "Tài chính", href: "/finance" },
-          { label: "Công nợ khách hàng", href: "/finance/debts" },
-        ]}
-      />
+      <div className="flex items-center justify-between gap-3">
+        <Breadcrumb
+          items={[
+            { label: "Tài chính", href: "/finance" },
+            { label: "Công nợ khách hàng", href: "/finance/debts" },
+          ]}
+        />
+        {creditVisible && (
+          <Link
+            href={creditFinancePath}
+            className="inline-flex lg:hidden items-center gap-1.5 rounded-lg border border-border bg-bg-card px-3 py-1.5 text-xs font-semibold text-text-primary shadow-xs hover:bg-bg-hover whitespace-nowrap shrink-0"
+          >
+            <ReceiptText className="h-3.5 w-3.5 text-primary" />
+            <span>Công nợ thiệp</span>
+          </Link>
+        )}
+      </div>
 
       <section className="entrance entrance-0 mt-4 space-y-4 mb-4">
         {/* ── Stats + Action (unified container) ── */}
@@ -111,7 +124,16 @@ export function DebtsClient({ initialData, initialStats, initialIntegrity, bankI
           <div className="flex-1 min-w-0">
             <DebtStatsBar stats={summary} />
           </div>
-          <div className="hidden lg:flex shrink-0 items-center gap-3">
+          <div className="hidden lg:flex shrink-0 items-center gap-2.5">
+            {creditVisible && (
+              <Link
+                href={creditFinancePath}
+                className="btn-secondary inline-flex h-10 items-center gap-2 whitespace-nowrap px-3.5 text-sm font-medium shrink-0"
+              >
+                <ReceiptText className="w-4 h-4 text-primary" />
+                <span>Công nợ thiệp</span>
+              </Link>
+            )}
             <GhostScanWidget initialData={initialIntegrity} variant="button" />
             <Button type="button" onClick={handleOpenCreate} variant="primary" className="gap-2 shrink-0 shadow-sm">
               <Plus className="w-4 h-4" />

@@ -16,7 +16,7 @@ import { toast } from "sonner";
  */
 
 import { Suspense, useMemo, useCallback } from "react";
-import { Plus, ArrowDownToLine, ArrowUpFromLine, History, Package, ChevronDown, BarChart3, ClipboardCheck } from "lucide-react";
+import { Plus, ArrowDownToLine, ArrowUpFromLine, History, Package, ClipboardCheck, ReceiptText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRealtimeMulti } from "@/hooks/use-realtime-multi";
 
@@ -313,12 +313,10 @@ function InventoryListInner({ initialList, initialStats, userRole = "viewer" }: 
         ]}
       />
 
-      {creditVisible && <Link className="btn-secondary min-h-11 w-fit" href={creditPath}>Công nợ bán thiệp</Link>}
-
       {/* ── Tabs & Filters Row ── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         {/* Left: Tab Selector */}
-        <div className="flex items-center gap-1 p-1 bg-bg-card border border-border/50 rounded-lg w-fit shrink-0 shadow-xs">
+        <div className="flex items-center gap-1 p-1 bg-bg-card border border-border/50 rounded-lg w-fit max-w-full overflow-x-auto scrollbar-hide shrink-0 shadow-xs">
           <TabButton
             active={tab === "history"}
             onClick={() => setTab("history")}
@@ -337,6 +335,16 @@ function InventoryListInner({ initialList, initialStats, userRole = "viewer" }: 
             icon={<ClipboardCheck className="w-4 h-4" />}
             label="Duyệt yêu cầu"
           />
+          {creditVisible && (
+            <Link
+              href={creditPath}
+              className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap transition-all text-text-secondary hover:text-text-main hover:bg-bg-card/50"
+            >
+              <ReceiptText className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">Công nợ thiệp</span>
+              <span className="sm:hidden">Nợ thiệp</span>
+            </Link>
+          )}
         </div>
 
         {/* Right: Filters */}
