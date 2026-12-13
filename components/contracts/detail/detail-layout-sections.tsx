@@ -6,7 +6,6 @@ import { Download } from "lucide-react";
 import SummaryCard from "./summary-card";
 import CustomerInfoBlock from "./customer-info-block";
 import FinancialDashboard from "./financial-dashboard";
-import PaymentPlanCard from "./payment-plan-card";
 import PaymentReceiptsCard from "./payment-receipts-card";
 import WorkflowStepper from "./workflow-stepper";
 import QuickActionsGrid from "./quick-actions-grid";
@@ -148,17 +147,13 @@ export function DesktopLayout({
                   paidAmount={contract.paid_amount}
                   remainingAmount={contract.remaining_amount}
                   onPaymentClick={onPaymentClick}
+                  paymentPlans={paymentPlans}
+                  onCollectPlan={(planId) => onCollectPlan?.(planId)}
                   subtotal={contract.total_amount + (contract.discount_amount || 0)}
                   discountAmount={contract.discount_amount}
                   estimatedProfit={estimatedProfit}
                   hrCost={hrCost > 0 ? hrCost : undefined}
                   printingCost={printingCost > 0 ? printingCost : undefined}
-                />
-
-                <PaymentPlanCard
-                  paymentPlans={paymentPlans}
-                  onCollectPlan={(planId) => onCollectPlan?.(planId)}
-                  contractRemaining={contract.remaining_amount}
                 />
 
                 <div id="section-drive">
@@ -327,23 +322,19 @@ export function MobileLayout({
           />
         </div>
 
-        <div data-section-payment className="flex flex-col gap-4 px-1">
+        <div data-section-payment className="flex flex-col gap-4">
           <FinancialDashboard
             totalAmount={contract.total_amount}
             paidAmount={contract.paid_amount}
             remainingAmount={contract.remaining_amount}
             onPaymentClick={onPaymentClick}
+            paymentPlans={paymentPlans}
+            onCollectPlan={(planId) => onCollectPlan?.(planId)}
             subtotal={contract.total_amount + (contract.discount_amount || 0)}
             discountAmount={contract.discount_amount}
             estimatedProfit={estimatedProfit}
             hrCost={hrCost > 0 ? hrCost : undefined}
             printingCost={printingCost > 0 ? printingCost : undefined}
-          />
-
-          <PaymentPlanCard
-            paymentPlans={paymentPlans}
-            onCollectPlan={(planId) => onCollectPlan?.(planId)}
-            contractRemaining={contract.remaining_amount}
           />
 
           <PaymentReceiptsCard payments={payments} />
