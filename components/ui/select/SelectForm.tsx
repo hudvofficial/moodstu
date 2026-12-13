@@ -65,7 +65,7 @@ export function SelectForm({
         <RadixSelect.Trigger
           data-testid={testId}
           className={`
-            input-base w-full flex items-center justify-between gap-2
+            input-base w-full flex items-center justify-between gap-2 whitespace-nowrap [&>span]:min-w-0 [&>span]:truncate
             cursor-pointer text-left data-disabled:opacity-50 data-disabled:cursor-not-allowed
             ${error ? "border-error" : ""}
           `}

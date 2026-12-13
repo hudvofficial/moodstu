@@ -12,7 +12,7 @@ import {
   invalidateFinanceAfterWrite,
 } from "@/lib/cache-invalidation";
 import { toast } from "@/lib/toast-utils";
-import { formatCurrency, CURRENCY_SYMBOL } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import type { PaymentPlan } from "@/types/contract";
 import { getPaymentStageLabel, PAYMENT_METHOD_OPTIONS } from "@/types/contract-constants";
@@ -315,9 +315,9 @@ export default function PaymentReceiptForm({
       const paid = getPlanPaidAmount(plan);
       const planned = getPlanAmount(plan);
       const suffix = planned > 0
-        ? ` - KH: ${formatCurrency(planned)} ${CURRENCY_SYMBOL}`
+        ? ` · ${formatCurrency(planned)}đ`
         : paid > 0
-          ? ` - Đã thu: ${formatCurrency(paid)} ${CURRENCY_SYMBOL}`
+          ? ` · Đã thu ${formatCurrency(paid)}đ`
           : "";
 
       return {
@@ -438,66 +438,73 @@ export default function PaymentReceiptForm({
           </div>
         )}
 
-        <div className="form-grid-2col">
-          <div>
-            <label className="label-base mb-1 block">
-              {isFullyPaid ? "Số tiền phát sinh *" : "Số tiền thu *"}
-            </label>
-            <CurrencyInput
-              value={amount}
-              onChange={setAmount}
-              autoFocus
-              emptyWhenZero
-              placeholder={isFullyPaid ? "Nhập số tiền phát sinh" : "Nhập số tiền thu"}
-              className="h-11 text-base"
+        <div className="space-y-2">
+          <div className="form-grid-2col">
+            <div>
+              <label className="label-base mb-1 block">
+                {isFullyPaid ? "Số tiền phát sinh *" : "Số tiền thu *"}
+              </label>
+              <CurrencyInput
+                value={amount}
+                onChange={setAmount}
+                autoFocus
+                emptyWhenZero
+                placeholder={isFullyPaid ? "Nhập số tiền phát sinh" : "Nhập số tiền thu"}
+                className="h-11 text-base"
+              />
+            </div>
+
+            <DatePicker
+              value={paymentDate}
+              onChange={(date) => setPaymentDate(date)}
+              label="Ngày thu"
+              placeholder="Chọn ngày thu"
             />
-            {remainingAmount > 0 && (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-text-muted">
-                  Còn lại: {formatCurrency(remainingAmount)} {CURRENCY_SYMBOL}
+          </div>
+
+          {remainingAmount > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-text-muted">
+                  Còn lại: <strong className="font-semibold text-text-secondary">{formatCurrency(remainingAmount)}đ</strong>
                 </span>
                 <Button
                   unstyled
                   type="button"
                   onClick={selectRemaining}
-                  className="text-xs font-semibold text-interactive hover:underline"
+                  className="whitespace-nowrap font-semibold text-interactive hover:underline"
                 >
                   Thu hết
                 </Button>
-                {nextPlan && selectedTarget !== planOptionValue(nextPlan.id) && (
-                  <Button
-                    unstyled
-                    type="button"
-                    onClick={() => selectPlan(nextPlan.id)}
-                    className="text-xs font-semibold text-interactive hover:underline"
-                  >
-                    Đợt tiếp theo
-                  </Button>
-                )}
-                {!isFullyPaid && onOpenAddonModal && (
-                  <Button
-                    unstyled
-                    type="button"
-                    onClick={() => {
-                      resetForm();
-                      onClose();
-                      onOpenAddonModal();
-                    }}
-                    className="text-xs font-semibold text-primary hover:underline"
-                  >
-                    + Thêm phát sinh
-                  </Button>
-                )}
+                {nextPlan &&
+                  nextPlan.id !== finalPlan?.id &&
+                  selectedTarget !== planOptionValue(nextPlan.id) && (
+                    <Button
+                      unstyled
+                      type="button"
+                      onClick={() => selectPlan(nextPlan.id)}
+                      className="whitespace-nowrap font-semibold text-interactive hover:underline"
+                    >
+                      Đợt tiếp theo
+                    </Button>
+                  )}
               </div>
-            )}
-          </div>
-
-          <DatePicker
-            value={paymentDate}
-            onChange={(date) => setPaymentDate(date)}
-            label="Ngày thu"
-            placeholder="Chọn ngày thu"
-          />
+              {!isFullyPaid && onOpenAddonModal && (
+                <Button
+                  unstyled
+                  type="button"
+                  onClick={() => {
+                    resetForm();
+                    onClose();
+                    onOpenAddonModal();
+                  }}
+                  className="whitespace-nowrap font-semibold text-primary hover:underline"
+                >
+                  + Thêm phát sinh
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="form-grid-2col items-start">
