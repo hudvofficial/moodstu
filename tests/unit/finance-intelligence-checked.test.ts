@@ -1,8 +1,9 @@
 import { getFinanceIntelligence } from "@/app/actions/finance-intelligence-queries";
-import { requireFinanceAccess, withAuth } from "@/lib/auth_utils";
+import { requireFinanceAccess, withAuth, withAuthRead } from "@/lib/auth_utils";
 
 jest.mock("@/lib/auth_utils", () => ({
   withAuth: jest.fn(),
+  withAuthRead: jest.fn(),
   requireFinanceAccess: jest.fn(),
 }));
 jest.mock("@/lib/action-profiler", () => ({
@@ -16,7 +17,7 @@ describe("getFinanceIntelligence (checked single-RPC basis)", () => {
   });
 
   function setupAuth(db: unknown) {
-    jest.mocked(withAuth).mockImplementation(async (run) => {
+    jest.mocked(withAuthRead).mockImplementation(async (run) => {
       try {
         return { success: true, data: await run(db as never, "actor-1") };
       } catch (err) {
@@ -38,6 +39,8 @@ describe("getFinanceIntelligence (checked single-RPC basis)", () => {
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith("get_finance_intelligence_checked");
     expect(requireFinanceAccess).toHaveBeenCalledTimes(1);
+    expect(withAuthRead).toHaveBeenCalledTimes(1);
+    expect(withAuth).not.toHaveBeenCalled();
   });
 
   test("trả null khi DB không có dữ liệu ở cả 9 bảng cơ sở", async () => {

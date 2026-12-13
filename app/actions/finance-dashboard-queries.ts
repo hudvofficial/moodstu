@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
-import { requireFinanceAccess, withAuth } from "@/lib/auth_utils";
+import { requireFinanceAccess, withAuth, withAuthRead } from "@/lib/auth_utils";
 import { profileAction } from "@/lib/action-profiler";
 import { readLedgerNumber, isMissingRpcError, monthWindow, relationText, asNumber, asString } from "@/lib/finance-utils";
 import { getPaymentStageLabel } from "@/types/contract-constants";
@@ -540,7 +540,7 @@ export async function getMonthSummary(month: number, year: number) {
 
 /** 12 tháng: doanh thu/chi phí/lãi theo luật ngày + tiền thu/chi (ADR-016 M2) */
 export async function getRevenueByMonth(year: number) {
-  return withAuth(async (supabase: SupabaseClient<Database>, userId) => {
+  return withAuthRead(async (supabase: SupabaseClient<Database>, userId) => {
     await requireFinanceAccess(supabase, userId);
 
     const { data, error } = await supabase.rpc("finance_pnl_by_month", { p_year: year });
@@ -551,8 +551,7 @@ export async function getRevenueByMonth(year: number) {
 }
 
 export async function getServiceDistribution(month: number, year: number) {
-
-  return withAuth(async (supabase: SupabaseClient<Database>, userId) => {
+  return withAuthRead(async (supabase: SupabaseClient<Database>, userId) => {
     await requireFinanceAccess(supabase, userId);
 
     const { data, error } = await supabase.rpc("finance_service_distribution", {
