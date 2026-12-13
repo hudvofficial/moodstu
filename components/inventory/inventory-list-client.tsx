@@ -313,7 +313,7 @@ function InventoryListInner({ initialList, initialStats, userRole = "viewer" }: 
         ]}
       />
 
-      {creditVisible && <Link className="btn btn-outline min-h-11" href={creditPath}>Công nợ bán thiệp</Link>}
+      {creditVisible && <Link className="btn-secondary min-h-11 w-fit" href={creditPath}>Công nợ bán thiệp</Link>}
 
       {/* ── Tabs & Filters Row ── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

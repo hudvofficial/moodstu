@@ -38,7 +38,7 @@ export default async function DebtsPage() {
 
   return (
     <>
-    {creditVisible && <div className="main-container pt-3"><Link className="btn btn-outline min-h-11" href={creditFinancePath}>Công nợ bán thiệp</Link></div>}
+    {creditVisible && <div className="main-container pb-0! pt-3"><Link className="btn-secondary min-h-11 w-fit" href={creditFinancePath}>Công nợ bán thiệp</Link></div>}
     <DebtsClient
       initialData={debtData}
       initialStats={debtStats}

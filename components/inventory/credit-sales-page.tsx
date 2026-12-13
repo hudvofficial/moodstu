@@ -37,20 +37,20 @@ export async function CreditSalesPage({ searchParams, path = creditPath }: {
   return (
     <main className="main-container space-y-4">
       <div>
-        <Link href={path === creditPath ? "/inventory" : "/finance/debts"} className="underline">Quay lại</Link>
+        <Link href={path === creditPath ? "/inventory" : "/finance/debts"} className="inline-flex min-h-11 items-center underline">Quay lại</Link>
         <h1 className="text-h2">Công nợ bán thiệp</h1>
         <p className="text-text-secondary">Theo đối tác đặt thiệp. Phiếu thu chỉ ghi tiền thực nhận.</p>
       </div>
-      <div className="card-base p-4 flex flex-wrap gap-x-7 gap-y-2">
+      <div className="card-base p-4 flex flex-wrap items-center gap-x-7 gap-y-2">
         <span>Phải thu <strong>{formatVnd(view.totals.remaining)}</strong></span>
         <span>Quá hạn <strong>{formatVnd(view.totals.overdue)}</strong></span>
         <span>Cần hoàn <strong>{formatVnd(view.totals.to_refund)}</strong></span>
-        <Link className="underline" href={`${path}?filter=alerts`}>{view.totals.alerts} đơn cần nhắc</Link>
+        <Link className="inline-flex min-h-11 items-center underline" href={`${path}?filter=alerts`}>{view.totals.alerts} đơn cần nhắc</Link>
       </div>
-      {selectedCustomer && <Link href={saleId || receipt ? `${path}?customer=${selectedCustomer}&filter=all` : path} className="underline">{saleId || receipt ? "Mở bảng kê đối tác" : "Tất cả đối tác"}</Link>}
+      {selectedCustomer && <Link href={saleId || receipt ? `${path}?customer=${selectedCustomer}&filter=all` : path} className="inline-flex min-h-11 items-center underline">{saleId || receipt ? "Mở bảng kê đối tác" : "Tất cả đối tác"}</Link>}
       <form action={path} className="card-base p-4 flex flex-wrap items-end gap-3">
-        {customer ? <Input unstyled type="hidden" name="customer" value={customer} /> : <label className="grid gap-1 min-w-0">
-          Tìm đối tác hoặc mã đơn<Input unstyled type="search" name="q" defaultValue={search} maxLength={100} />
+        {customer ? <Input unstyled type="hidden" name="customer" value={customer} /> : <label className="grid gap-1 min-w-0 w-full sm:w-auto sm:flex-1">
+          Tìm đối tác hoặc mã đơn<Input unstyled className="input-base w-full" type="search" name="q" defaultValue={search} maxLength={100} />
         </label>}
         <CreditFilterSelect key={filter} filter={filter} />
         {customer && <>
@@ -70,10 +70,10 @@ export async function CreditSalesPage({ searchParams, path = creditPath }: {
           {!view.groups.length && <p>Không có đối tác khớp bộ lọc.</p>}
         </div>
       )}
-      {(page > 1 || count > 20) && <nav aria-label="Trang công nợ" className="flex gap-4">
-        {page > 1 && <Link className="underline" href={href({ page: String(page - 1) })}>Trang trước</Link>}
+      {(page > 1 || count > 20) && <nav aria-label="Trang công nợ" className="flex items-center gap-4">
+        {page > 1 && <Link className="inline-flex min-h-11 items-center underline" href={href({ page: String(page - 1) })}>Trang trước</Link>}
         <span>Trang {page}</span>
-        {count > 20 && page < 10000 && <Link className="underline" href={href({ page: String(page + 1) })}>Trang sau</Link>}
+        {count > 20 && page < 10000 && <Link className="inline-flex min-h-11 items-center underline" href={href({ page: String(page + 1) })}>Trang sau</Link>}
       </nav>}
     </main>
   );

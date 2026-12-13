@@ -72,7 +72,7 @@ export function CreditSalesDetail({ customer, name, phone, today, canAdjust, sal
         <ul className="grid gap-1">
           {sale.collections.map(r => <li key={r.id} className="flex flex-wrap items-center gap-x-3">
             <span>{fmtDate(r.date)} · Thu {formatVnd(r.amount)}{r.voided && " · Đã hủy"}</span>
-            {!r.voided && <Link className="underline" href={`/finance/receipts/${r.id}`}>Xem phiếu</Link>}
+            {!r.voided && <Link className="inline-flex min-h-11 items-center underline" href={`/finance/receipts/${r.id}`}>Xem phiếu</Link>}
             {canAdjust && !r.voided && <Button variant="ghost" className="min-h-11" onClick={() => setOperation({ kind: "void", receipt: r })}>Hủy phiếu nhập sai</Button>}
           </li>)}
           {sale.adjustments.map((a, i) => <li key={`adjust:${i}`}>{fmtDate(a.date)} · Giảm {formatVnd(a.amount)} · Trả {a.returned}, nhập lại {a.restocked} · {a.reason}</li>)}
