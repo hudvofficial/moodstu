@@ -14,6 +14,7 @@ export interface StatItem {
   tone?: StatTone;
   active?: boolean;
   trend?: number;
+  className?: string;
   onClick?: () => void;
 }
 
@@ -53,6 +54,7 @@ export function StatsBar({ items, className, showDividers = true }: StatsBarProp
             "group/stat flex items-center gap-2.5 shrink-0 rounded-[var(--radius-lg)] px-2.5 py-1.5 transition-all",
             item.active && "bg-bg-card shadow-sm ring-1 ring-border/70",
             item.onClick && !item.active && "cursor-pointer hover:bg-bg-hover/70 hover:ring-1 hover:ring-border/50",
+            item.className,
           );
           
           const content = (
@@ -99,7 +101,7 @@ export function StatsBar({ items, className, showDividers = true }: StatsBarProp
 
           return (
             <React.Fragment key={item.label}>
-              {showDividers && index > 0 && <div className="h-6 w-px shrink-0 bg-border/60" />}
+              {showDividers && index > 0 && <div className={cn("h-6 w-px shrink-0 bg-border/60", item.className)} />}
               {wrapper}
             </React.Fragment>
           );

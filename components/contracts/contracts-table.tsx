@@ -539,6 +539,8 @@ export const ContractsTable = memo(function ContractsTable(props: ContractsTable
   );
   return (
     <TierSwitch
+      ssrPhone
+      fallback={<div className="h-[480px] rounded-xl bg-bg-card/60 shadow-xs" aria-hidden="true" />}
       phone={<MobileCardList {...props} />}
       tablet={<ContractsTabletTable {...props} />}
       desktop={<DesktopTable {...props} />}

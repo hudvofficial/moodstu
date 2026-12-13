@@ -17,6 +17,8 @@ interface TierSwitchProps {
    * Pass a skeleton if above-the-fold content needs instant SSR paint.
    */
   fallback?: ReactNode;
+  /** Opt-in SSR phone HTML: phone renders immediately (<768px); md+ stays hidden until mount. */
+  ssrPhone?: boolean;
 }
 
 /**
@@ -33,7 +35,14 @@ interface TierSwitchProps {
  * // tablet omitted → falls back to desktop (table shows from 768px+)
  * ```
  */
-export function TierSwitch({ phone, tablet, desktop, desktopAt = "lg", fallback = null }: TierSwitchProps) {
+export function TierSwitch({
+  phone,
+  tablet,
+  desktop,
+  desktopAt = "lg",
+  fallback = null,
+  ssrPhone = false,
+}: TierSwitchProps) {
   const tier = useDeviceTier(desktopAt);
   const [mounted, setMounted] = useState(false);
 
@@ -42,10 +51,18 @@ export function TierSwitch({ phone, tablet, desktop, desktopAt = "lg", fallback 
     setMounted(true);
   }, []);
 
-  if (!mounted) return <>{fallback}</>;
+  if (!mounted) {
+    if (!ssrPhone) return <>{fallback}</>;
+    return (
+      <>
+        <div className="md:hidden">{phone}</div>
+        {fallback ? <div className="hidden md:block">{fallback}</div> : null}
+      </>
+    );
+  }
 
   switch (tier) {
-    case "phone": return <>{phone}</>;
+    case "phone": return ssrPhone ? <div className="md:hidden">{phone}</div> : <>{phone}</>;
     case "tablet": return <>{tablet ?? desktop}</>;
     case "desktop": return <>{desktop}</>;
   }

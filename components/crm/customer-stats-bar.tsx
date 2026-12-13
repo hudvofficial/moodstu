@@ -35,14 +35,16 @@ export default function CustomerStatsBar({ stats, compact }: Props) {
       value: formatVnd(stats.avgLifetimeValue),
       iconBg: "bg-info/10",
       iconColor: "text-info",
+      className: compact === false ? undefined : "hidden lg:flex",
     },
   ];
 
-  const items = compact
-    ? allItems.filter(
-        (item) => item.id === "total" || item.id === "newThisMonth",
-      )
-    : allItems;
+  const items =
+    compact === true
+      ? allItems.filter(
+          (item) => item.id === "total" || item.id === "newThisMonth",
+        )
+      : allItems;
 
   return <StatsBar items={items} />;
 }

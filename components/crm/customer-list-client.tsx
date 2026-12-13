@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/ux-states";
 import { FAB } from "@/components/ui/fab";
 import { Pagination } from "@/components/ui/pagination";
-import { useIsMobile } from "@/hooks/use-mobile";
 import type { Customer, CustomerStats } from "@/types/crm";
 import { CrmDashboardLayout } from "./crm-dashboard-layout";
 import CustomerStatsBar from "./customer-stats-bar";
@@ -47,7 +46,6 @@ export default function CustomerListClient({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
-  const isMobile = useIsMobile();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
@@ -239,7 +237,7 @@ export default function CustomerListClient({
               className="hidden shrink-0 lg:flex"
             />
             <div className="hidden h-6 w-px shrink-0 bg-text-muted/20 lg:block" />
-            <CustomerStatsBar stats={liveStats} compact={isMobile} />
+            <CustomerStatsBar stats={liveStats} />
           </div>
           <div className="hidden items-center gap-2 lg:flex">
             <Button

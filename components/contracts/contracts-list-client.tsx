@@ -361,6 +361,7 @@ const ContractsListInner = memo(function ContractsListInner({
 
         {/* ── Filter bar: phone pills vs tablet+desktop tabs ── */}
         <TierSwitch
+          fallback={<div className="h-9 w-full shrink-0" aria-hidden="true" />}
           phone={
             <div className="flex flex-nowrap items-center gap-2 overflow-x-auto scrollbar-hide">
               <TabsFilter
