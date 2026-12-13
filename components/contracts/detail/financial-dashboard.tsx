@@ -337,9 +337,9 @@ export default function FinancialDashboard({
           unstyled
           type="button"
           onClick={onPaymentClick}
-          className="btn-cta mt-4 h-11 w-full gap-2 text-sm font-semibold"
+          className="btn btn-primary mt-4 h-11 w-full justify-center gap-2 text-sm font-semibold"
         >
-          <Banknote className="h-4 w-4" />
+          <Banknote className="h-4 w-4 shrink-0" />
           <span>Thu tiền</span>
         </Button>
       )}
