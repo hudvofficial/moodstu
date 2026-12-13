@@ -10,8 +10,14 @@ import type { PrintingOrder } from "@/types/contract";
 import StatusSelect, { selectablePrintOrderStatusOptions } from "@/components/ui/status-select";
 import { StatusReasonModal } from "@/components/printing/status-reason-modal";
 import { printingStatusRequiresReason } from "@/types/printing-constants";
-import { updatePrintOrderStatus, updatePrintOrderFileUrl } from "@/app/actions/printing-actions";
+import { updatePrintOrderStatus, updatePrintOrderFileUrl, removePrintingOrderAddons } from "@/app/actions/printing-actions";
+import { invalidateContractAfterWrite, invalidateFinanceAfterWrite } from "@/lib/cache-invalidation";
 import { toast } from "@/lib/toast-utils";
+
+export interface PrintOrderAddonSummary {
+  count: number;
+  total: number;
+}
 
 // Production card is intentionally read-mostly; workflow side effects stay in /printing.
 interface Props {
@@ -20,7 +26,9 @@ interface Props {
   customerName?: string;
   contractCode?: string;
   remainingAmount?: number;
+  addonSummaryByOrderId?: Record<string, PrintOrderAddonSummary>;
   onStatusChange?: () => void;
+  onAddonRemoved?: () => void;
   onAdd?: () => void;
 }
 
@@ -71,7 +79,9 @@ export default function PrintOrdersBlock({
   customerName,
   contractCode,
   remainingAmount,
+  addonSummaryByOrderId,
   onStatusChange,
+  onAddonRemoved,
   onAdd,
 }: Props) {
   const [orderOverrides, setOrderOverrides] = useState<Record<string, Partial<PrintingOrder>>>({});
@@ -117,11 +127,33 @@ export default function PrintOrdersBlock({
     await applyStatusUpdate(orderId, newStatus, previous);
   };
 
-  const confirmPendingChange = async (reason: string) => {
+  const confirmPendingChange = async (reason: string, shouldRemoveAddons?: boolean) => {
     if (!pendingChange) return;
     const change = pendingChange;
     setPendingChange(null);
-    await applyStatusUpdate(change.orderId, change.next, change.previous, reason);
+    setOrderOverrides((prev) => ({ ...prev, [change.orderId]: { ...(prev[change.orderId] || {}), status: change.next } }));
+    onStatusChange?.();
+
+    const result = await updatePrintOrderStatus(change.orderId, change.next, contractId, reason);
+    if (!result.success) {
+      setOrderOverrides((prev) => ({ ...prev, [change.orderId]: { ...(prev[change.orderId] || {}), status: change.previous } }));
+      toast(result.error || "Lỗi cập nhật", "error");
+      return;
+    }
+
+    if (change.next === "huy_don" && shouldRemoveAddons) {
+      const removeRes = await removePrintingOrderAddons(change.orderId, contractId);
+      if (removeRes.success) {
+        toast("Đã hủy đơn in và gỡ phát sinh khỏi hợp đồng", "success");
+        await Promise.all([
+          invalidateContractAfterWrite(contractId),
+          invalidateFinanceAfterWrite(),
+        ]);
+        onAddonRemoved?.();
+      } else {
+        toast(removeRes.error || "Đã hủy đơn in, nhưng không thể gỡ phát sinh", "error");
+      }
+    }
   };
 
   const handleCopyForLab = async (order: PrintingOrder) => {
@@ -213,6 +245,7 @@ export default function PrintOrdersBlock({
           <div className="space-y-3">
             {localOrders.map((order) => {
               const labPay = labPaymentBadge(order.payment_status);
+              const addonInfo = addonSummaryByOrderId?.[order.id];
               const items = order.items || [];
               const expanded = expandedOrders.has(order.id);
               const isLate = order.expected_date && new Date(order.expected_date) < new Date() && !["hoan_thanh", "huy_don"].includes(order.status || "");
@@ -232,8 +265,13 @@ export default function PrintOrdersBlock({
                     onClick={() => toggleExpanded(order.id)}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-body-sm font-bold text-text-primary">{order.order_code || "Đơn in"}</p>
+                        {addonInfo && addonInfo.count > 0 && (
+                          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-micro font-semibold text-primary">
+                            In thêm (+{formatVnd(addonInfo.total)}đ)
+                          </span>
+                        )}
                         
                         {/* Status Summary & Warnings */}
                         <div className="flex items-center gap-1.5">
@@ -422,11 +460,29 @@ export default function PrintOrdersBlock({
         )}
       </div>
 
-      <StatusReasonModal
-        isOpen={!!pendingChange}
-        onClose={() => setPendingChange(null)}
-        onConfirm={confirmPendingChange}
-      />
+      {(() => {
+        const pendingAddon =
+          pendingChange && pendingChange.next === "huy_don"
+            ? addonSummaryByOrderId?.[pendingChange.orderId]
+            : undefined;
+        return (
+          <StatusReasonModal
+            isOpen={!!pendingChange}
+            onClose={() => setPendingChange(null)}
+            onConfirm={confirmPendingChange}
+            checkboxLabel={
+              pendingAddon && pendingAddon.count > 0
+                ? `Gỡ luôn ${pendingAddon.count} mục phát sinh (+${formatVnd(pendingAddon.total)}đ) khỏi Hợp đồng`
+                : undefined
+            }
+            checkboxHint={
+              pendingAddon && pendingAddon.count > 0
+                ? "Bỏ chọn nếu bạn chỉ hủy đơn ở Lab này để gửi in lại Lab khác (khách vẫn trả tiền)."
+                : undefined
+            }
+          />
+        );
+      })()}
 
     </div>
   );

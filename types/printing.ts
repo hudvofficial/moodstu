@@ -90,6 +90,10 @@ export interface LabService {
   cost_price: number;
   /** SKU chung đã map (null = dịch vụ chưa map, giữ cost cũ) */
   product_id?: string | null;
+  /** Giá bán niêm yết từ SKU chung (print_products.default_selling_price) nếu đã map */
+  default_selling_price?: number | null;
+  /** Tên SKU chung nếu đã map */
+  product_name?: string | null;
   /** Dữ liệu cũ chỉ để đối chiếu; không dùng làm giá bán. */
   selling_price_override?: number | null;
   created_at?: string | null;

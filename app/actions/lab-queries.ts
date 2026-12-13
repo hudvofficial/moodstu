@@ -207,7 +207,7 @@ export async function getLabServices(labId: string): Promise<ActionResult<LabSer
     const { data, error } = await supabase
       .from("lab_services")
       .select(
-        "id, lab_id, item_name, cost_price, product_id, selling_price_override, created_at, updated_at",
+        "id, lab_id, item_name, cost_price, product_id, selling_price_override, created_at, updated_at, print_products(id, name, default_selling_price, active, deleted_at)",
       )
       .eq("lab_id", labId)
       .order("item_name");
@@ -216,15 +216,41 @@ export async function getLabServices(labId: string): Promise<ActionResult<LabSer
       throw new Error(`Khong the tai dich vu lab: ${error.message}`);
     }
 
-    return ((data ?? []) as LabService[]).map((row) => ({
-      ...row,
-      cost_price: Number(row.cost_price ?? 0),
-      product_id: row.product_id ?? null,
-      selling_price_override:
-        row.selling_price_override === null || row.selling_price_override === undefined
-          ? null
-          : Number(row.selling_price_override),
-    }));
+    type RowWithProduct = LabService & {
+      print_products?:
+        | { id: string; name: string; default_selling_price: number | null; active: boolean | null; deleted_at: string | null }
+        | Array<{ id: string; name: string; default_selling_price: number | null; active: boolean | null; deleted_at: string | null }>
+        | null;
+    };
+
+    return ((data ?? []) as RowWithProduct[]).map((row) => {
+      const rawProduct = Array.isArray(row.print_products)
+        ? row.print_products[0] ?? null
+        : row.print_products ?? null;
+      const validProduct =
+        rawProduct && !rawProduct.deleted_at && rawProduct.active !== false
+          ? rawProduct
+          : null;
+
+      return {
+        id: row.id,
+        lab_id: row.lab_id,
+        item_name: row.item_name,
+        cost_price: Number(row.cost_price ?? 0),
+        product_id: row.product_id ?? null,
+        default_selling_price:
+          validProduct?.default_selling_price != null
+            ? Number(validProduct.default_selling_price)
+            : null,
+        product_name: validProduct?.name ?? null,
+        selling_price_override:
+          row.selling_price_override === null || row.selling_price_override === undefined
+            ? null
+            : Number(row.selling_price_override),
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+      };
+    });
   });
 }
 

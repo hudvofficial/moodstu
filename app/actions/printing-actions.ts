@@ -7,6 +7,8 @@ import { withPrintingAccess } from "@/lib/auth_utils";
 import { getLabOptions as getLabOptionsImpl, getLabServices as getLabServicesImpl } from "./lab-queries";
 import {
   createPrintingOrder as createPrintingOrderImpl,
+  createPrintingOrderWithAddon as createPrintingOrderWithAddonImpl,
+  removePrintingOrderAddons as removePrintingOrderAddonsImpl,
   updatePrintingOrderStatus as updatePrintingOrderStatusImpl,
 } from "./printing-mutations";
 
@@ -20,6 +22,14 @@ export async function fetchLabServices(labId: string) {
 
 export async function createPrintingOrder(rawData: unknown) {
   return createPrintingOrderImpl(rawData);
+}
+
+export async function createPrintingOrderWithAddon(rawData: unknown) {
+  return createPrintingOrderWithAddonImpl(rawData);
+}
+
+export async function removePrintingOrderAddons(orderId: string, contractId: string) {
+  return removePrintingOrderAddonsImpl(orderId, contractId);
 }
 
 export async function updatePrintOrderStatus(

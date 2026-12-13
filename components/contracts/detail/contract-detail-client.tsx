@@ -46,6 +46,10 @@ const PrintingOrderForm = dynamic(() => import("./printing-order-form"), {
   ssr: false,
 });
 
+const ContractAddonModal = dynamic(() => import("./contract-addon-modal"), {
+  ssr: false,
+});
+
 const DressReservationForm = dynamic(() => import("./dress-reservation-form"), {
   ssr: false,
 });
@@ -561,6 +565,7 @@ export default function ContractDetailClient({
   const [initialPaymentPlanId, setInitialPaymentPlanId] = useState<string | undefined>(undefined);
 
   const [showPrintForm, setShowPrintForm] = useState(false);
+  const [showAddonModal, setShowAddonModal] = useState(false);
   const [showCostumeForm, setShowCostumeForm] = useState(false);
   const [showAddEventModal, setShowAddEventModal] = useState(false);
   const [showNoteModal, setShowNoteModal] = useState(false);
@@ -715,6 +720,7 @@ export default function ContractDetailClient({
     onPaymentClick: () => openPaymentForm(),
     onCollectPlan: (planId?: string) => openPaymentForm(planId),
     onAddEvent: () => setShowAddEventModal(true),
+    onAddAddon: () => setShowAddonModal(true),
     onQuickAction: handleQuickAction,
     onMuteRealtime: muteRealtimeEcho,
   };
@@ -780,6 +786,19 @@ export default function ContractDetailClient({
           paidAmount={contract.paid_amount}
           paymentPlans={paymentPlans}
           initialPlanId={initialPaymentPlanId}
+          onOpenAddonModal={() => setShowAddonModal(true)}
+          onSuccess={() => {
+            muteRealtimeEcho();
+            void revalidateContractDetailCaches(queryClient, id);
+          }}
+        />
+      )}
+      {showAddonModal && (
+        <ContractAddonModal
+          isOpen={showAddonModal}
+          onClose={() => setShowAddonModal(false)}
+          contractId={contract.id}
+          contractCode={contract.contract_code}
           onSuccess={() => {
             muteRealtimeEcho();
             void revalidateContractDetailCaches(queryClient, id);

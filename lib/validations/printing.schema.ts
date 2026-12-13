@@ -52,6 +52,69 @@ export const createPrintingOrderSchema = z.object({
   expectedDate: nullableDate,
 });
 
+export const printingAddonItemSchema = printingItemSchema.extend({
+  sellingPrice: z.number().min(0, "Gia ban khach khong duoc am"),
+  discountAmount: z.number().min(0, "Giam gia khong duoc am").default(0),
+});
+
+export const createPrintingOrderWithAddonSchema = z
+  .object({
+    contractId: z.string().uuid("Hop dong khong hop le"),
+    labId: z
+      .string()
+      .uuid("Lab khong hop le")
+      .optional()
+      .nullable()
+      .transform((value) => value || null),
+    items: z.array(printingAddonItemSchema).min(1, "Can it nhat 1 san pham"),
+    notes: nullableText,
+    expectedDate: nullableDate,
+    paidNow: z.number().min(0, "So tien thu ngay khong duoc am").default(0),
+    paymentMethod: z.enum(["tien_mat", "chuyen_khoan"]).optional().nullable(),
+    paymentDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngay thu khong hop le")
+      .optional()
+      .nullable(),
+    paymentNotes: nullableText,
+  })
+  .superRefine((data, ctx) => {
+    const addonTotal = data.items.reduce(
+      (sum, item) => sum + Math.max(0, item.quantity * item.sellingPrice - (item.discountAmount || 0)),
+      0,
+    );
+    if (addonTotal <= 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Tong tien thu khach phai lon hon 0",
+        path: ["items"],
+      });
+    }
+    if (data.paidNow > 0) {
+      if (data.paidNow > addonTotal + 0.01) {
+        ctx.addIssue({
+          code: "custom",
+          message: "So tien thu ngay vuot qua tong tien thu khach",
+          path: ["paidNow"],
+        });
+      }
+      if (!data.paymentMethod) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Vui long chon hinh thuc thanh toan",
+          path: ["paymentMethod"],
+        });
+      }
+      if (!data.paymentDate) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Vui long chon ngay thu tien",
+          path: ["paymentDate"],
+        });
+      }
+    }
+  });
+
 export const updatePrintingOrderSchema = z.object({
   labId: z
     .string()

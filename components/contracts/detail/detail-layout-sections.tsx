@@ -75,8 +75,29 @@ interface LayoutProps {
   onPaymentClick: () => void;
   onCollectPlan?: (planId?: string) => void;
   onAddEvent: () => void;
+  onAddAddon?: () => void;
   onQuickAction: (key: string) => void;
   onMuteRealtime?: () => void;
+}
+
+function buildPrintAddonMaps(contract: Contract, printOrders: PrintingOrder[]) {
+  const printOrderCodeById: Record<string, string> = {};
+  for (const order of printOrders || []) {
+    if (order.id && order.order_code) {
+      printOrderCodeById[order.id] = order.order_code;
+    }
+  }
+  const addonSummaryByOrderId: Record<string, { count: number; total: number }> = {};
+  for (const item of contract.contract_items || []) {
+    if (item.is_addon && item.printing_order_id) {
+      const prev = addonSummaryByOrderId[item.printing_order_id] || { count: 0, total: 0 };
+      addonSummaryByOrderId[item.printing_order_id] = {
+        count: prev.count + 1,
+        total: prev.total + Number(item.total_amount || 0),
+      };
+    }
+  }
+  return { printOrderCodeById, addonSummaryByOrderId };
 }
 
 // ─── Desktop Layout (65/35 grid) ──────────
@@ -97,13 +118,18 @@ export function DesktopLayout({
   onPaymentClick,
   onCollectPlan,
   onAddEvent,
+  onAddAddon,
   onQuickAction,
   onMuteRealtime,
 }: LayoutProps) {
   const hrCost = (contract.work_tasks || []).reduce((sum, task) => sum + (Number(task.cost) || 0), 0);
-  const printingCost = (printOrders || []).reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
+  const printingCost = (printOrders || [])
+    .filter((order) => order.status !== "huy_don")
+    .reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
   const totalCost = hrCost + printingCost;
   const estimatedProfit = totalCost > 0 ? contract.total_amount - totalCost : null;
+  const { printOrderCodeById, addonSummaryByOrderId } = buildPrintAddonMaps(contract, printOrders);
+  const isCancelled = contract.status === "da_huy";
 
   return (
     <div className="max-lg:hidden">
@@ -197,6 +223,11 @@ export function DesktopLayout({
           items={contract.contract_items || []}
           totalAmount={contract.total_amount}
           discountAmount={contract.discount_amount}
+          contractId={contract.id}
+          isCancelled={isCancelled}
+          printOrderCodeById={printOrderCodeById}
+          onAddAddon={onAddAddon}
+          onAddonDeleted={refreshContract}
         />
 
         <CostumesBlock
@@ -212,7 +243,9 @@ export function DesktopLayout({
           customerName={contract.customers?.full_name}
           contractCode={contract.contract_code}
           remainingAmount={contract.remaining_amount}
+          addonSummaryByOrderId={addonSummaryByOrderId}
           onStatusChange={onMuteRealtime}
+          onAddonRemoved={refreshContract}
           onAdd={() => onQuickAction("print")}
         />
       </TwoColumnGrid>
@@ -248,6 +281,7 @@ export function MobileLayout({
   onPaymentClick,
   onCollectPlan,
   onAddEvent,
+  onAddAddon,
   onQuickAction,
   onMuteRealtime,
   headerVisible,
@@ -258,9 +292,13 @@ export function MobileLayout({
   tabSentinelRef,
 }: MobileLayoutProps) {
   const hrCost = (contract.work_tasks || []).reduce((sum, task) => sum + (Number(task.cost) || 0), 0);
-  const printingCost = (printOrders || []).reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
+  const printingCost = (printOrders || [])
+    .filter((order) => order.status !== "huy_don")
+    .reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
   const totalCost = hrCost + printingCost;
   const estimatedProfit = totalCost > 0 ? contract.total_amount - totalCost : null;
+  const { printOrderCodeById, addonSummaryByOrderId } = buildPrintAddonMaps(contract, printOrders);
+  const isCancelled = contract.status === "da_huy";
 
   return (
     <div className="lg:hidden">
@@ -378,6 +416,11 @@ export function MobileLayout({
           items={contract.contract_items || []}
           totalAmount={contract.total_amount}
           discountAmount={contract.discount_amount}
+          contractId={contract.id}
+          isCancelled={isCancelled}
+          printOrderCodeById={printOrderCodeById}
+          onAddAddon={onAddAddon}
+          onAddonDeleted={refreshContract}
         />
 
         <CostumesBlock reservations={reservations} contractId={contract.id} onStatusChange={onMuteRealtime} onAdd={() => onQuickAction("costume")} />
@@ -389,7 +432,9 @@ export function MobileLayout({
             customerName={contract.customers?.full_name}
             contractCode={contract.contract_code}
             remainingAmount={contract.remaining_amount}
+            addonSummaryByOrderId={addonSummaryByOrderId}
             onStatusChange={onMuteRealtime}
+            onAddonRemoved={refreshContract}
             onAdd={() => onQuickAction("print")}
           />
         </div>

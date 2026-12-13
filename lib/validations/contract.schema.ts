@@ -53,12 +53,72 @@ export const paymentMethodSchema = z.enum(["tien_mat", "chuyen_khoan"]);
 export const transactionTypeSchema = z.enum(["hop_dong", "hoa_don"]);
 
 export const addonCategorySchema = z.enum([
+  "in_an",
   "makeup",
   "trang_phuc",
   "phu_kien",
   "them_gio",
   "khac",
 ]);
+
+export const contractAddonLineSchema = z.object({
+  item_name: z.string().trim().min(1, "Tên mục phát sinh là bắt buộc").max(200),
+  addon_category: addonCategorySchema.default("khac"),
+  quantity: z.number().int("Số lượng phải là số nguyên").min(1, "Số lượng tối thiểu là 1"),
+  unit_price: z.number().min(0, "Đơn giá không được âm"),
+  discount_amount: z.number().min(0, "Giảm giá không được âm").default(0),
+  notes: z.string().trim().max(500).optional().nullable(),
+});
+
+export const addContractAddonsSchema = z
+  .object({
+    contractId: z.string().uuid("Hợp đồng không hợp lệ"),
+    items: z.array(contractAddonLineSchema).min(1, "Cần ít nhất 1 mục phát sinh"),
+    paidNow: z.number().min(0, "Số tiền thu ngay không được âm").default(0),
+    paymentMethod: paymentMethodSchema.optional().nullable(),
+    paymentDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày thu không hợp lệ")
+      .optional()
+      .nullable(),
+    paymentNotes: z.string().trim().max(500).optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    const addonTotal = data.items.reduce(
+      (sum, item) => sum + Math.max(0, item.quantity * item.unit_price - (item.discount_amount || 0)),
+      0,
+    );
+    if (addonTotal <= 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Tổng tiền phát sinh phải lớn hơn 0",
+        path: ["items"],
+      });
+    }
+    if (data.paidNow > 0) {
+      if (data.paidNow > addonTotal + 0.01) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Số tiền thu ngay không được vượt tổng phát sinh",
+          path: ["paidNow"],
+        });
+      }
+      if (!data.paymentMethod) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Vui lòng chọn hình thức thanh toán",
+          path: ["paymentMethod"],
+        });
+      }
+      if (!data.paymentDate) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Vui lòng chọn ngày thu tiền",
+          path: ["paymentDate"],
+        });
+      }
+    }
+  });
 
 // ─── Form Data ──────────────────────────────────────────
 

@@ -7,11 +7,30 @@
 
 // ─── ADDON CATEGORY (match DB addon_category_enum) ───────
 export type AddonCategory =
+  | "in_an"
   | "makeup"
   | "trang_phuc"
   | "phu_kien"
   | "them_gio"
   | "khac";
+
+export const ADDON_CATEGORY_OPTIONS: { value: AddonCategory; label: string }[] = [
+  { value: "in_an", label: "In ảnh / Album" },
+  { value: "makeup", label: "Makeup" },
+  { value: "trang_phuc", label: "Trang phục" },
+  { value: "phu_kien", label: "Phụ kiện" },
+  { value: "them_gio", label: "Thêm giờ" },
+  { value: "khac", label: "Khác" },
+];
+
+export const ADDON_CATEGORY_LABELS: Record<AddonCategory, string> = {
+  in_an: "In ảnh",
+  makeup: "Makeup",
+  trang_phuc: "Trang phục",
+  phu_kien: "Phụ kiện",
+  them_gio: "Thêm giờ",
+  khac: "Phát sinh",
+};
 
 // ─── DATA MODEL ──────────────────────────────────────────
 

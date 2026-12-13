@@ -28,6 +28,7 @@ interface Props {
   paidAmount: number;
   paymentPlans: PaymentPlan[];
   initialPlanId?: string;
+  onOpenAddonModal?: () => void;
   onSuccess?: () => void;
 }
 
@@ -137,6 +138,7 @@ export default function PaymentReceiptForm({
   remainingAmount,
   paymentPlans,
   initialPlanId,
+  onOpenAddonModal,
   onSuccess,
 }: Props) {
   const isFullyPaid = remainingAmount <= 0;
@@ -470,6 +472,20 @@ export default function PaymentReceiptForm({
                     className="text-xs font-semibold text-interactive hover:underline"
                   >
                     Đợt tiếp theo
+                  </Button>
+                )}
+                {!isFullyPaid && onOpenAddonModal && (
+                  <Button
+                    unstyled
+                    type="button"
+                    onClick={() => {
+                      resetForm();
+                      onClose();
+                      onOpenAddonModal();
+                    }}
+                    className="text-xs font-semibold text-primary hover:underline"
+                  >
+                    + Thêm phát sinh
                   </Button>
                 )}
               </div>

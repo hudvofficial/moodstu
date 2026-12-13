@@ -625,6 +625,7 @@ export type Database = {
           item_name: string
           notes: string | null
           original_price: number | null
+          printing_order_id: string | null
           quantity: number | null
           service_id: string | null
           total_amount: number | null
@@ -648,6 +649,7 @@ export type Database = {
           item_name: string
           notes?: string | null
           original_price?: number | null
+          printing_order_id?: string | null
           quantity?: number | null
           service_id?: string | null
           total_amount?: number | null
@@ -671,6 +673,7 @@ export type Database = {
           item_name?: string
           notes?: string | null
           original_price?: number | null
+          printing_order_id?: string | null
           quantity?: number | null
           service_id?: string | null
           total_amount?: number | null
@@ -6898,6 +6901,38 @@ export type Database = {
         Args: { p_actor_id: string; p_payment_id: string; p_reason: string }
         Returns: Json
       }
+      add_contract_addons_atomic: {
+        Args: {
+          p_actor_id: string
+          p_contract_id: string
+          p_items: Json
+          p_paid_now?: number
+          p_payment_date?: string | null
+          p_payment_method?: Database["public"]["Enums"]["payment_method_enum"] | null
+          p_payment_notes?: string | null
+        }
+        Returns: Json
+      }
+      create_printing_order_with_addon_atomic: {
+        Args: {
+          p_actor_id: string
+          p_addon_items: Json
+          p_order: Json
+          p_paid_now?: number
+          p_payment_date?: string | null
+          p_payment_method?: Database["public"]["Enums"]["payment_method_enum"] | null
+          p_payment_notes?: string | null
+        }
+        Returns: Json
+      }
+      delete_contract_addon_item_atomic: {
+        Args: { p_actor_id: string; p_item_id: string }
+        Returns: Json
+      }
+      remove_printing_order_addons_atomic: {
+        Args: { p_actor_id: string; p_printing_order_id: string }
+        Returns: Json
+      }
       void_payee_payment_atomic: {
         Args: { p_actor_id: string; p_expense_id: string }
         Returns: Json
@@ -6905,6 +6940,7 @@ export type Database = {
     }
     Enums: {
       addon_category_enum:
+        | "in_an"
         | "makeup"
         | "trang_phuc"
         | "phu_kien"
@@ -7095,6 +7131,7 @@ export const Constants = {
   public: {
     Enums: {
       addon_category_enum: [
+        "in_an",
         "makeup",
         "trang_phuc",
         "phu_kien",

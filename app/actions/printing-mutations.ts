@@ -8,8 +8,10 @@ import {
   invalidateContractPaths,
   invalidatePrintingPaths,
 } from "@/lib/server-cache-invalidation";
+import type { Json } from "@/types/database.types";
 import {
   createPrintingOrderSchema,
+  createPrintingOrderWithAddonSchema,
   printingStatusSchema,
   updatePrintingOrderSchema,
 } from "@/lib/validations/printing.schema";
@@ -282,5 +284,127 @@ export async function deletePrintingOrder(
     invalidatePrintingPaths(contractId);
 
     return null;
+  });
+}
+
+export async function createPrintingOrderWithAddon(
+  rawData: unknown,
+): Promise<ActionResult<{ orderCode: string; addonTotal: number; costTotal: number }>> {
+  const parsed = createPrintingOrderWithAddonSchema.safeParse(rawData);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || "Du lieu don in them khong hop le",
+    };
+  }
+
+  return withPrintingAccess(async (supabase: SupabaseClient<Database>, userId) => {
+    const input = parsed.data;
+    const orderPayload = {
+      contractId: input.contractId,
+      labId: input.labId,
+      items: input.items.map((item) => ({
+        name: item.name,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      })),
+      notes: input.notes,
+      expectedDate: input.expectedDate,
+    };
+    const addonItems = input.items.map((item) => ({
+      item_name: item.name,
+      quantity: item.quantity,
+      unit_price: item.sellingPrice,
+      discount_amount: item.discountAmount || 0,
+      addon_category: "in_an",
+    }));
+
+    const { data, error } = await supabase.rpc("create_printing_order_with_addon_atomic", {
+      p_order: orderPayload as unknown as Json,
+      p_addon_items: addonItems as unknown as Json,
+      p_actor_id: userId,
+      p_paid_now: input.paidNow || 0,
+      p_payment_method: input.paidNow > 0 ? input.paymentMethod ?? null : null,
+      p_payment_date: input.paidNow > 0 ? input.paymentDate ?? null : null,
+      p_payment_notes: input.paymentNotes ?? null,
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const result = asRpcRecord(data);
+    const orderCode = String(result.order_code || "");
+    const addonTotal = Number(result.addon_total ?? 0);
+    const costTotal = Number(result.cost_total ?? 0);
+
+    fireAuditLog({
+      action: "CREATE",
+      tableName: "printing_orders",
+      recordId: String(result.order_id || ""),
+      description: "Tao don in them " + orderCode + " (von " + costTotal.toLocaleString("vi-VN") + "d, thu khach " + addonTotal.toLocaleString("vi-VN") + "d)",
+      newData: {
+        contract_id: input.contractId,
+        lab_id: input.labId,
+        cost_total: costTotal,
+        addon_total: addonTotal,
+        paid_now: input.paidNow,
+      },
+      source: "server_action",
+    });
+
+    invalidatePrintingPaths(input.contractId);
+    invalidateContractPaths(input.contractId, {
+      list: true,
+      detail: true,
+      finance: {
+        receipts: input.paidNow > 0,
+        cashflow: true,
+      },
+    });
+
+    return { orderCode, addonTotal, costTotal };
+  });
+}
+
+export async function removePrintingOrderAddons(
+  orderId: string,
+  contractId: string,
+): Promise<ActionResult<{ removedCount: number; removedAmount: number }>> {
+  if (!orderId || !contractId) {
+    return { success: false, error: "Thieu thong tin don in" };
+  }
+
+  return withPrintingAccess(async (supabase: SupabaseClient<Database>, userId) => {
+    const { data, error } = await supabase.rpc("remove_printing_order_addons_atomic", {
+      p_printing_order_id: orderId,
+      p_actor_id: userId,
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const result = asRpcRecord(data);
+    const removedCount = Number(result.removed_count ?? 0);
+    const removedAmount = Number(result.removed_amount ?? 0);
+
+    fireAuditLog({
+      action: "DELETE",
+      tableName: "contract_items",
+      recordId: orderId,
+      description: "Go " + removedCount + " muc phat sinh gan don in (" + removedAmount.toLocaleString("vi-VN") + "d)",
+      newData: { contract_id: contractId, removed_count: removedCount, removed_amount: removedAmount },
+      source: "server_action",
+    });
+
+    invalidatePrintingPaths(contractId);
+    invalidateContractPaths(contractId, {
+      list: true,
+      detail: true,
+      finance: { receipts: false, cashflow: true },
+    });
+
+    return { removedCount, removedAmount };
   });
 }

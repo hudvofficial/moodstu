@@ -4,32 +4,37 @@ import { useState } from "react";
 import { UnifiedModal } from "@/components/ui/unified-modal";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (reason: string) => void;
+  onConfirm: (reason: string, checked?: boolean) => void;
+  checkboxLabel?: string;
+  checkboxHint?: string;
 }
 
-/**
- * Modal nhập lý do bắt buộc khi đổi trạng thái đơn in sang "Gặp sự cố"/"Hủy đơn"
- * hoặc lùi bước (xem printingStatusRequiresReason, types/printing-constants.ts).
- * SSOT UI cho cả /printing (printing-list-page.tsx) và /contracts/[id]
- * (print-orders-block.tsx) — trước đây chỉ trang hợp đồng có, /printing không có
- * gì nên server từ chối thẳng (T-20260825 review, ADR-015).
- */
-export function StatusReasonModal({ isOpen, onClose, onConfirm }: Props) {
+export function StatusReasonModal({
+  isOpen,
+  onClose,
+  onConfirm,
+  checkboxLabel,
+  checkboxHint,
+}: Props) {
   const [reason, setReason] = useState("");
+  const [checked, setChecked] = useState(false);
 
   const handleConfirm = () => {
     const trimmed = reason.trim();
     if (!trimmed) return;
-    onConfirm(trimmed);
+    onConfirm(trimmed, checkboxLabel ? checked : undefined);
     setReason("");
+    setChecked(false);
   };
 
   const handleClose = () => {
     setReason("");
+    setChecked(false);
     onClose();
   };
 
@@ -47,13 +52,33 @@ export function StatusReasonModal({ isOpen, onClose, onConfirm }: Props) {
         </div>
       )}
     >
-      <Textarea
-        value={reason}
-        onChange={(event) => setReason(event.target.value)}
-        placeholder="VD: In sai màu, khách đổi yêu cầu, thao tác nhầm cần quay lại..."
-        rows={4}
-        autoFocus
-      />
+      <div className="space-y-4">
+        <Textarea
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          placeholder="VD: In sai màu, khách đổi yêu cầu, thao tác nhầm cần quay lại..."
+          rows={4}
+          autoFocus
+        />
+
+        {checkboxLabel && (
+          <div className="rounded-lg border border-warning/30 bg-warning/5 p-3">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <Checkbox
+                checked={checked}
+                onChange={(e) => setChecked(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span className="min-w-0 flex-1 text-body-sm">
+                <span className="block font-semibold text-text-primary">{checkboxLabel}</span>
+                {checkboxHint && (
+                  <span className="mt-0.5 block text-caption text-text-secondary">{checkboxHint}</span>
+                )}
+              </span>
+            </label>
+          </div>
+        )}
+      </div>
     </UnifiedModal>
   );
 }

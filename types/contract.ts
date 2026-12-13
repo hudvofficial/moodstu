@@ -133,6 +133,7 @@ export interface ContractItem {
   discount_amount: number;
   total_amount: number;
   dress_id: string | null;
+  printing_order_id?: string | null;
   notes: string | null;
   added_by: string | null;
   created_at: string;

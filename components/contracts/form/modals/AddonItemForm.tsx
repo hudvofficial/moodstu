@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect } from "react";
 import { formatCurrency, CURRENCY_SYMBOL } from "@/lib/utils";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import type { ContractItemFormData } from "@/types/contract-form";
-import type { AddonCategory } from "@/types/addon-history";
+import { ADDON_CATEGORY_OPTIONS, type AddonCategory } from "@/types/addon-history";
 import { searchAddonHistory, type AddonHistoryItem } from "@/app/actions/addon-actions";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { Button } from "@/components/ui/button";
@@ -15,13 +15,7 @@ import { Input } from "@/components/ui/input";
 // Used for phụ thu, extra charges
 // ═══════════════════════════════════════════
 
-const ADDON_CATEGORIES: { value: AddonCategory; label: string }[] = [
-  { value: "makeup", label: "Makeup" },
-  { value: "trang_phuc", label: "Trang phục" },
-  { value: "phu_kien", label: "Phụ kiện" },
-  { value: "them_gio", label: "Thêm giờ" },
-  { value: "khac", label: "Khác" },
-];
+const ADDON_CATEGORIES = ADDON_CATEGORY_OPTIONS;
 
 interface Props {
   isEditing: boolean;
