@@ -132,14 +132,14 @@ function ProfitReportSkeleton() {
 function IntelligenceSkeleton() {
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <SkeletonCard className="h-40" />
-        <SkeletonCard className="h-40" />
-        <SkeletonCard className="h-40" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <SkeletonCard className="h-64 lg:col-span-4 lg:h-80" />
+        <SkeletonCard className="h-72 lg:col-span-8 lg:h-80" />
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <SkeletonCard className="h-[350px] md:col-span-2" />
-        <SkeletonCard className="h-[350px]" />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
+        <SkeletonCard className="h-72 md:col-span-2 xl:col-span-5" />
+        <SkeletonCard className="h-64 md:h-72 xl:col-span-3" />
+        <SkeletonCard className="h-64 md:h-72 xl:col-span-4" />
       </div>
     </div>
   );

@@ -8,40 +8,61 @@ interface CashflowRunwayCardProps {
 
 export function CashflowRunwayCard({ data }: CashflowRunwayCardProps) {
   if (!data) return null;
-  const runway = data.cashflow.runwayMonths;
-  
+  const { runwayMonths, currentCash, burnRate, lowCashWarning } = data.cashflow;
+  const hasBurnRate = burnRate > 0;
+  const displayRunway = !hasBurnRate
+    ? "∞"
+    : runwayMonths < 0
+      ? "0"
+      : runwayMonths > 99
+        ? "∞"
+        : String(runwayMonths);
+
   return (
-    <div className="stats-card flex flex-col justify-between">
+    <div className="card-base flex h-full flex-col justify-between p-4 sm:p-5">
       <div>
-        <div className="flex items-start justify-between mb-4">
-          <div className="icon-box bg-info/10">
-            <Hourglass className="w-5 h-5 text-info" />
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="icon-box shrink-0 bg-info/10">
+              <Hourglass className="h-4 w-4 text-info" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-h3 truncate">Sức chịu tải dòng tiền</h3>
+              <p className="text-caption truncate text-text-muted">Thời gian duy trì quỹ tiền mặt</p>
+            </div>
           </div>
-          {data.cashflow.lowCashWarning ? (
-            <span className="text-caption font-bold text-error bg-error/10 px-2 py-0.5 rounded-full">
-              Báo động
+          {lowCashWarning ? (
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-error/10 px-2.5 py-0.5 text-caption font-semibold text-error">
+              Cần chú ý
             </span>
           ) : (
-            <span className="text-caption font-bold text-success bg-success/10 px-2 py-0.5 rounded-full">
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-success/10 px-2.5 py-0.5 text-caption font-semibold text-success">
               An toàn
             </span>
           )}
         </div>
-        <p className="text-label mb-2">Cashflow Runway</p>
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-h1">{runway < 0 ? "0" : runway > 99 ? "∞" : runway}</h2>
-          <span className="text-label">tháng</span>
+
+        <div className="mt-2 flex items-baseline gap-2">
+          <span className="text-h1 font-bold tabular-nums text-text-primary">{displayRunway}</span>
+          <span className="text-body-sm font-medium text-text-secondary">tháng</span>
         </div>
+        <p className="mt-1 text-caption text-text-muted">
+          {hasBurnRate
+            ? "Ước tính theo tốc độ chi bình quân gần nhất"
+            : "Chưa phát sinh chi phí cố định bình quân"}
+        </p>
       </div>
-      
-      <div className="mt-4 pt-4 border-t border-border space-y-2">
-        <div className="flex justify-between items-center text-body-sm">
+
+      <div className="mt-5 space-y-2.5 border-t border-border pt-4">
+        <div className="flex items-center justify-between gap-3 text-body-sm">
           <span className="text-text-secondary">Tiền mặt hiện tại</span>
-          <span className="font-medium text-text-primary">{formatVnd(data.cashflow.currentCash)}</span>
+          <span className="font-semibold tabular-nums text-text-primary">{formatVnd(currentCash)}</span>
         </div>
-        <div className="flex justify-between items-center text-body-sm">
-          <span className="text-text-secondary">Burn Rate (Tháng)</span>
-          <span className="font-medium text-error">{formatVnd(data.cashflow.burnRate)}</span>
+        <div className="flex items-center justify-between gap-3 text-body-sm">
+          <span className="text-text-secondary">Chi bình quân / tháng</span>
+          <span className={`font-semibold tabular-nums ${hasBurnRate ? "text-error" : "text-text-muted"}`}>
+            {formatVnd(burnRate)}
+          </span>
         </div>
       </div>
     </div>
