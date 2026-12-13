@@ -28,7 +28,9 @@ export default function FinancialDashboard({
   const progress =
     totalAmount > 0
       ? Math.min(100, Math.round((paidAmount / totalAmount) * 100))
-      : 0;
+      : remainingAmount <= 0
+        ? 100
+        : 0;
 
   return (
     <div className="card-base p-5 lg:p-6">

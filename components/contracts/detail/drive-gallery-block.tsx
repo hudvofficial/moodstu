@@ -1,16 +1,28 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  FolderOpen, RefreshCw, ExternalLink, Loader2, ImageIcon, Plus, Calendar, Share2,
-  Pencil, Trash2, Check, X,
+  Camera,
+  Check,
+  ExternalLink,
+  FolderOpen,
+  Loader2,
+  MoreVertical,
+  Pencil,
+  Plus,
+  Printer,
+  RefreshCw,
+  Share2,
+  Trash2,
+  X,
 } from "lucide-react";
 import { useModal } from "@/lib/context/modal-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { GalleryShareDetails, GalleryShareLink, GallerySummary } from "@/types/gallery";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import type { GalleryShareDetails, GalleryShareLink } from "@/types/gallery";
 import {
   useGalleriesQuery,
   useRetouchProgressQuery,
@@ -21,11 +33,6 @@ import {
   galleryKeys,
 } from "@/hooks/use-gallery-queries";
 import { toast } from "@/lib/toast-utils";
-
-// ═══════════════════════════════════════════
-// DriveGalleryBlock V2 — Compact card, no inline grid
-// Hiện folder list + stats + progress, bấm vào → gallery page
-// ═══════════════════════════════════════════
 
 interface GalleryRow {
   id: string;
@@ -45,14 +52,21 @@ interface GalleryRow {
 
 interface DriveGalleryBlockProps {
   contractId: string;
-  initialGalleries?: any[]; // SSR data from server
+  initialGalleries?: GalleryRow[];
 }
 
-const FOLDER_LABELS: Record<string, { icon: string; label: string }> = {
-  goc: { icon: "📸", label: "Ảnh gốc" },
-  da_sua: { icon: "✏️", label: "Ảnh đã sửa" },
-  chon_in: { icon: "🖨️", label: "Ảnh chọn in" },
-};
+function getFolderMeta(folderType: string | null, title: string | null) {
+  switch (folderType) {
+    case "goc":
+      return { Icon: Camera, label: title || "Ảnh gốc" };
+    case "da_sua":
+      return { Icon: Pencil, label: title || "Ảnh đã sửa" };
+    case "chon_in":
+      return { Icon: Printer, label: title || "Ảnh chọn in" };
+    default:
+      return { Icon: FolderOpen, label: title || "Album" };
+  }
+}
 
 export default function DriveGalleryBlock({ contractId, initialGalleries }: DriveGalleryBlockProps) {
   const router = useRouter();
@@ -60,27 +74,43 @@ export default function DriveGalleryBlock({ contractId, initialGalleries }: Driv
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editUrl, setEditUrl] = useState("");
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [deletingGallery, setDeletingGallery] = useState<GalleryRow | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
-  // ─── Hydrate React Query cache with SSR data ────────────
-  // We pass initialGalleries directly to the hook to prevent loading spinner flickers
-
-  // ─── React Query Hooks (Auto-caching, optimistic updates) ────────────
-  const { data: galleries = [], isLoading, isFetching } = useGalleriesQuery(contractId, initialGalleries);
+  const { data: galleries = [], isLoading } = useGalleriesQuery(contractId, initialGalleries);
   const { data: progress = { selectedCount: 0, editedCount: 0, progress: 0 } } = useRetouchProgressQuery(contractId);
   const { data: deliveryDate = null } = useDeliveryDateQuery(contractId);
 
-  // ─── Mutations with optimistic updates ────────────
   const deleteMutation = useDeleteGalleryMutation(contractId);
   const syncMutation = useSyncGalleryMutation(contractId);
   const updateUrlMutation = useUpdateDriveFolderUrlMutation(contractId);
 
-  // ─── Sync folder (Optimistic update handled by mutation) ──────────────
+  useEffect(() => {
+    if (!openMenuId) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setOpenMenuId(null);
+      }
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMenuId(null);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [openMenuId]);
+
   const handleSync = (galleryId: string) => {
+    setOpenMenuId(null);
     syncMutation.mutate(galleryId);
   };
 
-  // ─── Edit link ─────────────────────────────
   const handleStartEdit = (gallery: GalleryRow) => {
+    setOpenMenuId(null);
     setEditingId(gallery.id);
     setEditUrl(gallery.drive_folder_url || "");
   };
@@ -102,32 +132,32 @@ export default function DriveGalleryBlock({ contractId, initialGalleries }: Driv
           setEditingId(null);
           setEditUrl("");
         },
-      }
+      },
     );
   };
 
-  // ─── Delete gallery (Optimistic update handled by mutation) ────────────
-  const handleDelete = (gallery: GalleryRow) => {
-    const info = FOLDER_LABELS[gallery.folder_type || ""] || { label: gallery.title || "Album" };
-    const confirmed = window.confirm(`Xoá gallery "${info.label}"? Tất cả ảnh trong gallery sẽ bị xoá.`);
-    if (!confirmed) return;
-
-    deleteMutation.mutate(gallery.id);
+  const handleConfirmDelete = () => {
+    if (!deletingGallery) return;
+    const id = deletingGallery.id;
+    setDeletingGallery(null);
+    deleteMutation.mutate(id);
   };
 
-  // ─── Share gallery: Update cache IMMEDIATELY (synchronous) ────────────────────────
-  const handleSharePrepared = useCallback((details: GalleryShareDetails) => {
-    // ✅ SYNCHRONOUS cache update - no refetch delay!
-    queryClient.setQueryData(galleryKeys.list(contractId), (old: any) =>
-      old?.map((g: any) =>
-        g.id === details.galleryId
-          ? { ...g, status: details.status, hasPassword: details.hasPassword, shareLinks: details.shareLinks }
-          : g
-      )
-    );
-  }, [contractId, queryClient]);
+  const handleSharePrepared = useCallback(
+    (details: GalleryShareDetails) => {
+      queryClient.setQueryData(galleryKeys.list(contractId), (old: GalleryRow[] | undefined) =>
+        old?.map((g) =>
+          g.id === details.galleryId
+            ? { ...g, status: details.status, hasPassword: details.hasPassword, shareLinks: details.shareLinks }
+            : g,
+        ),
+      );
+    },
+    [contractId, queryClient],
+  );
 
   const handleShare = (gallery: GalleryRow) => {
+    setOpenMenuId(null);
     openModal("SHARE_GALLERY", {
       accessUrl: gallery.access_url || undefined,
       customSlug: gallery.custom_slug,
@@ -142,133 +172,295 @@ export default function DriveGalleryBlock({ contractId, initialGalleries }: Driv
 
   const totalImages = galleries.reduce((sum, g) => sum + g.imageCount, 0);
   const hasGalleries = galleries.length > 0;
+  const formattedDelivery = deliveryDate ? new Date(deliveryDate).toLocaleDateString("vi-VN") : null;
+  const headerSubtitle = hasGalleries
+    ? [
+        `${galleries.length} thư mục`,
+        `${totalImages} ảnh`,
+        formattedDelivery ? `Trả ${formattedDelivery}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "Chưa gắn thư mục ảnh";
 
-  // ═════════════════════════════════════════
-  // RENDER
-  // ═════════════════════════════════════════
-
-  // ✅ Smart loading: Only show skeleton on FIRST load (no cached data)
-  // After that, show stale data + optional background spinner
   if (isLoading && !galleries.length) {
     return (
-      <div className="card-base p-4 lg:p-5">
-        <div className="flex items-center gap-2 mb-3">
-          <FolderOpen size={16} className="text-primary" />
-          <h3 className="text-body-sm font-bold text-text-primary">Quản lý File ảnh & Drive</h3>
+      <section className="card-base p-5">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <FolderOpen className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="section-heading text-text-primary">File ảnh &amp; Drive</h3>
+            <p className="text-caption text-text-secondary">Đang tải thư mục...</p>
+          </div>
         </div>
-        <div className="space-y-3 mt-4">
-          <div className="h-[72px] w-full rounded-xl bg-bg-muted animate-pulse" />
-          <div className="h-[72px] w-full rounded-xl bg-bg-muted animate-pulse" />
-        </div>
-      </div>
+        <div className="h-14 w-full animate-pulse rounded-xl bg-bg-muted" />
+      </section>
     );
   }
 
   return (
-    <div className="card-base p-4 lg:p-5 entrance entrance-3">
-      {/* ── Header ── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <FolderOpen size={16} className="text-primary shrink-0" />
-          <h3 className="text-body-sm font-bold text-text-primary truncate">Quản lý File ảnh & Drive</h3>
+    <section className="card-base p-4 sm:p-5">
+      {/* Header matching PaymentPlanCard & PaymentReceiptsCard */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <FolderOpen className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="section-heading truncate text-text-primary">File ảnh &amp; Drive</h3>
+            <p className="truncate text-caption text-text-secondary">{headerSubtitle}</p>
+          </div>
         </div>
-        <Button unstyled onClick={() => openModal("DRIVE_LINK", { contractId })} className="btn-ghost px-2.5 py-1 text-caption shrink-0">
-          <Plus size={14} />
-          <span>{hasGalleries ? "Thêm link" : "Gán Link"}</span>
-        </Button>
+
+        {hasGalleries && (
+          <Button
+            unstyled
+            type="button"
+            onClick={() => openModal("DRIVE_LINK", { contractId })}
+            className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-border bg-bg-card px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-bg-hover"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Link</span>
+          </Button>
+        )}
       </div>
 
-      {/* ── Empty state ── */}
+      {/* Empty state: single centered action button, zero redundant copy */}
       {!hasGalleries && (
-        <div className="py-6 text-center">
-          <ImageIcon size={32} className="text-text-muted/30 mx-auto mb-2" />
-          <p className="text-caption text-text-muted">Chưa có link Google Drive nào</p>
-          <p className="text-caption text-text-muted/60">Bấm &quot;Gán Link Drive&quot; để bắt đầu</p>
+        <div className="mt-4 flex justify-center rounded-xl border border-dashed border-border bg-bg-hover/40 px-4 py-5">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => openModal("DRIVE_LINK", { contractId })}
+            className="h-10 w-full justify-center gap-2 whitespace-nowrap sm:w-auto sm:px-5"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Gắn link Google Drive</span>
+          </Button>
         </div>
       )}
 
-      {/* ── Folder list ── */}
+      {/* Linked folders */}
       {hasGalleries && (
-        <div className="space-y-2">
+        <div className="mt-4 space-y-2">
           {galleries.map((g) => {
-            const info = FOLDER_LABELS[g.folder_type || ""] || { icon: "📁", label: g.title || "Album" };
+            const { Icon, label } = getFolderMeta(g.folder_type, g.title);
             const isSyncing = syncMutation.isPending;
             const isEditing = editingId === g.id;
             const isSaving = updateUrlMutation.isPending;
+            const isShared = g.status === "shared";
+            const isMenuOpen = openMenuId === g.id;
 
-            // ── Inline edit mode ──
+            const openGallery = () => router.push(`/contracts/${contractId}/gallery?galleryId=${g.id}`);
+
             if (isEditing) {
               return (
-                <div key={g.id} className="flex flex-col gap-2 py-2 px-3 rounded-lg bg-bg-hover">
-                  <div className="flex items-center gap-2">
-                    <span className="text-body-sm">{info.icon}</span>
-                    <span className="text-body-sm font-medium text-text-primary">{info.label}</span>
+                <div key={g.id} className="space-y-2 rounded-xl bg-bg-hover p-3">
+                  <div className="flex items-center gap-2 text-body-sm font-medium text-text-primary">
+                    <Icon className="h-4 w-4 shrink-0 text-primary" />
+                    <span className="truncate">{label}</span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <Input
                       type="url"
-                      className="flex-1 min-w-0"
+                      className="min-w-0 flex-1"
                       placeholder="Dán link Google Drive folder..."
                       value={editUrl}
-                      onChange={(e: any) => setEditUrl(e.target.value)}
-                      onKeyDown={(e: any) => e.key === "Enter" && void handleSaveEdit(g.id)}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEditUrl(e.target.value)}
+                      onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                        if (e.key === "Enter") handleSaveEdit(g.id);
+                        if (e.key === "Escape") handleCancelEdit();
+                      }}
                       autoFocus
                     />
-                    <Button unstyled onClick={() => void handleSaveEdit(g.id)} disabled={isSaving} className="btn-icon w-7 h-7 text-success shrink-0" title="Lưu">
-                      {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                    <Button
+                      unstyled
+                      type="button"
+                      onClick={() => handleSaveEdit(g.id)}
+                      disabled={isSaving}
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-success hover:bg-bg-card"
+                      title="Lưu"
+                      aria-label="Lưu link"
+                    >
+                      {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                     </Button>
-                    <Button unstyled onClick={handleCancelEdit} disabled={isSaving} className="btn-icon w-7 h-7 shrink-0" title="Huỷ">
-                      <X size={14} />
+                    <Button
+                      unstyled
+                      type="button"
+                      onClick={handleCancelEdit}
+                      disabled={isSaving}
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-text-muted hover:bg-bg-card"
+                      title="Hủy"
+                      aria-label="Hủy sửa"
+                    >
+                      <X className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
               );
             }
 
-            // ── Normal view ──
+            const detailParts = [
+              `${g.imageCount} ảnh`,
+              g.selectedCount > 0 ? `${g.selectedCount} chọn` : null,
+              (g.heartCount || 0) > 0 ? `${g.heartCount} thích` : null,
+            ].filter(Boolean);
+
             return (
-              <div key={g.id} className="group flex flex-col gap-2 p-3 rounded-lg bg-bg-hover cursor-pointer transition-colors hover:bg-bg-hover/80" onClick={() => router.push(`/contracts/${contractId}/gallery?galleryId=${g.id}`)}>
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-black/5 dark:bg-white/5">
-                    <span className="text-body-sm">{info.icon}</span>
+              <div
+                key={g.id}
+                onClick={openGallery}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    openGallery();
+                  }
+                }}
+                className="relative flex flex-col gap-2.5 rounded-xl border border-transparent bg-bg-hover/80 p-3 transition-colors hover:border-border hover:bg-bg-hover sm:flex-row sm:items-center sm:justify-between sm:gap-2.5 sm:px-3 sm:py-2.5"
+              >
+                {/* Left: icon + folder info */}
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-bg-card text-primary">
+                    <Icon className="h-4 w-4" />
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-body-sm font-medium text-text-primary block truncate">{info.label}</span>
-                    <span className="text-caption text-text-muted block truncate">
-                      {g.imageCount} ảnh
-                      {g.selectedCount > 0 ? ` · ✓ ${g.selectedCount} chọn` : ""}
-                      {(g.heartCount || 0) > 0 ? ` · ❤️ ${g.heartCount} tim` : ""}
-                    </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-body-sm font-semibold text-text-primary">{label}</div>
+                    <div className="truncate text-caption text-text-muted">
+                      <span className="hidden sm:inline">{detailParts.join(" · ")}</span>
+                      <span className="sm:hidden">
+                        {g.selectedCount > 0
+                          ? `${g.selectedCount} đã chọn`
+                          : isShared
+                            ? "Đã gửi khách"
+                            : "Chưa gửi khách"}
+                      </span>
+                    </div>
                   </div>
+                  <span className="shrink-0 whitespace-nowrap rounded-full border border-border bg-bg-card px-2 py-0.5 text-xs font-semibold text-primary sm:hidden">
+                    {g.imageCount} ảnh
+                  </span>
                 </div>
 
-                {/* Actions */}
-                <div className="flex flex-wrap items-center justify-end gap-1 pt-2 border-t border-border/40">
-                  {/* Share indicator + button */}
-                  <Button unstyled
-                    onClick={(e) => { e.stopPropagation(); handleShare(g); }}
-                    className="btn-icon relative w-8 h-8"
-                    title={g.status === "shared" ? "Đã chia sẻ — bấm để xem link" : "Chia sẻ album"}
+                {/* Right: Desktop 1-line actions + Mobile 2 touch buttons & overflow menu */}
+                <div
+                  className="grid grid-cols-[1fr_1fr_auto] items-center gap-1.5 sm:flex sm:shrink-0 sm:gap-1"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* Mobile explicit gallery CTA (consistent across every folder) */}
+                  <Button
+                    unstyled
+                    type="button"
+                    onClick={openGallery}
+                    className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-lg border border-border bg-bg-card px-3 text-xs font-semibold text-text-primary transition-colors active:bg-bg-muted sm:hidden"
                   >
-                    <Share2 size={16} />
-                    {g.status === "shared" && (
-                      <span className="absolute top-0 right-0 w-2 h-2 rounded-full bg-success ring-2 ring-bg-hover" />
-                    )}
+                    Xem gallery
                   </Button>
-                  <Button unstyled onClick={(e) => { e.stopPropagation(); void handleSync(g.id); }} disabled={isSyncing} className="btn-icon w-8 h-8" title="Đồng bộ lại">
-                    <RefreshCw size={16} className={isSyncing ? "animate-spin" : ""} />
+
+                  {/* Primary Share CTA */}
+                  <Button
+                    unstyled
+                    type="button"
+                    onClick={() => handleShare(g)}
+                    className={
+                      isShared
+                        ? "inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-success/25 bg-success/10 px-2.5 text-xs font-semibold text-success transition-colors hover:bg-success/15 sm:h-8"
+                        : "inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-bg-card px-2.5 text-xs font-semibold text-text-primary transition-colors hover:border-primary/40 hover:text-primary sm:h-8"
+                    }
+                    title={isShared ? "Đã chia sẻ — bấm để xem link" : "Gửi link chọn ảnh cho khách"}
+                  >
+                    {isShared ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+                    <span>{isShared ? "Đã gửi" : "Gửi khách"}</span>
                   </Button>
+
+                  {/* Desktop quick open Drive */}
                   {g.drive_folder_url && (
-                    <a href={g.drive_folder_url} target="_blank" rel="noopener noreferrer" className="btn-icon flex items-center justify-center w-8 h-8" title="Mở Drive" onClick={(e) => e.stopPropagation()}>
-                      <ExternalLink size={16} />
+                    <a
+                      href={g.drive_folder_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hidden h-8 w-8 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-bg-card hover:text-text-primary sm:inline-flex"
+                      title="Mở Google Drive"
+                      aria-label="Mở Google Drive"
+                    >
+                      <ExternalLink className="h-4 w-4" />
                     </a>
                   )}
-                  <Button unstyled onClick={(e) => { e.stopPropagation(); handleStartEdit(g); }} className="btn-icon w-8 h-8" title="Sửa link Drive">
-                    <Pencil size={16} />
-                  </Button>
-                  <Button unstyled onClick={(e) => { e.stopPropagation(); void handleDelete(g); }} className="btn-icon w-8 h-8 hover:bg-error/10 hover:text-error transition-colors text-error" title="Xoá gallery">
-                    <Trash2 size={16} />
-                  </Button>
+
+                  {/* Overflow menu (Sync, Edit link, Delete — plus Open Drive on mobile) */}
+                  <div className="relative" ref={isMenuOpen ? menuRef : undefined}>
+                    <Button
+                      unstyled
+                      type="button"
+                      onClick={() => setOpenMenuId(isMenuOpen ? null : g.id)}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-bg-card text-text-secondary transition-colors hover:bg-bg-card hover:text-text-primary sm:h-8 sm:w-8 sm:border-0 sm:bg-transparent"
+                      title="Thao tác khác"
+                      aria-label="Thao tác khác"
+                      aria-expanded={isMenuOpen}
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+
+                    {isMenuOpen && (
+                      <div
+                        role="menu"
+                        className="absolute right-0 top-full z-30 mt-1.5 w-44 rounded-xl border border-border bg-bg-card p-1 shadow-lg"
+                      >
+                        {g.drive_folder_url && (
+                          <a
+                            role="menuitem"
+                            href={g.drive_folder_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => setOpenMenuId(null)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-text-primary hover:bg-bg-hover sm:hidden"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5 text-text-muted" />
+                            <span>Mở Google Drive</span>
+                          </a>
+                        )}
+                        <Button
+                          unstyled
+                          role="menuitem"
+                          type="button"
+                          onClick={() => handleSync(g.id)}
+                          disabled={isSyncing}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-text-primary hover:bg-bg-hover disabled:opacity-50"
+                        >
+                          <RefreshCw className={`h-3.5 w-3.5 text-text-muted ${isSyncing ? "animate-spin" : ""}`} />
+                          <span>Đồng bộ lại</span>
+                        </Button>
+                        <Button
+                          unstyled
+                          role="menuitem"
+                          type="button"
+                          onClick={() => handleStartEdit(g)}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-text-primary hover:bg-bg-hover"
+                        >
+                          <Pencil className="h-3.5 w-3.5 text-text-muted" />
+                          <span>Sửa link Drive</span>
+                        </Button>
+                        <div className="my-1 h-px bg-border/60" />
+                        <Button
+                          unstyled
+                          role="menuitem"
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            setDeletingGallery(g);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-error hover:bg-error/10"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Xóa thư mục</span>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             );
@@ -276,47 +468,32 @@ export default function DriveGalleryBlock({ contractId, initialGalleries }: Driv
         </div>
       )}
 
-      {/* ── Stats & Progress ── */}
-      {hasGalleries && (
-        <div className="mt-4 pt-3 space-y-2 border-t border-border">
-          {/* Total images */}
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-caption text-text-muted whitespace-nowrap">Tổng ảnh</span>
-            <span className="text-caption font-medium text-text-primary text-right">{totalImages}</span>
+      {/* Retouch progress (shown only when customer has selected photos) */}
+      {hasGalleries && progress.selectedCount > 0 && (
+        <div className="mt-3.5 border-t border-border pt-3">
+          <div className="mb-1.5 flex items-center justify-between gap-3">
+            <span className="text-caption text-text-muted whitespace-nowrap">Tiến độ sửa ảnh</span>
+            <span className="text-caption font-semibold text-text-primary text-right">
+              {progress.editedCount}/{progress.selectedCount} ({progress.progress}%)
+            </span>
           </div>
-
-          {/* Delivery date */}
-          {deliveryDate && (
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-caption text-text-muted flex items-center gap-1.5 whitespace-nowrap">
-                <Calendar size={14} /> Ngày trả file
-              </span>
-              <span className="text-caption font-medium text-text-primary text-right">
-                {new Date(deliveryDate).toLocaleDateString("vi-VN")}
-              </span>
-            </div>
-          )}
-
-          {/* Retouch progress */}
-          {progress.selectedCount > 0 && (
-            <div className="pt-1">
-              <div className="flex items-center justify-between gap-3 mb-1.5">
-                <span className="text-caption text-text-muted whitespace-nowrap">Tiến độ sửa ảnh</span>
-                <span className="text-caption font-medium text-text-primary text-right">
-                  {progress.editedCount}/{progress.selectedCount} ({progress.progress}%)
-                </span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-bg-muted">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${progress.progress >= 100 ? "bg-success" : "bg-primary"}`}
-                  style={{ width: `${Math.min(progress.progress, 100)}%` }}
-                />
-              </div>
-            </div>
-          )}
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-muted">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${progress.progress >= 100 ? "bg-success" : "bg-primary"}`}
+              style={{ width: `${Math.min(progress.progress, 100)}%` }}
+            />
+          </div>
         </div>
       )}
 
-    </div>
+      <ConfirmDialog
+        isOpen={Boolean(deletingGallery)}
+        onClose={() => setDeletingGallery(null)}
+        onConfirm={handleConfirmDelete}
+        title="Xóa thư mục ảnh"
+        message={`Xóa thư mục "${deletingGallery ? getFolderMeta(deletingGallery.folder_type, deletingGallery.title).label : ""}"? Tất cả ảnh trong gallery này sẽ bị gỡ khỏi hợp đồng.`}
+        confirmLabel="Xóa"
+      />
+    </section>
   );
 }

@@ -161,14 +161,14 @@ export function DesktopLayout({
                   contractRemaining={contract.remaining_amount}
                 />
 
+                <div id="section-drive">
+                  <LazyLoad fallback={<SkeletonCard className="h-44" />}>
+                    <DriveGalleryBlock contractId={contract.id} initialGalleries={initialGalleries} />
+                  </LazyLoad>
+                </div>
+
                 <PaymentReceiptsCard payments={payments} />
               </div>
-            </div>
-
-            <div id="section-drive">
-              <LazyLoad fallback={<SkeletonCard className="h-64" />}>
-                <DriveGalleryBlock contractId={contract.id} initialGalleries={initialGalleries} />
-              </LazyLoad>
             </div>
 
             <LazyLoad fallback={<SkeletonCard className="h-64" />}>
