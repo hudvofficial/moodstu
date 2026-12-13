@@ -103,16 +103,19 @@ export function ReceiptsClient({ initialMonth, initialYear, initialData, initial
     setPage(1);
   }, []);
 
+  const isInitialListKey = month === initialMonth && year === initialYear && page === 1 && filterType === "all";
+  const isInitialStatsKey = month === initialMonth && year === initialYear;
+
   const { data, error, isLoading } = useSWR(
     key,
     () => requireData(fetchReceipts({ page, pageSize, month, year, receiptType: filterType })),
-    initialData ? { fallbackData: initialData } : undefined,
+    isInitialListKey && initialData ? { fallbackData: initialData } : undefined,
   );
 
   const { data: stats } = useSWR<ReceiptStats>(
     statsKey,
     () => requireData(fetchReceiptStats(month, year)),
-    initialStats ? { fallbackData: initialStats } : undefined,
+    isInitialStatsKey && initialStats ? { fallbackData: initialStats } : undefined,
   );
   const { data: categoryData } = useSWR(
     cacheKeys.financeCategories("thu"),
@@ -133,7 +136,7 @@ export function ReceiptsClient({ initialMonth, initialYear, initialData, initial
     if (error) toast.error(error.message || "Không tải được phiếu thu.");
   }, [error]);
 
-  const receipts = data || initialData || { items: [], total: 0, page: 1, pageSize };
+  const receipts = data ?? (isInitialListKey ? initialData : undefined) ?? { items: [], total: 0, page, pageSize };
   const totalPages = Math.max(1, Math.ceil(receipts.total / receipts.pageSize));
   const resolvedBankInfo = studioInfo?.bank_info || bankInfo || null;
 

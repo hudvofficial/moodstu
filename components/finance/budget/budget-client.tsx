@@ -40,13 +40,18 @@ export function BudgetClient({ initialMonth, initialYear, initialData }: BudgetC
   const handleYearChange = useCallback((value: string) => setYear(Number(value)), []);
   const openModal = useCallback(() => setIsModalOpen(true), []);
   const closeModal = useCallback(() => setIsModalOpen(false), []);
-  const { data, error, isLoading } = useSWR(key, () => requireData(getBudgetsWithActuals(month, year)), { fallbackData: initialData });
+  const isInitialKey = month === initialMonth && year === initialYear;
+  const { data, error, isLoading } = useSWR(
+    key,
+    () => requireData(getBudgetsWithActuals(month, year)),
+    isInitialKey ? { fallbackData: initialData } : undefined,
+  );
 
   useEffect(() => {
     if (error) toast.error(error.message || "Không tải được ngân sách.");
   }, [error]);
 
-  const budgets = data || initialData;
+  const budgets = data ?? (isInitialKey ? initialData : undefined) ?? [];
   const refresh = () => {
     void Promise.all([
       mutate(key),

@@ -6,6 +6,7 @@ import {
 } from "@/app/actions/finance-operations-queries";
 import { getStudioInfo } from "@/app/actions/settings-queries";
 import { ReceiptsClient } from "@/components/finance/receipts/receipts-client";
+import { getTodayInTimeZone } from "@/lib/studio-date";
 import type { ActionResult } from "@/types/action-result";
 import type { ReceiptPage, FinanceCategory, FinanceContractOption } from "@/types/finance-operations";
 
@@ -17,9 +18,7 @@ function unwrap<T>(result: ActionResult<T>, fallback: T): T {
 }
 
 export default async function ReceiptsPage() {
-  const now = new Date();
-  const month = now.getMonth() + 1;
-  const year = now.getFullYear();
+  const [year, month] = getTodayInTimeZone().split("-").map(Number);
 
   // Parallel SSR fetch — categories & contracts are small lookups, receipts is the main data
   const [receiptsResult, statsResult, categoriesResult, contractsResult, studioResult] =

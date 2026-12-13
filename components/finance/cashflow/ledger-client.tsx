@@ -57,17 +57,19 @@ export function LedgerClient({ initialMonth, initialYear, initialLedger }: Ledge
   }, []);
   const key = cacheKeys.financeLedger(page, month, year, type);
 
+  const isInitialKey = page === 1 && month === initialMonth && year === initialYear && type === "all";
+
   const { data, error, isLoading } = useSWR(
     key,
     () => requireData(fetchLedger({ page, pageSize, month, year, type })),
-    { fallbackData: initialLedger }
+    isInitialKey ? { fallbackData: initialLedger } : undefined,
   );
 
   useEffect(() => {
     if (error) toast.error(error.message || "Không tải được sổ cái thu chi.");
   }, [error]);
 
-  const ledger = data || initialLedger;
+  const ledger = data ?? (isInitialKey ? initialLedger : undefined) ?? { items: [], total: 0, page, pageSize };
   const totalPages = Math.max(1, Math.ceil(ledger.total / ledger.pageSize));
 
 

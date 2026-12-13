@@ -35,6 +35,19 @@ interface SalariesClientProps {
   initialData: SalaryPageData;
 }
 
+const EMPTY_SALARY_DATA: SalaryPageData = {
+  items: [],
+  summary: {
+    total_employees: 0,
+    total_salary: 0,
+    base_salary_total: 0,
+    product_salary_total: 0,
+    bonus_total: 0,
+    penalty_total: 0,
+    advance_total: 0,
+  },
+};
+
 const SORT_OPTIONS = [
   { value: "default", label: "Sắp xếp" },
   { value: "remaining_desc", label: "Còn lại cao" },
@@ -127,17 +140,19 @@ export function SalariesClient({
     void revalidateByPrefixes(["finance-payables"]);
   };
 
+  const isInitialKey = month === initialMonth && year === initialYear;
+
   const { data, error, isLoading } = useSWR<SalaryPageData>(
     key,
     () => requireData(fetchSalaries(month, year)),
-    { fallbackData: initialData },
+    isInitialKey ? { fallbackData: initialData } : undefined,
   );
 
   useEffect(() => {
     if (error) toast.error(error.message || "Không tải được bảng lương.");
   }, [error]);
 
-  const salaryData = data || initialData;
+  const salaryData = data ?? (isInitialKey ? initialData : undefined) ?? EMPTY_SALARY_DATA;
   const allItems = useMemo(() => salaryData.items || [], [salaryData.items]);
   const hasPayrollData = allItems.length > 0;
 
