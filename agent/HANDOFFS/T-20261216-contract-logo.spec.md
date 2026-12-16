@@ -1,6 +1,6 @@
 # T-20261216 — Giữ tỷ lệ logo, thu gọn cụm thông tin studio trên hợp đồng
 
-**Trạng thái:** đã kiểm cục bộ; chủ duyệt mẫu 2 mm và yêu cầu đẩy `main` · **Gốc:** `9641a012` · Không đổi DB, thư viện hay luồng xuất file.
+**Trạng thái:** LIVE `eb5f73bb` trên `stu.moodwedding.com`; chủ duyệt mẫu 2 mm và yêu cầu đẩy `main` · **Gốc:** `9641a012` · Không đổi DB, thư viện hay luồng xuất file.
 
 ## 1. Mục tiêu
 Trên bản xem trước, JPG, PDF A5 và hai bản in A4, logo không bị kéo ngang. Logo và ba dòng thông tin studio nằm gần nhau, giữ vạch ngăn. Không sửa chữ, dấu tiếng Việt, kiểu chữ, màu, số tiền hay khổ giấy.
@@ -37,3 +37,9 @@ Thử CSS tạm trên mẫu thật, dữ liệu giả, `renderContractExports` c
 - Ở 390 px: nét logo Mood 80 × 82 px (WebKit) và 80 × 81 px (Chromium), cách chữ lần lượt 38 và 39 px. Sai lệch tỷ lệ phần nét từ 58,78% còn 0,81% và 2,06%; lớn nhất trên mọi logo thử 2,14%. Khác biệt ảnh trước/sau chỉ trong vùng x=47–495, y=47–144. Dấu tiếng Việt trên JPG và PDF hiển thị đúng.
 - Hai bản A4 trên 5 chiều rộng Chromium từ 768 đến 1920 px: logo vuông, hai khoảng cách tới vạch đều 7,55 px CSS, chân trang còn 55,7 px. Năm ảnh chụp A4 trùng nhau.
 - Jest `tests/unit/pdf-export.test.ts` 14/14; ESLint 0 lỗi, 0 cảnh báo; `next typegen`, `tsc --noEmit`, `verify:contracts` phần tĩnh và `npm run build` (Webpack, kiểm PWA) đạt. Không kết nối Supabase, chưa thử điện thoại hoặc máy in thật.
+
+## 7. Nghiệm thu live (16/12/2026)
+Vercel dpl_FM3JqC97KDydjcGi6NHc6hrBBH9h `READY`, thời gian dựng 192 s, sẵn sàng sau 3 phút gồm xếp hàng; `stu.moodwedding.com` trỏ đúng bản này.
+- Trình duyệt Orca, khung 390 × 844, thiết bị di động, mở `/contracts/f15fa262-5090-4954-8e44-07f5ab3ff9b1/print?isExportMode=true` bằng tài khoản thật. Logo 512 × 512 hiển thị 29,02 × 29,02 px, lệch tỷ lệ 0%; mỗi bên vạch 2 mm; lệch tâm dọc 0,01 px; không tràn ngang; đủ chữ và dấu, không lỗi mã hoá; hai nút `Lưu ảnh`, `Lưu PDF`; không báo lỗi tạo file.
+- Bấm `Lưu ảnh` tải `HOP-DONG-HĐ-2026-0083.jpg` (179.127 byte): 1120 × 1588 px, nét logo 80 × 81 px, lệch tỷ lệ 2,06% do làm tròn pixel, khoảng cách nét logo tới nét chữ 39 px. Bấm `Lưu PDF` tải `HOP-DONG-HĐ-2026-0083.pdf`: một trang 148 × 210 mm, ảnh nhúng trùng từng byte với JPG vừa tải. Ảnh đầu trang từ PDF hiển thị đúng “Hợp đồng dịch vụ”, “ĐC: Sơn Thủy - Quảng Ngãi”, số và ngày.
+- Chưa kiểm trên điện thoại thật và máy in thật; bản A4 chỉ đo cục bộ trên CSS của bản build.
