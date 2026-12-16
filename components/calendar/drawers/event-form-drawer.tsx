@@ -6,6 +6,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { GOOGLE_COLORS, calendarStyle, eventColor } from "@/lib/utils/calendar-event-presentation";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import { Switch } from "@/components/ui/switch";
 import { createCalendarEvent, updateCalendarEvent, deleteCalendarEvent, CalendarSchedulePayload } from "@/app/actions/calendar-mutations";
@@ -109,6 +110,7 @@ export function EventFormDrawer({
       if (/^\d{4}-\d{2}-\d{2}$/.test(isoString)) {
         return `${isoString}T09:00`;
       }
+      if (source === "schedule") return isoString.slice(0, 16);
       const d = new Date(isoString);
       if (isNaN(d.getTime())) return "";
       return format(d, "yyyy-MM-dd'T'HH:mm");
@@ -133,6 +135,21 @@ export function EventFormDrawer({
 
   // Reset form when the drawer opens or its inputs change. Adjust state during
   // render instead of in an effect to avoid a cascading render.
+  const colors = source === "schedule" && (
+    <fieldset disabled={isPending} className="min-w-0 grid grid-cols-6 sm:grid-cols-12 gap-y-2 justify-items-center">
+      <legend className="text-sm font-medium mb-2">Màu Google Calendar · {eventColor(formData.color_id) ? "Màu " + formData.color_id : "Theo lịch"}</legend>
+      {["blue", ...Object.keys(GOOGLE_COLORS)].map(id => {
+        const selected = (eventColor(formData.color_id) ? formData.color_id : "blue") === id;
+        const label = id === "blue" ? "Theo lịch" : "Màu " + id;
+        return <Button unstyled key={id} type="button" aria-label={label} aria-pressed={selected} title={label}
+          style={id === "blue" ? undefined : calendarStyle(GOOGLE_COLORS[id])}
+          className="size-7 rounded-full border border-border text-xs aria-pressed:ring-2 aria-pressed:ring-offset-1 aria-pressed:ring-primary"
+          onClick={() => setFormData({ ...formData, color_id: id })}>
+          {id === "blue" ? <CalendarDays className="size-4 mx-auto" /> : selected ? "✓" : ""}
+        </Button>;
+      })}
+    </fieldset>
+  );
   const [prevDeps, setPrevDeps] = useState<{
     open: boolean;
     isEditing: boolean;
@@ -161,7 +178,7 @@ export function EventFormDrawer({
             event_date: formatDatetimeLocal(null, event.start),
             end_date: event.end ? formatDatetimeLocal(null, event.end) : "",
             employee_id: event.employeeId || "",
-            color_id: event.colorToken || "blue",
+            color_id: event.colorId || "blue",
             location: event.location || "",
             notes: event.notes || "",
          });
@@ -189,7 +206,7 @@ export function EventFormDrawer({
             notes: "",
          });
          setShowTimeFields(false);
-         setAllDay(false);
+         setAllDay(true);
          setShowMoreOptions(false);
          setIsEditMode(true);
       }
@@ -251,6 +268,7 @@ export function EventFormDrawer({
     const isDateOnly = allDay || !showTimeFields;
     const submitPayload: CalendarSchedulePayload = {
       ...formData,
+      color_id: isEditing && formData.color_id === (event?.colorId || "blue") ? undefined : formData.color_id,
       event_date: isDateOnly ? startParts.date : combineLocalDateTime(startParts.date, startParts.time),
       end_date: isDateOnly
         ? (formData.end_date && endParts.date !== startParts.date ? endParts.date : null)
@@ -366,6 +384,7 @@ export function EventFormDrawer({
               aria-label="Tiêu đề sự kiện"
             />
 
+            {colors}
             <div className="inline-flex rounded-lg bg-bg-hover p-1">
               <div className="rounded-md bg-bg-card px-3 py-1.5 text-sm font-semibold text-primary shadow-sm">
                 Sự kiện
@@ -445,7 +464,7 @@ export function EventFormDrawer({
 
               <label className="flex min-h-11 items-center justify-between gap-3 rounded-lg bg-bg-hover px-3 py-2">
                 <span className="text-sm font-medium text-text-primary">Cả ngày</span>
-                <Switch checked={allDay} onCheckedChange={setAllDay} disabled={isPending} aria-label="Cả ngày" />
+                <Switch checked={allDay} onCheckedChange={checked => { setAllDay(checked); setShowTimeFields(!checked); }} disabled={isPending} aria-label="Cả ngày" />
               </label>
             </section>
 
@@ -538,6 +557,7 @@ export function EventFormDrawer({
                    <Input placeholder="VD: Chụp Pre-Wedding" value={formData.title} onChange={(e) => setFormData({...formData, title: e.target.value})} disabled={isPending || source === "task"} required />
                  </div>
 
+                 {colors}
                  <div className={`${source === "task" ? "space-y-2" : "form-grid-2col"} shrink-0`}>
                     <DatePicker 
                       label={source === "task" ? (event?.originalDateField === "start_date" ? "Ngày bắt đầu" : "Ngày deadline") : "Ngày bắt đầu"}

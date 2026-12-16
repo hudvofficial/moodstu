@@ -102,6 +102,7 @@ export type CalendarScheduleRecord = {
   event_date: string;
   end_date: string | null;
   google_event_id: string | null;
+  color_id: string | null;
 };
 
 export async function requireCalendarScheduleEditable(
@@ -111,7 +112,7 @@ export async function requireCalendarScheduleEditable(
 ): Promise<CalendarScheduleRecord> {
   const { data, error } = await supabase
     .from("schedules")
-    .select("employee_id, event_date, end_date, google_event_id")
+    .select("employee_id, event_date, end_date, google_event_id, color_id")
     .eq("id", scheduleId)
     .maybeSingle();
 

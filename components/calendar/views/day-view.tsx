@@ -1,5 +1,6 @@
 "use client";
 
+import { eventTime } from "@/lib/utils/calendar-event-presentation";
 import { useMemo } from "react";
 import { format, isToday } from "date-fns";
 import { vi } from "date-fns/locale";
@@ -53,7 +54,7 @@ export function DayView({
         allDay.push(ev);
         continue;
       }
-      const hour = new Date(ev.start).getHours();
+      const hour = Number(eventTime(ev).slice(0, 2));
       if (hour < 12) am.push(ev);
       else if (hour < 18) pm.push(ev);
       else evening.push(ev);

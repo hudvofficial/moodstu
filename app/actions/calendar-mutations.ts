@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { Database } from "@/types/database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { eventColor } from "@/lib/utils/calendar-event-presentation";
 import { withAuth } from "@/lib/auth_utils";
 import {
   requireCalendarAccess,
@@ -167,7 +168,7 @@ export async function updateDragDropDate(
       if (error) throw new Error(`Thao tác ghi database thất bại: ${error.message}`);
 
       if (oldRecord.google_event_id) {
-        const googleDates = buildGoogleEventDates(parsed.newDateIso, updates.end_date ?? null);
+        const googleDates = buildGoogleEventDates(parsed.newDateIso, isDateOnly(parsed.newDateIso) ? updates.end_date?.slice(0, 10) : updates.end_date);
         const syncWarning = await enqueueGoogleSync(supabase, {
           schedule_id: parsed.eventId,
           google_event_id: oldRecord.google_event_id,
@@ -223,7 +224,7 @@ const calendarScheduleSchema = z.object({
     return !Number.isNaN(new Date(value).getTime());
   }, "Ngày kết thúc không hợp lệ"),
   employee_id: z.string().trim().min(1, "Thiếu ID nhân sự"),
-  color_id: z.string().trim().optional(),
+  color_id: z.string().trim().refine(id => id === "blue" || !!eventColor(id)).optional(),
   sync_to_google: z.boolean().optional(),
   location: z.string().trim().nullable().optional(),
   notes: z.string().trim().nullable().optional(),
@@ -278,6 +279,7 @@ export async function createCalendarEvent(
         action: "CREATE",
         payload: {
           summary: parsed.title,
+          ...(eventColor(parsed.color_id) ? { colorId: parsed.color_id } : {}),
           location: parsed.location || undefined,
           description: parsed.notes || undefined,
           start: googleDates.start,
@@ -309,7 +311,7 @@ export async function updateCalendarEvent(
         event_date: parsed.event_date,
         end_date: parsed.end_date || null,
         employee_id: parsed.employee_id || oldRecord.employee_id,
-        color_id: parsed.color_id || "blue",
+        color_id: parsed.color_id,
         location: parsed.location || null,
         notes: parsed.notes || null,
       })
@@ -327,6 +329,7 @@ export async function updateCalendarEvent(
         action: "UPDATE",
         payload: {
           summary: parsed.title,
+          ...(parsed.color_id ? { colorId: eventColor(parsed.color_id) ? parsed.color_id : null } : {}),
           location: parsed.location || undefined,
           description: parsed.notes || undefined,
           start: googleDates.start,
@@ -334,12 +337,14 @@ export async function updateCalendarEvent(
         }
       });
     } else if (parsed.sync_to_google) {
+      const colorId = parsed.color_id ?? oldRecord.color_id;
       const googleDates = buildGoogleEventDates(parsed.event_date, parsed.end_date);
       warningMsg = await enqueueGoogleSync(supabase, {
         schedule_id: parsed.eventId,
         action: "CREATE",
         payload: {
           summary: parsed.title,
+          ...(eventColor(colorId) ? { colorId } : {}),
           location: parsed.location || undefined,
           description: parsed.notes || undefined,
           start: googleDates.start,

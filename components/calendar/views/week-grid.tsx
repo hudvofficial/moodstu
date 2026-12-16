@@ -6,9 +6,7 @@ import {
   endOfWeek,
   eachDayOfInterval,
   format,
-  isSameDay,
 } from "date-fns";
-import { getLunarDate, formatLunarShort, isLunarNewMonth } from "@/lib/lunar-calendar";
 import {
   DndContext,
   DragOverlay,
@@ -24,7 +22,6 @@ import { UnifiedCalendarEvent } from "@/types/calendar.types";
 import { updateDragDropDate } from "@/app/actions/calendar-mutations";
 import { DroppableDay } from "./droppable-day";
 import { DraggableEvent } from "./draggable-event";
-import { parseISO, subDays, format as formatFns } from "date-fns";
 import { buildGridSlots } from "@/lib/utils/calendar-utils";
 
 interface WeekGridProps {
@@ -89,7 +86,7 @@ export function WeekGrid({ currentDate, eventsByDate, mutate, onEventClick, onDa
     if (oldDateStr === newDateIso) return;
     
     let finalNewStart = newDateIso;
-    if (ev.start.includes("T")) {
+    if (!ev.allDay && ev.start.includes("T")) {
       const timePart = ev.start.split("T")[1];
       finalNewStart = `${newDateIso}T${timePart}`;
     }
@@ -110,7 +107,7 @@ export function WeekGrid({ currentDate, eventsByDate, mutate, onEventClick, onDa
   const weekHeader = `${format(daysInWeek[0], "dd/MM")} – ${format(daysInWeek[6], "dd/MM")}`;
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragCancel={() => { setActiveEvent(null); setActiveRect(null); }} onDragEnd={handleDragEnd}>
       <div className="w-full h-full flex flex-col overflow-hidden">
         {/* Week Range Header */}
         <div className="px-3 py-2 text-sm font-medium text-text-muted bg-bg-input">
@@ -119,32 +116,11 @@ export function WeekGrid({ currentDate, eventsByDate, mutate, onEventClick, onDa
         
         {/* Day Headers */}
         <div className="grid grid-cols-7 bg-bg-input">
-          {daysInWeek.map((day, i) => {
-            const isCurrentDay = isSameDay(day, new Date());
-            const lunar = getLunarDate(day.getDate(), day.getMonth() + 1, day.getFullYear());
-            const lunarStr = formatLunarShort(lunar);
-            const isNewLunar = isLunarNewMonth(lunar);
-            return (
-              <div 
-                key={i} 
-                className={`py-2 text-center text-xs font-semibold uppercase tracking-wider
-                  ${i !== 6 ? "" : ""}
-                  ${isCurrentDay ? "text-primary" : "text-text-muted"}
-                `}
-              >
-                <div>{["T2", "T3", "T4", "T5", "T6", "T7", "CN"][i]}</div>
-                <div className={`text-sm mt-0.5 ${isCurrentDay ? "bg-primary text-white rounded-full w-6 h-6 flex items-center justify-center mx-auto" : ""}`}>
-                  {format(day, "d")}
-                </div>
-                <div
-                  className={`text-micro mt-0.5 ${isNewLunar ? "font-bold" : "text-text-muted"}`}
-                  style={isNewLunar ? { color: "var(--color-text-weekend)" } : undefined}
-                >
-                  {lunarStr}
-                </div>
-              </div>
-            );
-          })}
+          {["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map(label => (
+            <div key={label} className="py-2 text-center text-xs font-semibold text-text-muted">
+              {label}
+            </div>
+          ))}
         </div>
         
         {/* Grid Body — taller cells than MonthGrid */}
@@ -160,7 +136,6 @@ export function WeekGrid({ currentDate, eventsByDate, mutate, onEventClick, onDa
                 dateIso={dateIso}
                 isCurrentMonth={true}
                 slots={slotsForDay}
-                maxVisible={5}
                 onEventClick={onEventClick}
                 onDateClick={onDateClick}
               />
@@ -172,7 +147,7 @@ export function WeekGrid({ currentDate, eventsByDate, mutate, onEventClick, onDa
       <DragOverlay dropAnimation={{ duration: 200, easing: "ease" }}>
         {activeEvent ? (
           <div 
-            className="opacity-90 pointer-events-none"
+            className="pointer-events-none"
             style={{ width: activeRect?.width || 192, height: activeRect?.height || 26 }}
           >
             <DraggableEvent event={activeEvent} isOverlay />

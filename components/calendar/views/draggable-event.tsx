@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { calendarStyle, eventTime } from "@/lib/utils/calendar-event-presentation";
 import { useDraggable } from "@dnd-kit/core";
 import { type UnifiedCalendarEvent } from "@/types/calendar.types";
 import { GripVertical } from "lucide-react";
@@ -23,9 +25,9 @@ export function DraggableEvent({
 }: DraggableEventProps) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
     useDraggable({
-      id: event.id,
+      id: isOverlay ? "overlay-" + event.id : event.id,
       data: { event },
-      disabled: !event.draggable,
+      disabled: !event.draggable || isOverlay,
     });
 
   // Khi đang drag thực sự, làm mờ đi item gốc để nhìn thấy Overlay rõ nhất
@@ -36,27 +38,16 @@ export function DraggableEvent({
         }
       : {};
 
-  const isExternalGoogleEvent = event.source === "google";
-  const isSyncedToGoogle = !!event.googleEventId;
-  const googleStyle = isExternalGoogleEvent
-    ? {
-        backgroundColor: event.backgroundColor || "#039be5",
-        color: "#fff",
-      }
-    : undefined;
-
+  const clock = !continuesPrior && !dense ? eventTime(event) : "";
   let marginClasses = "mx-1";
   let radiusClasses = "rounded-md";
-  let borderClasses = !isExternalGoogleEvent ? `${event.colorToken} border-l-2 lg:border-l-[3px]` : "border-0";
 
   if (continuesPrior && continuesNext) {
     marginClasses = "mx-0";
     radiusClasses = "rounded-none";
-    borderClasses = !isExternalGoogleEvent ? `${event.colorToken} border-l-0` : "border-0";
   } else if (continuesPrior) {
     marginClasses = "ml-0 mr-1";
     radiusClasses = "rounded-l-none rounded-r-md";
-    borderClasses = !isExternalGoogleEvent ? `${event.colorToken} border-l-0` : "border-0";
   } else if (continuesNext) {
     marginClasses = "ml-1 mr-0";
     radiusClasses = "rounded-l-md rounded-r-none";
@@ -65,75 +56,29 @@ export function DraggableEvent({
   const layoutClasses = compact
     ? dense
       ? "flex items-center px-1 py-0 h-[15px] min-h-[15px] max-h-[15px]"
-      : "flex items-center px-2 py-0.5 h-[22px] min-h-[22px] max-h-[22px]"
-    : "flex flex-col px-2 py-1 h-[26px] min-h-[26px] max-h-[26px]";
-  const textSizeClasses = dense ? "text-micro leading-none" : "text-xs";
-  const titlePaddingClasses = isExternalGoogleEvent && !continuesNext ? (dense ? "pr-2.5" : "pr-4") : "";
-
+      : "flex items-center px-1.5 py-0 h-[22px] min-h-[22px] max-h-[22px]"
+    : "flex items-center px-1.5 h-[26px] min-h-[26px] max-h-[26px]";
   return (
-    <div
-      ref={setNodeRef}
-      style={{ ...style, ...googleStyle }}
-      className={`relative group min-w-0 flex-1 cursor-pointer select-none shrink-0 transition-all hover:brightness-95 overflow-hidden
-        ${textSizeClasses}
-        ${layoutClasses}
-        ${borderClasses}
-        ${radiusClasses}
-        ${marginClasses}
-        ${isOverlay ? "shadow-2xl z-50 ring-1 ring-black/10" : "hover:shadow-md"}
-        ${!event.draggable && !isExternalGoogleEvent ? "opacity-75 cursor-default" : ""}
-        ${!event.draggable && isExternalGoogleEvent ? "cursor-default" : ""}
-      `}
-      onClick={(e) => {
-        // Chống click lan khi đang kéo hoặc click lan ra ngoài cell day
-        e.stopPropagation();
-        if (isDragging) {
-          return;
-        }
-        onClick?.();
-      }}
+    <div ref={setNodeRef}
+      style={{ ...style, ...calendarStyle(event.backgroundColor) }}
+      className={`relative group @container min-w-0 flex-1 select-none overflow-hidden font-medium hover:inset-ring hover:inset-ring-current focus-within:ring-2 focus-within:ring-offset-1 focus-within:ring-primary active:inset-ring-2 active:inset-ring-current
+        ${layoutClasses} ${radiusClasses} ${marginClasses} ${dense ? "text-micro" : "text-sm"}
+        ${isOverlay ? "shadow-lg z-50" : ""}`}
     >
-      <div className={`flex items-center gap-1 w-full overflow-hidden`}>
-        {event.draggable && (
-          <div
-            className="cursor-move opacity-0 group-hover:opacity-75 hover:opacity-100 shrink-0 touch-none"
-            {...listeners}
-            {...attributes}
-            onClick={(e) => e.stopPropagation()} // Grab handler chống onClick
-          >
-            <GripVertical className="w-3 h-3" />
-          </div>
-        )}
-        {isExternalGoogleEvent && !continuesPrior && (
-          <span className={`shrink-0 rounded-sm bg-white/20 font-bold leading-none text-white ${dense ? "px-[3px] py-px text-micro" : "px-1 text-tiny"}`}>
-            G
-          </span>
-        )}
-        {isSyncedToGoogle && !isExternalGoogleEvent && !continuesPrior && (
-          <span className="shrink-0 text-micro font-bold opacity-60 leading-none" title="Đã đồng bộ lên Google Calendar">
-            <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-          </span>
-        )}
-        <span className={`truncate flex-1 min-w-0 ${titlePaddingClasses}`} title={event.title}>
-          {event.title}
-        </span>
-      </div>
-
-      {/* Employee/Group Area */}
-      {!compact && !isExternalGoogleEvent && (event.employeeName || event.groupLabel) && (
-        <span className="truncate mt-0.5 opacity-80" title={event.employeeName ? `${event.employeeName}` : (event.groupLabel || undefined)}>
-          {event.employeeName ? `${event.employeeName}` : event.groupLabel}
-        </span>
-      )}
-
-      {/* Visual Indicator of Original Bounds */}
-      {isExternalGoogleEvent && !continuesNext && (
-        <span
-          className={`absolute right-0.5 font-bold leading-none bg-white/20 text-white ${dense ? "top-1/2 -translate-y-1/2 rounded-sm px-0.5 py-0 text-micro" : `text-micro px-1 py-0.5 rounded ${compact ? "top-1/2 -translate-y-1/2" : "top-[3px]"}`}`}
-          title="Google Sync"
-        >
-          G
-        </span>
+      <Button unstyled type="button" title={[clock, event.title, event.employeeName || event.groupLabel].filter(Boolean).join(" · ")}
+        className="flex h-full w-full items-center gap-1 min-w-0 text-left cursor-pointer leading-tight focus-visible:outline-none"
+        onClick={e => { e.stopPropagation(); if (!isDragging) onClick?.(); }}>
+        {clock && <span className="calendar-event-time shrink-0 text-xs font-semibold tabular-nums">{clock}</span>}
+        <span className="truncate">{event.title}</span>
+        {!compact && (event.employeeName || event.groupLabel) && <span className="truncate text-xs">· {event.employeeName || event.groupLabel}</span>}
+      </Button>
+      {event.draggable && !isOverlay && (
+        <Button unstyled type="button" {...listeners} {...attributes} aria-label={"Kéo " + event.title}
+          style={{backgroundColor:"inherit"}}
+          className="absolute right-0 inset-y-0 grid place-items-center w-4 cursor-move opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch-none"
+          onClick={e => e.stopPropagation()}>
+          <GripVertical className="w-3 h-3" />
+        </Button>
       )}
     </div>
   );

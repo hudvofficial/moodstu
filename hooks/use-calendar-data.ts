@@ -1,9 +1,10 @@
+import { scheduleColor } from "@/lib/utils/calendar-event-presentation";
 import { useState, useMemo, useCallback } from "react";
 import { useSWR, cacheKeys } from "@/lib/swr";
 import {
   fetchCalendarEvents,
   fetchCalendarFilterEmployees,
-  fetchCalendarGoogleEvents,
+  fetchCalendarGoogleSnapshot,
   checkGoogleCalendarStatus,
 } from "@/app/actions/calendar-queries";
 import { useRealtimeSignal } from "@/hooks/use-realtime-signal";
@@ -104,7 +105,7 @@ export function useCalendarData() {
   const { data: googleData, isLoading: isGoogleLoading, error: googleError, mutate: mutateGoogle } = useSWR(
     isGoogleConnected ? cacheKeys.calendarGoogle(month, year, viewMode) : null,
     async () => {
-      const res = await fetchCalendarGoogleEvents(month, year, viewMode);
+      const res = await fetchCalendarGoogleSnapshot(month, year, viewMode);
       if (!res.success) throw new Error(res.error || "Không thể tải Google Calendar.");
       return res.data;
     },
@@ -121,7 +122,7 @@ export function useCalendarData() {
   });
 
   useRealtimeSignal("google_sync_queue", {
-    cacheKeys: [cacheKeys.calendarGoogle(month, year)],
+    cacheKeys: [cacheKeys.calendarGoogle(month, year, viewMode)],
     debounceMs: 750,
   });
 
@@ -129,8 +130,11 @@ export function useCalendarData() {
     // Global SWR keepPreviousData may return events from the *previous* month/view.
     // Don't expose those while the requested key is loading or has failed.
     const internalEvents = !isLoading && !error && data?.success ? data.data : [];
-    const googleEvents = isGoogleConnected && !isGoogleLoading && !googleError ? (googleData || []) : [];
-    return [...internalEvents, ...googleEvents];
+    const snapshot = isGoogleConnected && !isGoogleLoading && !googleError ? googleData : undefined;
+    return [...internalEvents.map(event => {
+      if (event.source !== "schedule" || !snapshot) return event;
+      return { ...event, backgroundColor: scheduleColor(event, snapshot) };
+    }), ...(snapshot?.events || [])];
   }, [data, googleData, isLoading, isGoogleLoading, isGoogleConnected, error, googleError]);
   const serverError = data && !data.success ? data.error : null;
   const employeeNameById = useMemo(() => {

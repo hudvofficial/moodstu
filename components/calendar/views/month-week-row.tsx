@@ -86,17 +86,17 @@ export function MonthWeekRow({
   }, [dayHeaderOffset, eventLayerBottom, eventRowGap, moreLinkHeight, rowPitch, rowSize.height, segments]);
 
   const hiddenCounts = useMemo(() => {
-    const counts = Array(WEEK_COLUMNS).fill(0) as number[];
+    const counts = Array.from({ length: WEEK_COLUMNS }, () => new Set<string>());
 
     for (const segment of segments) {
       if (segment.lane < visibleLaneLimit) continue;
 
       for (let col = segment.startCol; col <= segment.endCol; col++) {
-        counts[col] += 1;
+        counts[col].add(segment.event.id);
       }
     }
 
-    return counts;
+    return counts.map(ids => ids.size);
   }, [segments, visibleLaneLimit]);
 
   return (

@@ -14,6 +14,7 @@ export interface UnifiedCalendarEvent {
   draggable: boolean; // Được kéo hay không (chốt từ nguồn)
   groupKey: string | null; // format: "{contractId}_{ISO_Date}"
   groupLabel: string | null;
+  colorId?: string;
   colorToken: string; // Tailwind class
   backgroundColor?: string | null; // Google event hex color from API
   googleEventId: string | null;

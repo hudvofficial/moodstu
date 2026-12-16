@@ -10,7 +10,8 @@ import {
 import { isMissingRpcError } from "@/lib/finance-utils";
 import type { UnifiedCalendarEvent } from "@/types/calendar.types";
 import { generateCalendarGroupKey, getEventColorToken } from "@/lib/utils/calendar-utils";
-import { getGoogleCalendarEvents, GOOGLE_COLORS } from "@/lib/googleCalendarService";
+import { eventColor, scheduleAllDay } from "@/lib/utils/calendar-event-presentation";
+import { getGoogleCalendarEvents } from "@/lib/googleCalendarService";
 import { getWorkTypeLabel } from "@/types/contract-constants";
 import type { WorkType } from "@/types/contract";
 import type { CalendarViewMode } from "@/types/calendar.types";
@@ -178,7 +179,7 @@ function mapScheduleEvent(
     title: schedule.event_type || "Sự kiện",
     start: schedule.event_date,
     end: schedule.end_date,
-    allDay: !schedule.event_date.includes("T"),
+    allDay: scheduleAllDay(schedule.event_date, schedule.end_date),
     status: schedule.status || "pending",
     employeeId: schedule.employee_id,
     contractId: schedule.contract_id,
@@ -187,7 +188,8 @@ function mapScheduleEvent(
     groupKey: generateCalendarGroupKey(schedule.contract_id, schedule.event_date),
     groupLabel: null,
     colorToken: getEventColorToken("schedule", null),
-    backgroundColor: schedule.color_id ? GOOGLE_COLORS[schedule.color_id] || "#039be5" : null,
+    colorId: schedule.color_id || undefined,
+    backgroundColor: eventColor(schedule.color_id) || null,
     googleEventId: schedule.google_event_id,
     originalDateField: "event_date",
     location: schedule.location,
@@ -448,11 +450,16 @@ export async function fetchCalendarEvents(
   });
 }
 
-export async function fetchCalendarGoogleEvents(
+export async function fetchCalendarGoogleEvents(month: number, year: number, viewMode: CalendarViewMode = "month"): Promise<ActionResult<UnifiedCalendarEvent[]>> {
+  const response = await fetchCalendarGoogleSnapshot(month, year, viewMode);
+  return response.success ? { ...response, data: response.data.events } : response;
+}
+
+export async function fetchCalendarGoogleSnapshot(
   month: number,
   year: number,
   viewMode: CalendarViewMode = "month",
-): Promise<ActionResult<UnifiedCalendarEvent[]>> {
+): Promise<ActionResult<{ events: UnifiedCalendarEvent[]; primaryColor: string | null; linkedColors: Record<string, string> }>> {
   return withAuth(async (supabase: SupabaseClient<Database>, userId) => {
     const access = await requireCalendarAccess(supabase, userId, "truy cập dữ liệu Google Calendar");
     const { startDate, endExclusiveDate } = getCalendarWindow(month, year, viewMode);
@@ -478,11 +485,14 @@ export async function fetchCalendarGoogleEvents(
         .map((schedule) => schedule.google_event_id)
         .filter((id): id is string => typeof id === "string" && id.length > 0),
     );
+    let primaryColor: string | null = null;
+    const linkedColors: Record<string, string> = {};
     const googleEvents = await profileCalendarSection(
       "calendar.google.events",
       () => getGoogleCalendarEvents(
         new Date(startDate).toISOString(),
         new Date(endExclusiveDate).toISOString(),
+        color => { primaryColor = color; },
       ),
     );
     const result: UnifiedCalendarEvent[] = [];
@@ -490,7 +500,10 @@ export async function fetchCalendarGoogleEvents(
     for (const googleEvent of googleEvents) {
       // Studio events are synced OUT only to Google Primary. Do not suppress
       // a different calendar's event just because Google IDs happen to match.
-      if (googleEvent.calendarPrimary && syncedGoogleIds.has(googleEvent.originalId)) continue;
+      if (googleEvent.calendarPrimary && syncedGoogleIds.has(googleEvent.originalId)) {
+        linkedColors[googleEvent.originalId] = googleEvent.backgroundColor;
+        continue;
+      }
       if (googleEvent.moodSource === "contract_event") continue;
 
       result.push({
@@ -520,7 +533,7 @@ export async function fetchCalendarGoogleEvents(
       });
     }
 
-    return result;
+    return { events: result, primaryColor, linkedColors };
   });
 }
 

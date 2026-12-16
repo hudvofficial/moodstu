@@ -1,3 +1,4 @@
+import { eventTime } from "@/lib/utils/calendar-event-presentation";
 import { Drawer } from "@/components/ui/drawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,8 +25,8 @@ export function EventViewDrawer({
   handleDelete,
   isPending
 }: EventViewDrawerProps) {
-  const formatTime = (iso?: string) => iso && iso.includes("T") ? new Date(iso).toLocaleTimeString("vi-VN", { hour: '2-digit', minute: '2-digit' }) : "";
-  const formatDate = (iso?: string) => iso ? new Date(iso).toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' }) : "";
+  const formatTime = (iso: string) => eventTime({ ...event, start: iso });
+  const formatDate = (iso?: string) => iso ? new Date(iso.slice(0, 10) + "T00:00:00").toLocaleDateString("vi-VN", { day: '2-digit', month: '2-digit', year: 'numeric' }) : "";
 
   return (
     <Drawer isOpen={open} onClose={() => onOpenChange(false)} title="Chi tiết Sự kiện" width="480px">
@@ -35,7 +36,7 @@ export function EventViewDrawer({
             {source === "google" && <Badge variant="neutral" className="bg-amber-100 text-amber-800 hover:bg-amber-100">GOOGLE</Badge>}
             {source === "task" && <Badge variant="neutral" className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">TASK</Badge>}
             {source === "contract_event" && <Badge variant="neutral" className="bg-rose-100 text-rose-800 hover:bg-rose-100">HỢP ĐỒNG</Badge>}
-            {source === "schedule" && <Badge variant="primary">LỊCH TRÌNH</Badge>}
+            {source === "schedule" && <Badge variant="primary">Mood Studio{event.googleEventId ? " · Có liên kết Google" : ""}</Badge>}
           </div>
           <h3 className="text-xl font-bold text-text-main">{event.title}</h3>
           {event.workTypeLabel && <p className="text-sm text-text-muted mt-1">{event.workTypeLabel}</p>}

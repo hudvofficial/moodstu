@@ -116,7 +116,7 @@ export function MonthGrid({
 
     // Nếu old start có giờ, bảo toàn giờ khi chuyển sang ngày mới
     let finalNewStart = newDateIso;
-    if (ev.start.includes("T")) {
+    if (!ev.allDay && ev.start.includes("T")) {
       const timePart = ev.start.split("T")[1];
       finalNewStart = `${newDateIso}T${timePart}`;
     }
@@ -151,7 +151,7 @@ export function MonthGrid({
       sensors={sensors}
       collisionDetection={closestCenter}
       onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
+      onDragCancel={() => { setActiveEvent(null); setActiveRect(null); }} onDragEnd={handleDragEnd}
     >
       <div className="w-full flex-1 min-h-0 flex flex-col relative overflow-hidden">
         {/* Header Days */}
@@ -198,7 +198,7 @@ export function MonthGrid({
       <DragOverlay dropAnimation={{ duration: 200, easing: "ease" }}>
         {activeEvent ? (
           <div 
-            className="opacity-90 pointer-events-none"
+            className="pointer-events-none"
             style={{ width: activeRect?.width || 192, height: activeRect?.height || 26 }}
           >
             <DraggableEvent event={activeEvent} isOverlay compact />

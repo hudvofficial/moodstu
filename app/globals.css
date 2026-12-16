@@ -221,3 +221,8 @@ textarea:focus-visible {
   background: rgba(139, 94, 60, 0.15);
   color: var(--color-text-primary);
 }
+
+/* Keep the title visible in narrow calendar columns. */
+@container (width < 112px) {
+  .calendar-event-time { display: none; }
+}

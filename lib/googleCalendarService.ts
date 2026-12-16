@@ -4,6 +4,7 @@
 // Bê nguyên logic: token refresh, CRUD events, color mapping
 // ═══════════════════════════════════════════
 
+import { DEFAULT_CALENDAR_COLOR, eventColor } from "@/lib/utils/calendar-event-presentation";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
   decryptGoogleOAuth,
@@ -17,22 +18,6 @@ const GOOGLE_CALENDAR_API =
   "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 const GOOGLE_CALENDAR_EVENT_API =
   "https://www.googleapis.com/calendar/v3/calendars/primary/events";
-const GOOGLE_DEFAULT_CALENDAR_COLOR = "#039be5";
-
-// Google Calendar Standard Colors Mapping
-export const GOOGLE_COLORS: Record<string, string> = {
-  "1": "#7986cb", // Lavender
-  "2": "#33b679", // Sage
-  "3": "#8e24aa", // Grape
-  "4": "#e67c73", // Flamingo
-  "5": "#f6bf26", // Banana
-  "6": "#f4511e", // Tangerine
-  "7": "#039be5", // Peacock
-  "8": "#616161", // Graphite
-  "9": "#3f51b5", // Blueberry
-  "10": "#0b8043", // Basil
-  "11": "#d50000", // Tomato
-};
 
 type GoogleEventDate = { dateTime: string; timeZone?: string } | { date: string; timeZone?: string };
 
@@ -59,6 +44,7 @@ const GOOGLE_MAX_EVENT_PAGES = 10;
 export async function getGoogleCalendarEvents(
   timeMin: string,
   timeMax: string,
+  onPrimaryColor?: (color: string) => void,
 ) {
   try {
     const supabase = await createAdminClient();
@@ -74,6 +60,8 @@ export async function getGoogleCalendarEvents(
 
     const authData = await getValidGoogleToken(supabase, studioInfo);
     const sources = await listGoogleCalendarSources(authData.access_token);
+    const primaryColor = sources.find(source => source.primary)?.backgroundColor;
+    if (primaryColor) onPrimaryColor?.(primaryColor);
     const selected = getGoogleCalendarSourceOptions(
       sources,
       (studioInfo.google_oauth as Record<string, unknown>).selected_calendar_ids,
@@ -133,8 +121,8 @@ export async function getGoogleCalendarEvents(
                 isGoogleEvent: true,
                 htmlLink: item.htmlLink,
                 colorId: item.colorId,
-                backgroundColor: GOOGLE_COLORS[item.colorId] ||
-                  source.backgroundColor || GOOGLE_DEFAULT_CALENDAR_COLOR,
+                backgroundColor: eventColor(item.colorId) ||
+                  source.backgroundColor || DEFAULT_CALENDAR_COLOR,
                 extendedProperties: item.extendedProperties || null,
                 moodSource: item.extendedProperties?.private?.mood_source || null,
               };

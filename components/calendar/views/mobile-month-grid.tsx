@@ -1,5 +1,6 @@
 "use client";
 
+import { calendarStyle } from "@/lib/utils/calendar-event-presentation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   startOfMonth,
@@ -19,9 +20,8 @@ import {
 } from "@/lib/lunar-calendar";
 import { buildGridSlots } from "@/lib/utils/calendar-utils";
 
-const MAX_VISIBLE_EVENTS = 5;
 const DAY_HEADER_HEIGHT = 30;
-const EVENT_ROW_HEIGHT = 12;
+const EVENT_ROW_HEIGHT = 16;
 const EVENT_ROW_GAP = 2;
 const MORE_LINK_HEIGHT = 12;
 const CELL_BOTTOM_PADDING = 2;
@@ -83,17 +83,8 @@ export function MobileMonthGrid({
     cellHeight - DAY_HEADER_HEIGHT - CELL_BOTTOM_PADDING,
   );
   const eventPitch = EVENT_ROW_HEIGHT + EVENT_ROW_GAP;
-  const maxEventsWithoutMore = Math.min(
-    MAX_VISIBLE_EVENTS,
-    Math.max(0, Math.floor((eventAreaHeight + EVENT_ROW_GAP) / eventPitch)),
-  );
-  const maxEventsWithMore = Math.min(
-    MAX_VISIBLE_EVENTS,
-    Math.max(
-      0,
-      Math.floor((eventAreaHeight - MORE_LINK_HEIGHT + EVENT_ROW_GAP) / eventPitch),
-    ),
-  );
+  const maxEventsWithoutMore = Math.floor((eventAreaHeight + EVENT_ROW_GAP) / eventPitch);
+  const maxEventsWithMore = Math.max(0, Math.floor((eventAreaHeight - MORE_LINK_HEIGHT + EVENT_ROW_GAP) / eventPitch));
 
   const today = new Date();
 
@@ -153,12 +144,15 @@ export function MobileMonthGrid({
             return (
               <div
                 key={dateIso}
+                role="button" tabIndex={0}
+                aria-label={dateIso + " · " + eventsForDay.length + " sự kiện"}
+                onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onDateSelect(date); } }}
                 onClick={() => onDateSelect(date)}
                 className={`
                    relative flex flex-col items-center justify-start pt-1 cursor-pointer 
                    transition-colors hover:bg-bg-hover active:bg-bg-hover
                    border-r border-b border-border min-h-0 overflow-hidden h-full w-full
-                   ${!isCurrentMonth ? "bg-bg-input/60 opacity-60" : ""}
+                   ${!isCurrentMonth ? "bg-bg-input/60" : ""}
                    ${isToday ? "bg-primary/5" : ""}
                  `}
               >
@@ -199,29 +193,9 @@ export function MobileMonthGrid({
                 {/* Event Cards (V1 Style Parity) */}
                 <div className="flex-1 min-h-0 overflow-hidden px-0.5 flex flex-col gap-0.5 w-full">
                   {visibleEvents.map((e, index) => {
-                    const isGoogleColored =
-                      e.source === "google" && e.backgroundColor;
-                    const googleStyle = isGoogleColored
-                      ? {
-                          backgroundColor: e.backgroundColor!,
-                          color: "#fff",
-                          borderLeftColor: "rgba(0,0,0,0.2)",
-                        }
-                      : undefined;
-
                     return (
-                      <div
-                        key={`${e.id}-${index}`}
-                        style={googleStyle}
-                        className={`flex h-3 min-h-3 shrink-0 items-center gap-0.5 overflow-hidden rounded-sm border-l-2 px-0.5 text-micro font-medium leading-none shadow-sm
-                          ${!isGoogleColored ? e.colorToken : ""}
-                        `}
-                      >
-                        {e.source === "google" && (
-                          <span className="shrink-0 rounded-sm bg-white/20 px-0.5 text-micro font-bold leading-none text-white">
-                            G
-                          </span>
-                        )}
+                      <div key={`${e.id}-${index}`} style={{ ...calendarStyle(e.backgroundColor), height: EVENT_ROW_HEIGHT }}
+                        className="flex shrink-0 items-center overflow-hidden rounded-sm px-0.5 text-micro font-medium leading-tight">
                         <span className="min-w-0 flex-1 truncate">{e.title}</span>
                       </div>
                     );
