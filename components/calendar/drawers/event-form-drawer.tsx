@@ -137,7 +137,7 @@ export function EventFormDrawer({
   // render instead of in an effect to avoid a cascading render.
   const colors = source === "schedule" && (
     <fieldset disabled={isPending} className="min-w-0 grid grid-cols-6 sm:grid-cols-12 gap-y-2 justify-items-center">
-      <legend className="text-sm font-medium mb-2">Màu Google Calendar · {eventColor(formData.color_id) ? "Màu " + formData.color_id : "Theo lịch"}</legend>
+      <legend className="sr-only">Màu sự kiện</legend>
       {["blue", ...Object.keys(GOOGLE_COLORS)].map(id => {
         const selected = (eventColor(formData.color_id) ? formData.color_id : "blue") === id;
         const label = id === "blue" ? "Theo lịch" : "Màu " + id;
