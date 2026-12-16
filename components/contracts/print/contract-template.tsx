@@ -158,13 +158,13 @@ export default function ContractTemplate({
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "2.5mm",
+            gap: "2mm",
             minWidth: 0,
           }}
         >
           <div
             style={{
-              flex: "0 0 22mm",
+              flex: "none",
               height: "12mm",
               display: "flex",
               alignItems: "center",
@@ -176,7 +176,7 @@ export default function ContractTemplate({
                 src={logoUrl}
                 alt={studio.name}
                 crossOrigin="anonymous"
-                style={{ width: "19mm", height: "12mm", objectFit: "contain" }}
+                style={{ maxWidth: "19mm", maxHeight: "12mm" }}
               />
             )}
           </div>
