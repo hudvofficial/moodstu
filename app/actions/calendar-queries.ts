@@ -10,6 +10,7 @@ import {
 import { isMissingRpcError } from "@/lib/finance-utils";
 import type { UnifiedCalendarEvent } from "@/types/calendar.types";
 import { generateCalendarGroupKey, getEventColorToken } from "@/lib/utils/calendar-utils";
+import { googleGridWindow } from "@/lib/utils/calendar-window";
 import { eventColor, scheduleAllDay } from "@/lib/utils/calendar-event-presentation";
 import { getGoogleCalendarEvents } from "@/lib/googleCalendarService";
 import { getWorkTypeLabel } from "@/types/contract-constants";
@@ -464,17 +465,25 @@ export async function fetchCalendarGoogleSnapshot(
     const access = await requireCalendarAccess(supabase, userId, "truy cập dữ liệu Google Calendar");
     const { startDate, endExclusiveDate } = getCalendarWindow(month, year, viewMode);
 
-    const { data: linkedSchedules, error: linkedError } = await profileCalendarSection(
-      "calendar.google.linkedIds",
-      () => Promise.resolve(
-        supabase
-          .from("schedules")
-          .select("google_event_id")
-          .not("google_event_id", "is", null)
-          .gte("event_date", startDate)
-          .lt("event_date", endExclusiveDate),
+    // Keep the wider local link lookup so multi-day schedules are not duplicated.
+    const { timeMin, timeMax } = googleGridWindow(month, year);
+    let primaryColor: string | null = null;
+    const [{ data: linkedSchedules, error: linkedError }, googleEvents] = await Promise.all([
+      profileCalendarSection(
+        "calendar.google.linkedIds",
+        () => Promise.resolve(
+          supabase
+            .from("schedules")
+            .select("google_event_id")
+            .not("google_event_id", "is", null)
+            .gte("event_date", startDate)
+            .lt("event_date", endExclusiveDate),
+        ),
       ),
-    );
+      profileCalendarSection("calendar.google.events", () =>
+        getGoogleCalendarEvents(timeMin, timeMax, color => { primaryColor = color; }),
+      ),
+    ]);
 
     if (linkedError) {
       throw new Error(`Lỗi tải liên kết Google Calendar: ${linkedError.message}`);
@@ -485,16 +494,7 @@ export async function fetchCalendarGoogleSnapshot(
         .map((schedule) => schedule.google_event_id)
         .filter((id): id is string => typeof id === "string" && id.length > 0),
     );
-    let primaryColor: string | null = null;
     const linkedColors: Record<string, string> = {};
-    const googleEvents = await profileCalendarSection(
-      "calendar.google.events",
-      () => getGoogleCalendarEvents(
-        new Date(startDate).toISOString(),
-        new Date(endExclusiveDate).toISOString(),
-        color => { primaryColor = color; },
-      ),
-    );
     const result: UnifiedCalendarEvent[] = [];
 
     for (const googleEvent of googleEvents) {

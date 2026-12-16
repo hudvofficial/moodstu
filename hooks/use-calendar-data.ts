@@ -4,13 +4,15 @@ import { useSWR, cacheKeys } from "@/lib/swr";
 import {
   fetchCalendarEvents,
   fetchCalendarFilterEmployees,
-  fetchCalendarGoogleSnapshot,
+  type fetchCalendarGoogleSnapshot,
   checkGoogleCalendarStatus,
 } from "@/app/actions/calendar-queries";
 import { useRealtimeSignal } from "@/hooks/use-realtime-signal";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { CALENDAR_STATUS_ORDER, getCalendarStatusLabel } from "@/lib/utils/calendar-utils";
 import type { CalendarViewMode } from "@/types/calendar.types";
+
+type GoogleSnapshot = Extract<Awaited<ReturnType<typeof fetchCalendarGoogleSnapshot>>, { success: true }>["data"];
 
 const CALENDAR_VIEW_MODES: CalendarViewMode[] = ["month", "week", "day"];
 
@@ -66,7 +68,6 @@ function getEventDateKeys(startValue: string, endValue: string | null) {
 
 export function useCalendarData() {
   "use no memo"; // Opt out of React Compiler — 19 hooks + conditional SWR keys; companion fix for CalendarWrapper Sentry error (2026-06-09)
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [currentDate, setCurrentDateState] = useState(() => parseInitialDate(searchParams));
@@ -80,8 +81,9 @@ export function useCalendarData() {
   const year = currentDate.getFullYear();
 
   const { data, error, isLoading, isValidating, mutate } = useSWR(
-    cacheKeys.calendar(month, year, viewMode),
-    () => fetchCalendarEvents(month, year, viewMode)
+    cacheKeys.calendar(month, year, "month"),
+    () => fetchCalendarEvents(month, year, "month"),
+    { keepPreviousData: false },
   );
 
   const { data: employeesData } = useSWR(
@@ -103,34 +105,34 @@ export function useCalendarData() {
   );
 
   const { data: googleData, isLoading: isGoogleLoading, error: googleError, mutate: mutateGoogle } = useSWR(
-    isGoogleConnected ? cacheKeys.calendarGoogle(month, year, viewMode) : null,
+    isGoogleConnected === false ? null : cacheKeys.calendarGoogle(month, year, "month"),
     async () => {
-      const res = await fetchCalendarGoogleSnapshot(month, year, viewMode);
-      if (!res.success) throw new Error(res.error || "Không thể tải Google Calendar.");
-      return res.data;
+      const res = await fetch("/api/calendar/google?month=" + month + "&year=" + year, { cache: "no-store" });
+      if (!res.ok) throw new Error("Không thể tải Google Calendar.");
+      return res.json() as Promise<GoogleSnapshot>;
     },
+    { keepPreviousData: false },
   );
 
   useRealtimeSignal("schedules", {
-    cacheKeys: [cacheKeys.calendar(month, year, viewMode)],
+    cacheKeys: [cacheKeys.calendar(month, year, "month")],
     debounceMs: 750,
   });
 
   useRealtimeSignal("work_tasks", {
-    cacheKeys: [cacheKeys.calendar(month, year, viewMode)],
+    cacheKeys: [cacheKeys.calendar(month, year, "month")],
     debounceMs: 750,
   });
 
   useRealtimeSignal("google_sync_queue", {
-    cacheKeys: [cacheKeys.calendarGoogle(month, year, viewMode)],
+    cacheKeys: [cacheKeys.calendarGoogle(month, year, "month")],
     debounceMs: 750,
   });
 
   const rawEvents = useMemo(() => {
-    // Global SWR keepPreviousData may return events from the *previous* month/view.
-    // Don't expose those while the requested key is loading or has failed.
+    // All views use the same month window. Never reuse another month while loading.
     const internalEvents = !isLoading && !error && data?.success ? data.data : [];
-    const snapshot = isGoogleConnected && !isGoogleLoading && !googleError ? googleData : undefined;
+    const snapshot = isGoogleConnected !== false && !isGoogleLoading && !googleError ? googleData : undefined;
     return [...internalEvents.map(event => {
       if (event.source !== "schedule" || !snapshot) return event;
       return { ...event, backgroundColor: scheduleColor(event, snapshot) };
@@ -217,17 +219,17 @@ export function useCalendarData() {
     return `${pathname}?date=${dateKey}&view=${mode}`;
   }, [pathname]);
 
-  // Navigate date + view together to avoid two competing router.replace() calls.
+  // The page reads date and view on the client. Avoid a server navigation per click.
   const navigateToCalendarDate = useCallback((date: Date, mode: CalendarViewMode) => {
     setCurrentDateState(date);
     setViewModeState(mode);
-    router.replace(buildCalendarUrl(date, mode), { scroll: false });
-  }, [router, buildCalendarUrl]);
+    window.history.replaceState(null, "", buildCalendarUrl(date, mode));
+  }, [buildCalendarUrl]);
 
   const handleSetCurrentDate = useCallback((date: Date) => {
     setCurrentDateState(date);
-    router.replace(buildCalendarUrl(date, viewMode), { scroll: false });
-  }, [router, viewMode, buildCalendarUrl]);
+    window.history.replaceState(null, "", buildCalendarUrl(date, viewMode));
+  }, [viewMode, buildCalendarUrl]);
 
   const availableEmployees = useMemo(() => {
     return (employeesData || []).map((e: { id: string; full_name: string }) => ({
@@ -239,8 +241,8 @@ export function useCalendarData() {
   // §1.4 — URL sync for viewMode
   const handleSetViewMode = useCallback((mode: CalendarViewMode) => {
     setViewModeState(mode);
-    router.replace(buildCalendarUrl(currentDate, mode), { scroll: false });
-  }, [router, currentDate, buildCalendarUrl]);
+    window.history.replaceState(null, "", buildCalendarUrl(currentDate, mode));
+  }, [currentDate, buildCalendarUrl]);
 
   return {
     currentDate,
@@ -264,10 +266,8 @@ export function useCalendarData() {
       await mutateGoogle();
     },
     error: error?.message || serverError,
-    mutate: async () => {
-      await mutate();
-      await mutateGoogle();
-    },
+    mutateLocal: mutate,
+    mutateGoogle,
     filters: {
       selectedEmployees,
       setSelectedEmployees,

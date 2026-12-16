@@ -17,6 +17,8 @@ import { useIsSmallMobile } from "@/hooks/use-mobile";
 import { CalendarViewMode, UnifiedCalendarEvent } from "@/types/calendar.types";
 import { Role } from "@/types/roles";
 
+import { createCalendarSyncRunner } from "@/lib/utils/calendar-sync-runner";
+
 interface CalendarWrapperProps {
   userRole?: string;
   currentUserId?: string;
@@ -31,6 +33,8 @@ function CalendarSkeleton() {
     </div>
   );
 }
+
+const runSync = createCalendarSyncRunner();
 
 export function CalendarWrapper({
   userRole = "viewer",
@@ -51,7 +55,8 @@ export function CalendarWrapper({
     googleError,
     retryGoogleEvents,
     filters,
-    mutate,
+    mutateLocal,
+    mutateGoogle,
   } = useCalendarData();
   const [selectedMobileDate, setSelectedMobileDate] = useState<Date | null>(
     null,
@@ -62,15 +67,17 @@ export function CalendarWrapper({
   // Swipe navigation for mobile
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
-  const lastSyncAt = useRef(0);
-
-  const triggerCalendarSync = useCallback(() => {
+  const triggerCalendarSync = useCallback(async (afterWrite = false) => {
     if (!filters.isGoogleConnected) return;
-    const now = Date.now();
-    if (now - lastSyncAt.current < 5000) return;
-    lastSyncAt.current = now;
-    fetch("/api/calendar/sync-worker", { method: "POST" }).catch(() => {});
-  }, [filters.isGoogleConnected]);
+    if (await runSync(afterWrite)) {
+      await Promise.all([mutateLocal(), mutateGoogle()]);
+    }
+  }, [filters.isGoogleConnected, mutateLocal, mutateGoogle]);
+
+  const handleWrite = useCallback(() => {
+    void mutateLocal();
+    void triggerCalendarSync(true);
+  }, [mutateLocal, triggerCalendarSync]);
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
@@ -192,7 +199,7 @@ export function CalendarWrapper({
           <WeekGrid
             currentDate={currentDate}
             eventsByDate={eventsByDate}
-            mutate={mutate}
+            mutate={handleWrite}
             onEventClick={openEditForm}
             onDateClick={handleDateClick}
           />
@@ -211,7 +218,7 @@ export function CalendarWrapper({
           <MonthGrid
             currentDate={currentDate}
             events={events}
-            mutate={mutate}
+            mutate={handleWrite}
             onEventClick={openEditForm}
             onDateClick={handleDateClick}
           />
@@ -308,10 +315,7 @@ export function CalendarWrapper({
         currentUserId={currentUserId}
         userRole={userRole as Role}
         isGoogleConnected={filters.isGoogleConnected}
-        onSuccess={() => {
-          mutate();
-          triggerCalendarSync();
-        }}
+        onSuccess={handleWrite}
       />
 
       <FAB onClick={() => openCreateForm(currentDate)} label="Tạo lịch trình" wrapperClassName="lg:flex xl:hidden" />

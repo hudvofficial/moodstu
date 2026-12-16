@@ -78,6 +78,8 @@ export async function getGoogleCalendarEvents(
         );
         url.searchParams.set("timeMin", timeMin);
         url.searchParams.set("timeMax", timeMax);
+        // Include pagination and every field consumed below, omit attendees and attachments.
+        url.searchParams.set("fields", "nextPageToken,items(id,status,summary,start,end,description,location,htmlLink,colorId,extendedProperties)");
         url.searchParams.set("singleEvents", "true");
         url.searchParams.set("orderBy", "startTime");
         url.searchParams.set("maxResults", String(GOOGLE_EVENT_PAGE_SIZE));
