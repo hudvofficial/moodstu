@@ -1,3 +1,4 @@
+import { calendarReader, type InitialCalendar } from "@/lib/utils/calendar-initial";
 import { scheduleColor } from "@/lib/utils/calendar-event-presentation";
 import { useState, useMemo, useCallback } from "react";
 import { useSWR, cacheKeys } from "@/lib/swr";
@@ -66,8 +67,9 @@ function getEventDateKeys(startValue: string, endValue: string | null) {
   return keys;
 }
 
-export function useCalendarData() {
+export function useCalendarData(initial?: InitialCalendar) {
   "use no memo"; // Opt out of React Compiler — 19 hooks + conditional SWR keys; companion fix for CalendarWrapper Sentry error (2026-06-09)
+  const [readMonth] = useState(() => calendarReader(initial, fetchCalendarEvents));
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [currentDate, setCurrentDateState] = useState(() => parseInitialDate(searchParams));
@@ -82,7 +84,7 @@ export function useCalendarData() {
 
   const { data, error, isLoading, isValidating, mutate } = useSWR(
     cacheKeys.calendar(month, year, "month"),
-    () => fetchCalendarEvents(month, year, "month"),
+    () => readMonth(month, year),
     { keepPreviousData: false },
   );
 

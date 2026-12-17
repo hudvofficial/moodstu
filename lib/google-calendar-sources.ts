@@ -66,6 +66,7 @@ export async function listGoogleCalendarSources(
   for (let page = 0; page < MAX_SOURCE_PAGES; page++) {
     const url = new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList");
     url.searchParams.set("maxResults", "250");
+    url.searchParams.set("fields", "nextPageToken,items(id,summary,summaryOverride,primary,selected,hidden,backgroundColor,accessRole)");
     if (nextPageToken) url.searchParams.set("pageToken", nextPageToken);
 
     const response = await fetch(url, {

@@ -10,7 +10,7 @@ import { DayView } from "./views/day-view";
 import { MobileMonthGrid } from "./views/mobile-month-grid";
 import { DayDrawer } from "./drawers/day-drawer";
 import { LunarDayDrawer } from "./lunar-day-drawer";
-import { EventFormDrawer } from "./drawers/event-form-drawer";
+import dynamic from "next/dynamic";
 import { FAB } from "@/components/ui/fab";
 import { Button } from "@/components/ui/button";
 import { useIsSmallMobile } from "@/hooks/use-mobile";
@@ -19,7 +19,10 @@ import { Role } from "@/types/roles";
 
 import { createCalendarSyncRunner } from "@/lib/utils/calendar-sync-runner";
 
+import type { InitialCalendar } from "@/lib/utils/calendar-initial";
+
 interface CalendarWrapperProps {
+  initial?: InitialCalendar;
   userRole?: string;
   currentUserId?: string;
 }
@@ -34,9 +37,15 @@ function CalendarSkeleton() {
   );
 }
 
+const EventFormDrawer = dynamic(
+  () => import("./drawers/event-form-drawer").then(module => module.EventFormDrawer),
+  { loading: () => <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-bg-base/60">Đang mở lịch…</div> },
+);
+
 const runSync = createCalendarSyncRunner();
 
 export function CalendarWrapper({
+  initial,
   userRole = "viewer",
   currentUserId = "",
 }: CalendarWrapperProps) {
@@ -57,7 +66,7 @@ export function CalendarWrapper({
     filters,
     mutateLocal,
     mutateGoogle,
-  } = useCalendarData();
+  } = useCalendarData(initial);
   const [selectedMobileDate, setSelectedMobileDate] = useState<Date | null>(
     null,
   );
@@ -107,7 +116,8 @@ export function CalendarWrapper({
     [currentDate, setCurrentDate],
   );
 
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  // Keep the drawer mounted after first use so closing cannot interrupt a pending save.
+  const [isFormOpen, setIsFormOpen] = useState<boolean>();
   const [editingEvent, setEditingEvent] = useState<UnifiedCalendarEvent | null>(
     null,
   );
@@ -303,20 +313,22 @@ export function CalendarWrapper({
         onCreateEvent={openCreateForm}
       />
 
-      <EventFormDrawer
-        open={isFormOpen}
-        onOpenChange={setIsFormOpen}
-        event={editingEvent}
-        defaultDate={defaultDate}
-        employees={filters.availableEmployees.map((e) => ({
-          id: e.value,
-          name: e.label,
-        }))}
-        currentUserId={currentUserId}
-        userRole={userRole as Role}
-        isGoogleConnected={filters.isGoogleConnected}
-        onSuccess={handleWrite}
-      />
+      {isFormOpen !== undefined && (
+        <EventFormDrawer
+          open={isFormOpen}
+          onOpenChange={setIsFormOpen}
+          event={editingEvent}
+          defaultDate={defaultDate}
+          employees={filters.availableEmployees.map((e) => ({
+            id: e.value,
+            name: e.label,
+          }))}
+          currentUserId={currentUserId}
+          userRole={userRole as Role}
+          isGoogleConnected={filters.isGoogleConnected}
+          onSuccess={handleWrite}
+        />
+      )}
 
       <FAB onClick={() => openCreateForm(currentDate)} label="Tạo lịch trình" wrapperClassName="lg:flex xl:hidden" />
     </div>
