@@ -225,26 +225,6 @@ function InventoryListInner({ initialList, initialStats, userRole = "viewer" }: 
   }, []);
 
   // ── Transaction Action Handlers ──
-  const handlePrint = useCallback((txn: InventoryTransaction) => {
-    let routeId = "";
-    if (txn.receipt_id) {
-      // Regular receipt from receipts table
-      routeId = txn.receipt_id;
-    } else if (txn.source_type === 'contract_addon_sale' && txn.source_id) {
-      // Payment receipt from contract addon sale
-      routeId = `payment:${txn.source_id}`;
-    } else if (txn.source_id && txn.source_id !== txn.parent_transaction_id && txn.source_id !== txn.id) {
-      // Other payment receipt
-      routeId = `payment:${txn.source_id}`;
-    }
-
-    if (routeId) {
-      window.open(`/finance/receipts/${routeId}/print`, "_blank");
-    } else {
-      toast.error("Không tìm thấy dữ liệu phiếu thu / thanh toán.");
-    }
-  }, []);
-
   const handleEditTxn = useCallback((txn: InventoryTransaction) => {
     // Open drawer to view/edit fulfillments
     setDrawerTxn(txn);
@@ -389,7 +369,6 @@ function InventoryListInner({ initialList, initialStats, userRole = "viewer" }: 
               transactions={transactions}
               onRowClick={handleTxRowClick}
               onHover={handleHover}
-              onPrint={handlePrint}
               onEdit={handleEditTxn}
               onDelete={handleDeleteTxn}
             />

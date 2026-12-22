@@ -1,5 +1,6 @@
 "use client";
 
+import { buildReceiptCode } from "../vouchers/receipt-code";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, Download, QrCode, Settings, Share2 } from "lucide-react";
@@ -15,13 +16,6 @@ interface ReceiptQrPaymentModalProps {
   onClose: () => void;
   receipt: ReceiptListItem;
   bankInfo: BankInfo | null;
-}
-
-function buildReceiptCode(receipt: ReceiptListItem) {
-  if (receipt.receipt_code) return receipt.receipt_code;
-  return receipt.contract_code
-    ? `PT-${receipt.contract_code}`
-    : `PT-${receipt.id.slice(0, 8).toUpperCase()}`;
 }
 
 function buildTransferMemo(receipt: ReceiptListItem) {

@@ -1,0 +1,70 @@
+.mood-voucher {
+  --ink: #382b23;
+  --muted: #68594d;
+  --rule: #d9cfc4;
+  --accent: #8b502d;
+  width: 100%; min-width: 0; padding: 8mm; box-sizing: border-box;
+  font: 13px/1.43 Arial, sans-serif; font-variant-numeric: tabular-nums;
+  color: var(--ink); background: white; overflow-wrap: anywhere; text-align: left;
+}
+.voucher-head, .voucher-foot, .voucher-sum, .voucher-id, .voucher-signatures {
+  display: flex; align-items: center; gap: 10px; justify-content: space-between;
+}
+.voucher-head {
+  border-bottom: 2px solid var(--accent); padding-bottom: 12px;
+  color: var(--muted); font-size: 11.5px; break-after: avoid;
+}
+.voucher-head img { width: 50px; height: 50px; object-fit: contain; flex-shrink: 0; }
+.voucher-studio { flex: 1; }
+.voucher-studio strong { color: var(--ink); font-size: 16px; }
+.voucher-meta { text-align: right; max-width: 35%; }
+.voucher-meta strong { color: var(--accent); }
+.voucher-title { text-align: center; margin: 18px 0; break-after: avoid; }
+.voucher-title h1 { font: bold 21px/1.35 Arial,sans-serif; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 4px; }
+.voucher-id { flex-wrap: wrap; margin-top: 9px; justify-content: center; }
+.voucher-status { color: var(--accent); border: 1px solid currentColor; border-radius: 4px; padding: 1px 7px; font-size: 11px; font-weight: bold; }
+.voucher-field { display: grid; grid-template-columns: 27% 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--rule); white-space: pre-line; }
+.voucher-label { color: var(--muted); }
+.voucher-total { margin: 14px 0; padding: 10px 12px; border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: 4px; background: #fbf7f2; break-inside: avoid; }
+.voucher-sum { margin-bottom: 2px; }
+.voucher-sum strong:last-child { font-size: 18px; color: var(--accent); text-align: right; }
+.voucher-end { break-inside: avoid; }
+.voucher-signatures { margin: 24px 0 18px; text-align: center; align-items: stretch; gap: 5px; font-size: 12px; }
+.voucher-signatures > div { flex: 1; display: flex; flex-direction: column; }
+.voucher-signatures em { font-size: 11px; color: var(--muted); margin-bottom: 17mm; }
+.voucher-signatures > div > div { margin-top: auto; }
+.voucher-foot { border-top: 1px dashed var(--rule); padding-top: 8px; color: var(--muted); font-size: 10px; }
+.voucher-foot span:last-child { text-align: right; }
+.voucher-view { padding: 18px 0 30px; container-type: inline-size; }
+.voucher-embedded { padding: 0; }
+.voucher-tools, .voucher-options, .voucher-back { display: flex; gap: 8px; align-items: center; justify-content: center; }
+.voucher-tools { flex-wrap: wrap; font-size: 13px; padding: 0 6px 16px; }
+.voucher-options { gap: 0; padding: 3px; border: 1px solid var(--color-border); border-radius: 10px; background: white; }
+.voucher-options button { padding: 6px 10px; border-radius: 7px; cursor: pointer; }
+.voucher-options button[aria-pressed=true] { color: white; background: var(--color-primary); }
+@media screen {
+  .voucher-stack { display: grid; gap: 16px; max-width: 148mm; margin: auto; }
+  .voucher-stack .mood-voucher { box-shadow: 0 2px 12px #43260013; border: 1px solid var(--rule); border-radius: 6px; }
+  @container (min-width: 1100px) {
+    .voucher-pair { grid-template-columns: repeat(2, 1fr); max-width: calc(296mm + 16px); }
+  }
+  @media (max-width: 560px) {
+    .mood-voucher { padding: 16px 12px; font-size: 12px; }
+    .voucher-options button { padding: 6px; }
+    .voucher-signatures { flex-wrap: wrap; }
+    .voucher-signatures > div { flex-basis: 40%; }
+    .voucher-signatures em { margin-bottom: 24px; }
+    .voucher-field { grid-template-columns: 30% 1fr; }
+    .voucher-back { gap: 2px; }
+    .voucher-tools { gap: 5px; padding-inline: 0; }
+    .voucher-tools > button:last-child[aria-label="Đóng trang in"] { display: none; }
+    .voucher-sum strong:last-child { font-size: 16px; }
+    .voucher-signatures { row-gap: 15px; }
+  }
+}
+@media print {
+  .voucher-print .mood-voucher { --ink: #111; --muted: #333; --rule: #aaa; --accent: #482a15; padding: 3mm; }
+  .voucher-print .voucher-settlement { break-inside: avoid; }
+  .voucher-print .voucher-pair { display: grid; grid-template-columns: repeat(2,minmax(0, 1fr)); }
+  .voucher-pair .mood-voucher + .mood-voucher { border-left: 1px dashed #999; }
+}

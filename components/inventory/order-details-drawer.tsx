@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition, useMemo } from "react";
-import { Plus, Check, Edit2, Trash2, Loader2, Printer, ChevronDown } from "lucide-react";
+import { Plus, Check, Edit2, Trash2, Loader2, ChevronDown } from "lucide-react";
+import { InventoryPrintActions } from "./inventory-print-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
@@ -59,9 +60,6 @@ export function OrderDetailsDrawer({
 
   useEffect(() => {
     if (showAddForm && items.length === 0) {
-      // Fetch trigger: this setState precedes an async fetch, not a synchronous
-      // cascading render, so the set-state-in-effect rule is a false positive.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsLoadingItems(true);
       fetchInventoryForSale().then((data) => {
         setItems(data);
@@ -174,27 +172,6 @@ export function OrderDetailsDrawer({
       toast.error(err.message || "Đã có lỗi xảy ra");
     } finally {
       setIsSubmittingAction(false);
-    }
-  };
-
-  const handlePrintReceipt = (item: InventoryTransaction | null) => {
-    if (!item) return;
-    let routeId = "";
-    if (item.receipt_id) {
-      // Regular receipt from receipts table
-      routeId = item.receipt_id;
-    } else if (item.source_type === 'contract_addon_sale' && item.source_id) {
-      // Payment receipt from contract addon sale
-      routeId = `payment:${item.source_id}`;
-    } else if (item.source_id && item.source_id !== item.parent_transaction_id && item.source_id !== item.id) {
-      // Other payment receipt
-      routeId = `payment:${item.source_id}`;
-    }
-
-    if (routeId) {
-      window.open(`/finance/receipts/${routeId}/print`, "_blank");
-    } else {
-      toast.error("Không tìm thấy dữ liệu phiếu thu / thanh toán.");
     }
   };
 
@@ -317,16 +294,6 @@ export function OrderDetailsDrawer({
                         <Badge variant={"success"} className="font-medium px-2.5 py-0.5 mr-1">
                           Đã xuất
                         </Badge>
-                        {(f.receipt_id || f.source_type === 'contract_addon_sale' || f.unit_cost > 0) && (
-                          <Button 
-                            unstyled 
-                            onClick={() => handlePrintReceipt(f)}
-                            className="text-text-muted hover:text-interactive p-1.5 bg-bg-base/50 hover:bg-interactive-light/50 rounded-md border border-border/50 hover:border-interactive/50 transition-all"
-                            title="In phiếu thu phát sinh"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                          </Button>
-                        )}
                         <Button
                           unstyled
                           onClick={() => {
@@ -375,8 +342,14 @@ export function OrderDetailsDrawer({
                         <span className="font-medium">{formatCurrency(f.unit_cost)}</span>
                       </div>
                     </div>
-                    
-
+                    <div className="mt-2 flex flex-wrap justify-end gap-x-4 empty:hidden">
+                      <InventoryPrintActions txn={{
+                        ...f,
+                        contract_code: f.contract_code ?? (txn.contract_id === f.contract_id ? txn.contract_code : null),
+                        customer_name: f.customer_name ?? (txn.contract_id && txn.contract_id === f.contract_id ? txn.customer_name : null),
+                        performer_name: f.performer_name ?? (txn.id === f.id ? txn.performer_name : undefined),
+                      }} />
+                    </div>
                   </div>
                 </div>
               ))}

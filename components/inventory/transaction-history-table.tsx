@@ -9,7 +9,8 @@
  * THỜI GIAN | NGUỒN + KHÁCH/NCC | VẬT TƯ | SỐ LƯỢNG | THÀNH TIỀN
  */
 
-import { ChevronRight, History, ArrowDownToLine, ArrowUpFromLine, Printer, Edit2, Trash2 } from "lucide-react";
+import { ChevronRight, History, ArrowDownToLine, ArrowUpFromLine, Edit2, Trash2 } from "lucide-react";
+import { InventoryPrintActions } from "./inventory-print-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/ux-states";
@@ -35,12 +36,11 @@ interface TransactionHistoryTableProps {
   transactions: InventoryTransaction[];
   onRowClick: (txn: InventoryTransaction) => void;
   onHover?: (itemId: string) => void;
-  onPrint?: (txn: InventoryTransaction) => void;
   onEdit?: (txn: InventoryTransaction) => void;
   onDelete?: (txn: InventoryTransaction) => void;
 }
 
-function DesktopTable({ transactions, onRowClick, onHover, onPrint, onEdit, onDelete }: TransactionHistoryTableProps) {
+function DesktopTable({ transactions, onRowClick, onHover, onEdit, onDelete }: TransactionHistoryTableProps) {
   // Sync styling with receipt-row-actions
   const strokeWg = 1.75;
   const iconStyle = { width: 20, height: 20 };
@@ -56,7 +56,7 @@ function DesktopTable({ transactions, onRowClick, onHover, onPrint, onEdit, onDe
             <TH>Vật tư</TH>
             <TH className="text-right w-[100px]">Số lượng</TH>
             <TH className="text-right w-[140px]">Thành tiền</TH>
-            <TH className="text-right w-[120px]">Thao tác</TH>
+            <TH className="text-right w-[200px]">Thao tác</TH>
           </tr>
         </THead>
         <TBody>
@@ -67,8 +67,6 @@ function DesktopTable({ transactions, onRowClick, onHover, onPrint, onEdit, onDe
             // Ưu tiên sale_total (giá bán) cho bán lẻ/HĐ, fallback total_cost (giá vốn)
             const displayAmount = txn.sale_total || txn.total_cost;
 
-            // Check if printable (có receipt hoặc là bán hàng)
-            const canPrint = Boolean(txn.receipt_id || txn.source_type === 'contract_addon_sale' || txn.source_type === 'retail_sale');
 
             return (
               <TR
@@ -142,23 +140,9 @@ function DesktopTable({ transactions, onRowClick, onHover, onPrint, onEdit, onDe
                 </TD>
 
                 {/* Actions - synced with receipt-row-actions styling */}
-                <TD className="text-right">
-                  <div className="flex items-center justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                    {canPrint && onPrint && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onPrint(txn);
-                        }}
-                        className="btn-icon text-text-secondary"
-                        style={btnStyle}
-                        title="In phiếu"
-                      >
-                        <Printer style={iconStyle} strokeWidth={strokeWg} />
-                      </Button>
-                    )}
+                <TD className="text-right" onClick={(event) => event.stopPropagation()}>
+                  <div className="flex items-center justify-end gap-1.5 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                    <InventoryPrintActions txn={txn} compact />
                     {onEdit && (
                       <Button
                         type="button"
@@ -212,59 +196,63 @@ function MobileCardList({ transactions, onRowClick, onHover }: TransactionHistor
         const displayAmount = txn.sale_total || txn.total_cost;
 
         return (
-          <Button
-            unstyled
-            key={txn.id}
-            onClick={() => onRowClick(txn)}
-            onPointerEnter={() => onHover?.(txn.item_id)}
-            onFocus={() => onHover?.(txn.item_id)}
-            className={`card-base p-4 text-left transition-all active:scale-[0.99] entrance entrance-${Math.min(i + 1, 5)}`}
-          >
-            {/* Row 1: Time + Type */}
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                {isStockIn ? (
-                  <ArrowDownToLine className="w-4 h-4 text-success" />
-                ) : (
-                  <ArrowUpFromLine className="w-4 h-4 text-warning" />
-                )}
-                {sourceDisplay && (
-                  <Badge variant={sourceDisplay.variant} className="text-tiny">
-                    {sourceDisplay.label}
-                  </Badge>
-                )}
-                {txn.contract_code && (
-                  <span className="text-xs font-mono text-primary">{txn.contract_code}</span>
-                )}
+          <div key={txn.id} className={`card-base p-4 entrance entrance-${Math.min(i + 1, 5)}`}>
+            <Button
+              unstyled
+              onClick={() => onRowClick(txn)}
+              onPointerEnter={() => onHover?.(txn.item_id)}
+              onFocus={() => onHover?.(txn.item_id)}
+              className="block w-full text-left transition-all active:scale-[0.99]"
+            >
+              {/* Row 1: Time + Type */}
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  {isStockIn ? (
+                    <ArrowDownToLine className="w-4 h-4 text-success" />
+                  ) : (
+                    <ArrowUpFromLine className="w-4 h-4 text-warning" />
+                  )}
+                  {sourceDisplay && (
+                    <Badge variant={sourceDisplay.variant} className="text-tiny">
+                      {sourceDisplay.label}
+                    </Badge>
+                  )}
+                  {txn.contract_code && (
+                    <span className="text-xs font-mono text-primary">{txn.contract_code}</span>
+                  )}
+                </div>
+                <span className="text-xs text-text-muted">
+                  {safeFormatDate(txn.created_at, "dd/MM HH:mm")}
+                </span>
               </div>
-              <span className="text-xs text-text-muted">
-                {safeFormatDate(txn.created_at, "dd/MM HH:mm")}
-              </span>
-            </div>
 
-            {/* Row 2: Customer / Supplier */}
-            {(txn.customer_name || txn.supplier) && (
-              <p className="text-sm font-semibold text-text-main mb-2 truncate">
-                {txn.customer_name || (isStockIn && txn.supplier ? txn.supplier : null)}
-              </p>
-            )}
+              {/* Row 2: Customer / Supplier */}
+              {(txn.customer_name || txn.supplier) && (
+                <p className="text-sm font-semibold text-text-main mb-2 truncate">
+                  {txn.customer_name || (isStockIn && txn.supplier ? txn.supplier : null)}
+                </p>
+              )}
 
-            {/* Row 3: Item */}
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-sm text-text-secondary truncate flex-1 mr-2">
-                {txn.item_name || "-"}
-              </span>
-              <span className="text-xs text-text-muted font-mono">{txn.item_code}</span>
-            </div>
+              {/* Row 3: Item */}
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-sm text-text-secondary truncate flex-1 mr-2">
+                  {txn.item_name || "-"}
+                </span>
+                <span className="text-xs text-text-muted font-mono">{txn.item_code}</span>
+              </div>
 
-            {/* Row 4: Quantity + Total */}
-            <div className="flex items-center justify-between pt-2 border-t border-border/50">
-              <span className={`text-lg font-bold ${isStockIn ? "text-success" : "text-warning"}`}>
-                {isStockIn ? "+" : "-"}{txn.quantity}
-              </span>
-              <span className="font-bold text-text-main">{fmt(displayAmount)}</span>
+              {/* Row 4: Quantity + Total */}
+              <div className="flex items-center justify-between pt-2 border-t border-border/50">
+                <span className={`text-lg font-bold ${isStockIn ? "text-success" : "text-warning"}`}>
+                  {isStockIn ? "+" : "-"}{txn.quantity}
+                </span>
+                <span className="font-bold text-text-main">{fmt(displayAmount)}</span>
+              </div>
+            </Button>
+            <div className="flex flex-wrap justify-end gap-x-4 empty:hidden">
+              <InventoryPrintActions txn={txn} />
             </div>
-          </Button>
+          </div>
         );
       })}
     </div>
