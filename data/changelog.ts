@@ -20,6 +20,14 @@ export const CHANGELOG_EMOJI: Record<string, string> = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.0.13",
+    date: "2026-12-23",
+    changes: [
+      { type: "ui", text: "Đồng bộ bố cục xem trước và in phiếu thu, phiếu chi, phiếu xuất kho và phiếu lương trên điện thoại và máy tính." },
+      { type: "new", text: "Cho phép in phiếu xuất kho ngay cả khi chưa có phiếu thu." },
+    ],
+  },
+  {
     version: "2.0.12",
     date: "2026-12-11",
     changes: [
