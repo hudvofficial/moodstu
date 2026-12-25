@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.0.14] - 2026-12-26
+
+### Changed
+
+- Gallery quản trị V9.1 tự điều chỉnh biểu tượng theo kích thước ảnh thu nhỏ và hỗ trợ dạng danh sách trên điện thoại.
+
+### Fixed
+
+- Khắc phục lỗi cắt số lượng ảnh, nhãn bộ lọc và ô tên miền album trên màn hình nhỏ.
+
+### Added
+
+- Bổ sung thao tác vuốt, thu phóng ảnh trên điện thoại và chốt ảnh theo phiên bản.
+
 ## [2.0.13] - 2026-12-23
 
 ### Changed
