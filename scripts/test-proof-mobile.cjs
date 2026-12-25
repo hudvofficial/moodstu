@@ -9,10 +9,17 @@ const write=(name,s)=>fs.writeFileSync(path.join(dir,name),s);
 write('loader.cjs',`const ts=require(${JSON.stringify(require.resolve("typescript"))});
 module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText}`);
 write('entry.tsx',`import {createRoot} from 'react-dom/client';
+import {useState} from 'react';
+import {AdminWorkspace} from '@/components/contracts/gallery/admin-workspace';
+import Viewer from '@/components/contracts/gallery/gallery-lightbox';
+function Admin(){
+ const [i,set]=useState(null);
+ return <><AdminWorkspace groups={photos.map(p=>({images:[p],fileGroup:p.id,displayImage:p}))} onImageClick={set}/>{i!==null&&<Viewer images={photos} initialIdx={i} onClose={()=>set(null)}/>}</>
+}
 import Album from '@/components/gallery/public-gallery-client';
 import {photos} from './mock';
 import Panel from '@/components/contracts/gallery/proof-panel';
-createRoot(document.getElementById("root")).render(<><Album gallery={{id:"demo",title:"Ảnh gia đình",needsPassword:!!location.search,accessToken:location.search?btoa(JSON.stringify({capability:"view"})):"mock",access_url:"test",capability:"select",status:"shared",selection_limit:2,proofing_enabled:true,imageCount:4,gallery_images:photos}}/><Panel gallery="demo"/><Panel task="task"/></>);`);
+createRoot(document.getElementById("root")).render(location.pathname==="/admin"?<Admin/>:<><Album gallery={{id:"demo",title:"Ảnh gia đình",needsPassword:!!location.search,accessToken:location.search?btoa(JSON.stringify({capability:"view"})):"mock",access_url:"test",capability:"select",status:"shared",selection_limit:2,proofing_enabled:true,imageCount:4,gallery_images:photos}}/><Panel gallery="demo"/><Panel task="task"/></>);`);
 write('mock.ts',`export const photos=[1,2,3,4].map(i=>({id:'p'+i,file_name:'Family-'+i+'.jpg',file_group:'a'+i,thumbnail_url:'/photo.svg',image_url:'/photo.svg',width:400,height:600,is_selected:false}));
 const hearts=JSON.parse(sessionStorage.getItem("fixture-hearts")||"{}"),notes={};let receipt;
 const sql=window.runProof;
@@ -67,14 +74,33 @@ module:{rules:[{test:/\.tsx?$/,loader:path.join(dir,'loader.cjs')}]},
 plugins:[new webpack.DefinePlugin({'process.env':'{}'}),new webpack.NormalModuleReplacementPlugin(/^@\/app\/actions\//,path.join(dir,'mock.ts'))]},(e,stats)=>e||stats.hasErrors()?reject(e||Error(stats.toString({all:false,errors:true}))):resolve()));
 const browser=await chromium.launch();
 try{
-for(const width of [320,390,430,768,1023,-320,-390]){
+for(const width of [1440,391,320,390,430,768,1023,-320,-390]){
 const secured=width<0;
 const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:Math.abs(width),height:820}});
 p.setDefaultTimeout(5000);
 const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
 if(database)await bridge(p,database);
 await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div>'}):r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="400" height="600" fill="#a3abbb"/></svg>'}));
-await p.goto('http://localhost/'+(secured?'?protected':''));await p.addStyleTag({content:css.css});await p.addScriptTag({path:path.join(dir,'app.js')});
+const admin=width===1440||width===391;
+await p.goto('http://localhost/'+(admin?'admin':'')+(secured?'?protected':''));await p.addStyleTag({content:css.css});await p.addScriptTag({path:path.join(dir,'app.js')});
+if(admin){
+ const tile=p.locator('[data-admin-index]');
+ await tile.first().click();
+ await p.getByText('200%',{exact:true}).click();
+ const layer=p.locator('[role=dialog] img[alt="Family-1.jpg"]').first();
+ await layer.waitFor();
+ assert(await layer.evaluate(el=>el.parentElement.style.transform.includes('scale(')));
+ await p.getByText('Fit',{exact:true}).click();
+ await p.keyboard.press('Escape');
+ await p.getByTitle('Chọn nhiều ảnh',{exact:true}).click();
+ if(width<500){await tile.nth(0).tap();await tile.nth(1).tap()}else{await tile.nth(0).click();await tile.nth(1).click()}
+ await p.getByTitle('So sánh hai ảnh').click();
+ assert.equal(await p.locator('dialog[open] figure').count(),2);
+ await p.keyboard.press('Escape');
+ await p.getByTitle('Thoát chọn').click();
+ assert.deepEqual(errors,[]);console.log('Admin V5 OK',width);await p.close();continue;
+}
+
 const click=s=>p.getByText(s,{exact:true}).first().tap();
 try {
 await p.getByText("Đã thích",{exact:true}).waitFor();

@@ -9,6 +9,9 @@ import { useMasonryGrid } from "./use-masonry-grid";
 import { GalleryImageTile } from "./gallery-image-tile";
 
 interface GalleryImageGridProps {
+  columns?: number;
+  selection?: { ids: Set<string>; toggle: (index:number,range:boolean)=>void };
+
   groups: ImageGroup[];
   onImageClick: (index: number) => void;
   reactionCounts?: ReactionCounts;
@@ -37,7 +40,7 @@ export default function GalleryImageGrid({
   loadingMore,
   hasMore: hasMoreServer,
   publicMode,
-  showClientNote = false,
+  columns, selection, showClientNote = false,
   commentsPerImage = {},
 }: GalleryImageGridProps) {
   const {
@@ -54,7 +57,7 @@ export default function GalleryImageGrid({
     handleImageLoad,
     handleImageError,
     DEFAULT_ASPECT_RATIO,
-  } = useMasonryGrid({ groups, hasMoreServer, loadingMore, onLoadMore, maxColumns: publicMode ? 5 : undefined });
+  } = useMasonryGrid({ groups, hasMoreServer, loadingMore, onLoadMore, maxColumns: publicMode ? 5 : columns });
 
   if (groups.length === 0) {
     return (
@@ -121,9 +124,11 @@ export default function GalleryImageGrid({
                     key={group.fileGroup}
                     role="button"
                     tabIndex={0}
-                    onClick={() => onImageClick(index)}
+                    aria-pressed={selection?.ids.has(image.id)}
+                    data-admin-index={columns ? index : undefined}
+                    onClick={e => selection ? selection.toggle(index,e.shiftKey) : onImageClick(index)}
                     onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") onImageClick(index);
+                      if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {event.preventDefault();if(selection)selection.toggle(index,event.shiftKey);else onImageClick(index);}
                     }}
                     title={image.created_at ? new Date(image.created_at).toLocaleString("vi-VN", {
                       day: "2-digit",
@@ -135,6 +140,9 @@ export default function GalleryImageGrid({
                     className="group relative min-w-0 overflow-hidden bg-bg-card text-left shadow-xs ring-1 ring-border/25 transition-[transform,box-shadow,ring-color] duration-200 hover:-translate-y-0.5 hover:shadow-sm hover:ring-border/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     style={{ borderRadius: "var(--gallery-admin-tile-radius)" }}
                   >
+                    {selection && <span className="absolute inset-0 z-30 rounded-xl border-2 border-transparent aria-checked:border-primary aria-checked:bg-primary/15" role="checkbox" aria-label={"Chọn "+image.file_name} aria-checked={selection.ids.has(image.id)}>
+                      <span data-range-handle="" className="inline-flex size-11 touch-none items-center justify-center"><CircleCheck size={24} className={selection.ids.has(image.id)?"rounded-full bg-primary text-white":"rounded-full bg-black/30 text-white"}/></span>
+                    </span>}
                     <GalleryImageTile
                       imageSrc={imageSrc}
                       image={image}
@@ -203,7 +211,7 @@ export default function GalleryImageGrid({
                             }
                             onToggleStar?.(image.id, !!image.is_starred);
                           }}
-                          className={publicMode ? "photo-action like-photo" : "absolute left-2 top-2 h-8 w-8 z-20 flex items-center justify-center rounded-full transition-all "+(image.is_starred?"opacity-100":"opacity-0 group-hover:opacity-100")} style={publicMode ? undefined : overlayChipStyle} aria-pressed={publicMode ? isClientReacted : !!image.is_starred}
+                          className={publicMode ? "photo-action like-photo" : "absolute left-2 top-2 h-8 w-8 z-20 flex items-center justify-center rounded-full transition-all "+(image.is_starred?"opacity-100":"md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100")} style={publicMode ? undefined : overlayChipStyle} aria-pressed={publicMode ? isClientReacted : !!image.is_starred}
                           title={publicMode ? (isClientReacted ? "Bỏ yêu thích" : "Yêu thích") : (image.is_starred ? "Bỏ đề xuất" : "Đánh dấu đề xuất")}
                         >
                           {publicMode ? (
@@ -226,7 +234,7 @@ export default function GalleryImageGrid({
                       ) : null}
 
                       {/* publicMode: góc trái-dưới giờ là nút ✓ → chip ghi chú dời lên trái-trên (admin giữ nguyên vì trái-trên có nút Star) */}
-                      {commentsPerImage[image.id]?.length > 0 && (
+                      {publicMode && commentsPerImage[image.id]?.length > 0 && (
                         <div
                           className={`absolute ${publicMode ? "left-2 top-2" : "left-2 bottom-2"} z-20 flex h-7 w-7 items-center justify-center rounded-full`}
                           style={overlayChipStyle}
@@ -236,17 +244,17 @@ export default function GalleryImageGrid({
                         </div>
                       )}
 
-                      {!publicMode && (showFileBadge || image.is_selected || groupHeartCount > 0) && (
+                      {!publicMode && (groupHeartCount>0 || commentsPerImage[image.id]?.length>0) && (
+                        <span className="pointer-events-none absolute bottom-2 right-2 z-20 flex items-center gap-1 rounded-full bg-black/55 px-2 py-1 text-xs text-white backdrop-blur-sm">
+                          {groupHeartCount>0 && <><Heart size={13} fill="currentColor"/>{groupHeartCount}</>}
+                          {commentsPerImage[image.id]?.length>0 && <><MessageSquare size={13}/>{commentsPerImage[image.id].length}</>}
+                        </span>
+                      )}
+                      {!publicMode && (showFileBadge || image.is_selected) && (
                         <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
                           {image.is_selected && (
-                            <span className="flex h-5 items-center justify-center rounded-full px-2" style={overlayChipStyle} title="Khách chọn">
-                              <CircleCheck size={12} className="fill-success/20 text-success" />
-                            </span>
-                          )}
-                          {groupHeartCount > 0 && (
-                            <span className="flex h-5 items-center gap-1 rounded-full px-2 text-tiny font-semibold" style={overlayChipStyle} title="Khách thả tim">
-                              <Heart size={11} className="fill-error text-error" />
-                              {groupHeartCount}
+                            <span className="flex size-6 items-center justify-center rounded-full bg-success text-white" title="Khách chọn">
+                              <CircleCheck size={17} />
                             </span>
                           )}
                           {showFileBadge && (

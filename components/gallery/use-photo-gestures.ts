@@ -45,16 +45,16 @@ export function usePhotoGestures(id: string | undefined, blocked: boolean, step:
   },[id,reset,cancel]);
   useLayoutEffect(()=>{if(blocked) cancel()},[blocked,cancel]);
 
-  function project(from:Pose, scale:number, anchor:Point, center=anchor) {
+  function project(from:Pose, scale:number, anchor:Point, center=anchor, exact=false) {
     const img=layer.current?.querySelector("img");
     if(!img || !img.naturalWidth || !img.naturalHeight) return;
     const fit=Math.min(img.clientWidth/img.naturalWidth,img.clientHeight/img.naturalHeight);
-    scale=Math.min(4,Math.max(1,scale));
+    if(!exact)scale=Math.min(4,Math.max(1,scale));
     const axis=(key:"x"|"y",pixels:number,viewport:number)=>
       clamp(center[key]-(anchor[key]-from[key])*scale/from.scale,Math.max(0,(pixels*fit*scale-viewport)/2));
     pose.current={scale,x:axis("x",img.naturalWidth,innerWidth),y:axis("y",img.naturalHeight,innerHeight)};
     paint(pose.current);
-    setZoomedId(scale>1 && id ? id : null);
+    setZoomedId(scale!==1 && id ? id : null);
   }
   function point(t: React.Touch) {
     return {x:t.clientX-innerWidth/2,y:t.clientY-innerHeight/2};
@@ -80,7 +80,7 @@ export function usePhotoGestures(id: string | undefined, blocked: boolean, step:
     const [a,b]=Array.from(e.touches,point);
     if(b && o.gap){project(o.pose,o.pose.scale*distance(a,b)/o.gap,o.anchor,midpoint(a,b));return}
     if(distance(a,o.anchor)>6){window.clearTimeout(holdTimer.current);o.moved=true}
-    if(o.pose.scale>1){project(o.pose,o.pose.scale,o.anchor,a);return}
+    if(o.pose.scale>1){project(o.pose,o.pose.scale,o.anchor,a,true);return}
     if(o.multi)return;
     const x=a.x-o.anchor.x,y=a.y-o.anchor.y;
     paint(Math.abs(x)>Math.abs(y)?{...home,x}:{...home,y:Math.max(0,y)});
@@ -106,7 +106,31 @@ export function usePhotoGestures(id: string | undefined, blocked: boolean, step:
     tap.current={...p,time:Date.now()};
     tapTimer.current=window.setTimeout(()=>{tap.current=null;hide(v=>!v)},290);
   }
-  return {layer,hidden:hidden&&!blocked,zoomed,reset,handlers:{
+  const mouse = useRef<{pose:Pose;anchor:Point}|null>(null);
+  function pixel(n:number){
+    const img=layer.current?.querySelector("img");
+    if(!n)return reset();
+    if(!img?.naturalWidth || !img.clientWidth || !img.clientHeight)return;
+    const fit=Math.min(img.clientWidth/img.naturalWidth,img.clientHeight/img.naturalHeight);
+    project(home,n/(window.devicePixelRatio*fit),{x:0,y:0},undefined,true);
+  }
+  const desktop={
+    onPointerDown(e:React.PointerEvent<HTMLDivElement>){
+      if(e.pointerType!=="mouse"||e.button!==0||pose.current.scale<=1)return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      mouse.current={pose:pose.current,anchor:{x:e.clientX-innerWidth/2,y:e.clientY-innerHeight/2}};
+    },
+    onPointerMove(e:React.PointerEvent<HTMLDivElement>){
+      const o=mouse.current;
+      if(o&&e.currentTarget.hasPointerCapture(e.pointerId))project(o.pose,o.pose.scale,o.anchor,{x:e.clientX-innerWidth/2,y:e.clientY-innerHeight/2},true);
+    },
+    onLostPointerCapture(){mouse.current=null},
+    onWheel(e:React.WheelEvent<HTMLDivElement>){
+      if(e.ctrlKey||!e.deltaY)return;
+      project(pose.current,pose.current.scale*(e.deltaY<0?1.2:1/1.2),{x:e.clientX-innerWidth/2,y:e.clientY-innerHeight/2});
+    }
+  };
+  return {desktop,pixel,layer,hidden:hidden&&!blocked,zoomed,reset,handlers:{
     onTouchStart:(e:TouchEvent<HTMLDivElement>)=>begin(e),onTouchMove:move,onTouchEnd:end,onTouchCancel:cancel
   }};
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import type { MouseEvent, TouchEvent } from "react";
-import { useEffect, useMemo, useState } from "react";
+import type { MouseEvent } from "react";
+import { usePhotoGestures } from "@/components/gallery/use-photo-gestures";
+import { useRef, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Heart, Star, X, Image as ImageIcon, Loader2 } from "lucide-react";
 import type { GalleryImage } from "@/types/gallery";
 import type { GalleryCommentSummary } from "@/app/actions/gallery-composite-actions";
@@ -74,7 +75,9 @@ async function downloadUrl(url: string, fileName: string): Promise<boolean> {
 
 export default function GalleryLightbox({ images, initialIdx, onClose, galleryId, coverImageId, onSetCoverSuccess, commentsPerImage = {} }: GalleryLightboxProps) {
   const [currentIdx, setCurrentIdx] = useState(initialIdx);
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const retain=useRef(0);
+  const [locked,lock]=useState(false);
+  const [notes,showNotes]=useState(true);
   const [isSettingCover, setIsSettingCover] = useState(false);
 
   // Sync index when the initial index prop changes. Adjust state during render
@@ -96,13 +99,13 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
   const img = images[currentIdx];
 
   const { src, srcSet, full } = useMemo(() => getPreviewUrls(img), [img]);
-  const imageComments = commentsPerImage[img.id] || [];
+  const imageComments = img ? commentsPerImage[img.id] || [] : [];
 
   // Ảnh chờ = ĐÚNG url ô lưới đang dùng (=s600) → đã nằm trong cache trình duyệt nên vẽ
   // ngay (đo prod: load 0ms, transferSize 0). Trước đây thẻ <img> trống 0,3–2,3s vì bản
   // =s2048 phải tải mới hoàn toàn — đó là cái "chớp" user thấy khi mở ảnh.
   const placeholder = useMemo(
-    () => getResponsiveThumbnailUrl(img.thumbnail_url, img.image_url, 600),
+    () => img ? getResponsiveThumbnailUrl(img.thumbnail_url, img.image_url, 600) : "",
     [img],
   );
 
@@ -171,16 +174,24 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
     return () => links.forEach((l) => l.remove());
   }, [currentIdx, images]);
 
+  const {layer,handlers,desktop,pixel,zoomed,reset}=usePhotoGestures(img?.id,false,
+    delta=>setCurrentIdx(i=>Math.max(0,Math.min(images.length-1,i+delta))),onClose,()=>{});
+  useEffect(()=>{
+    const node=layer.current;
+    const stop=(event:WheelEvent)=>{if(!event.ctrlKey)event.preventDefault()};
+    node?.addEventListener("wheel",stop,{passive:false});
+    return ()=>node?.removeEventListener("wheel",stop);
+  },[layer]);
   // Keyboard shortcuts (desktop): Esc close, ←/→ navigate
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {if(zoomed){retain.current=0;reset()}else onClose()}
       if (e.key === "ArrowLeft") setCurrentIdx((idx) => Math.max(0, idx - 1));
       if (e.key === "ArrowRight") setCurrentIdx((idx) => Math.min(images.length - 1, idx + 1));
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [images.length, onClose]);
+  }, [images.length, onClose,zoomed,reset]);
 
   if (!img) return null;
 
@@ -199,27 +210,6 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
 
     const ok = await downloadUrl(img.image_url, downloadFileName);
     if (!ok) window.open(img.image_url, "_blank", "noopener,noreferrer");
-  };
-
-  const handleTouchStart = (e: TouchEvent<HTMLImageElement>) => {
-    const x = e.touches[0]?.clientX;
-    if (typeof x === "number") setTouchStartX(x);
-  };
-
-  const handleTouchEnd = (e: TouchEvent<HTMLImageElement>) => {
-    if (touchStartX === null) return;
-    const x = e.changedTouches[0]?.clientX;
-    setTouchStartX(null);
-    if (typeof x !== "number") return;
-
-    const diff = touchStartX - x;
-    if (Math.abs(diff) < 50) return;
-
-    if (diff > 0) {
-      setCurrentIdx((idx) => Math.min(images.length - 1, idx + 1));
-    } else {
-      setCurrentIdx((idx) => Math.max(0, idx - 1));
-    }
   };
 
   const isCover = img.id === coverImageId;
@@ -386,6 +376,14 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
         </Button>
       )}
 
+      <div className="absolute top-16 left-1/2 z-30 flex -translate-x-1/2 items-center rounded-full bg-black/65 p-1 text-xs text-white backdrop-blur" onClick={e=>e.stopPropagation()}>
+        {[0,1,2].map(n=><Button unstyled key={n} className="min-h-10 min-w-12 rounded-full hover:bg-white/20" onClick={()=>{retain.current=n;pixel(n)}}>{n?n*100+"%":"Fit"}</Button>)}
+        <Button unstyled className="min-h-10 px-2 rounded-full aria-pressed:bg-white/25" aria-pressed={locked} title="Giữ tỷ lệ pixel khi chuyển ảnh" onClick={()=>lock(!locked)}>Giữ</Button>
+        {!!imageComments.length&&<Button unstyled className="min-h-10 px-2" aria-pressed={notes} onClick={()=>showNotes(!notes)}>Ghi chú</Button>}
+      </div>
+      <div className="absolute inset-0 touch-none overflow-hidden overscroll-none" {...handlers} {...desktop}
+        onTouchMove={e=>{if(e.touches.length>1)retain.current=0;handlers.onTouchMove(e)}} onWheel={e=>{retain.current=0;desktop.onWheel(e)}}>
+      <div ref={layer} className="h-full w-full">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         key={img.id}
@@ -393,21 +391,18 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
         srcSet={displaySrc === src ? srcSet : undefined}
         sizes={displaySrc === src ? PREVIEW_SIZES : undefined}
         alt={img.file_name || "Photo"}
-        // md:h-[90vh]: desktop lấy chiều cao theo khung chứ không theo kích thước nội tại.
-        // Không có nó, ảnh chờ (=s600) hiện ở 400×600 rồi NỞ lên 540×810 khi bản 2048 vào —
-        // đo được, và một cú nhảy cỡ cũng khó chịu y như khung đen. Mobile giữ nguyên: đã
-        // khoá w-[100vw] nên hai bản cùng bề ngang, không nhảy.
-        className="max-h-[90vh] w-[100vw] max-w-[100vw] object-contain md:h-[90vh] md:w-auto md:max-w-[95vw]"
+        className="size-full select-none object-contain"
         style={{ borderRadius: "var(--radius-lg)" }}
         decoding="async"
         onClick={(e) => e.stopPropagation()}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
+        draggable={false}
+        onLoad={()=>{if(retain.current&&(locked||zoomed))pixel(retain.current)}}
       />
+      </div></div>
 
-      {imageComments.length > 0 && (
+      {notes && imageComments.length > 0 && (
         <div
-          className="absolute bottom-20 left-1/2 z-20 w-[min(420px,90vw)] -translate-x-1/2 rounded-lg bg-elevated/95 p-3 text-text-primary shadow-xl backdrop-blur"
+          className="absolute max-h-[35dvh] overflow-auto bottom-20 left-1/2 md:left-auto md:right-5 md:translate-x-0 z-20 w-[min(420px,90vw)] -translate-x-1/2 rounded-lg bg-elevated/95 p-3 text-text-primary shadow-xl backdrop-blur"
           onClick={(event) => event.stopPropagation()}
         >
           <h2 className="mb-2 text-sm font-semibold">Ghi chú của khách</h2>

@@ -23,7 +23,7 @@ import { useScrollDirection } from "@/hooks/use-scroll-direction";
 import { useScrollContainer } from "@/contexts/scroll-container";
 import { cn } from "@/lib/utils";
 
-import { MobilePrimaryStatCard, MobileSecondaryStatChip } from "./gallery-toolbar-stats";
+import { Button } from "@/components/ui/button";
 import { GalleryFilterTabs, GalleryDesktopFilterGroup, DesktopFilterDivider } from "./gallery-toolbar-filters";
 import {
   ActionButton,
@@ -244,14 +244,6 @@ export default function GalleryToolbar({
   );
 
   const hasDesktopFilters = galleries.length > 1 || rawCount > 0 || albums.length > 0;
-  const mobileSecondaryStats = useMemo(
-    // "khách chọn" (index 2) LUÔN hiện dù = 0 — đây là chốt nghiệp vụ: nhân sự lọc đúng ảnh
-    // khách chọn để hậu kỳ/in. Ẩn khi 0 thì mobile không phân biệt được "chưa ai chọn" với
-    // "không có mục này", và mất luôn nút lọc theo ảnh đã chọn.
-    () => statsItems.filter((item, index) => index > 1 && (index === 2 || Number(item.value) > 0 || item.active)),
-    [statsItems]
-  );
-
   return (
     <div 
       ref={toolbarRef}
@@ -266,7 +258,7 @@ export default function GalleryToolbar({
         boxShadow: `var(--gallery-toolbar-shadow)`,
       }}
     >
-      <div className="space-y-2.5 px-3 py-3 md:px-6 md:py-4">
+      <div className="space-y-1 px-3 py-1.5 md:px-6 md:py-2">
         <div className="flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             <Link 
@@ -301,23 +293,16 @@ export default function GalleryToolbar({
           </div>
         </div>
 
-        <div className="rounded-xl bg-bg-card px-3 py-3 shadow-xs sm:px-4">
-          <div className="space-y-3 lg:hidden">
-            <div className="grid grid-cols-2 gap-2">
-              {statsItems.slice(0, 2).map((item) => (
-                <MobilePrimaryStatCard key={item.label} item={item} />
-              ))}
-            </div>
-
-            {mobileSecondaryStats.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {mobileSecondaryStats.map((item) => (
-                  <MobileSecondaryStatChip key={item.label} item={item} />
-                ))}
-              </div>
-            )}
+        <div className="lg:rounded-xl lg:bg-bg-card lg:px-4 lg:py-2 lg:shadow-xs">
+          <div className="flex items-center justify-between lg:hidden">
+            {statsItems.map(({icon:Icon,label,value,active,onClick},i)=>(
+              <Button unstyled type="button" key={label} title={label+" · "+value} aria-label={label+" · "+value}
+                aria-pressed={i===0?activeFilter==="all":!!active} onClick={onClick}
+                className="flex min-h-11 min-w-11 items-center justify-center gap-1 border-b-2 border-transparent text-xs tabular-nums text-text-secondary aria-pressed:border-primary aria-pressed:text-primary">
+                <Icon size={17} strokeWidth={1.7}/>{Number(value)>=1000?new Intl.NumberFormat("vi-VN",{maximumFractionDigits:1}).format(Number(value)/1000)+"K":value}
+              </Button>
+            ))}
           </div>
-
           <div className="hidden lg:flex lg:items-center lg:justify-between lg:gap-3">
             <StatsBar items={statsItems} className="min-w-0 flex-1" />
 

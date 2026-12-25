@@ -6,7 +6,7 @@ import { updateGallerySettings } from "@/app/actions/gallery-admin-actions";
 import { reorderImages } from "@/app/actions/gallery-selection-actions";
 import type { GallerySettingsPayload } from "@/app/actions/gallery-core";
 import { toast } from "sonner";
-import GalleryImageGrid from "./gallery-image-grid"; // Using CSS Grid version (works better)
+import {AdminWorkspace} from "./admin-workspace"; // Using CSS Grid version (works better)
 import GalleryImageList from "./gallery-image-list";
 import GalleryLightbox from "./gallery-lightbox";
 import ProofPanel from "./proof-panel";
@@ -195,7 +195,10 @@ export default function GalleryFullPage({
         onOpenListModal={() => setIsListModalOpen(true)}
       />
 
-      {activeGalleryId && <ProofPanel key={activeGalleryId} gallery={activeGalleryId} />}
+      {activeGalleryId && <div className="mx-3 mt-2 flex items-center justify-between gap-2 md:mx-6">
+        <span className="text-xs text-text-secondary">{selectedCount} ảnh khách chọn</span>
+        <ProofPanel key={activeGalleryId} gallery={activeGalleryId} />
+      </div>}
       <GalleryFilterModal
         isOpen={isFilterModalOpen}
         onClose={() => setIsFilterModalOpen(false)}
@@ -244,7 +247,7 @@ export default function GalleryFullPage({
           onReorder={reorderEnabled ? handleReorder : undefined}
         />
       ) : (
-        <GalleryImageGrid
+        <AdminWorkspace key={JSON.stringify([activeGalleryId,activeAlbumId,activeFilter,fileFilter,sortBy])}
           groups={filteredGroups}
           onImageClick={(idx: number) => setLightboxIdx(idx)}
           reactionCounts={reactionCounts}
