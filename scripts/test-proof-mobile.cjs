@@ -14,7 +14,7 @@ import {AdminWorkspace} from '@/components/contracts/gallery/admin-workspace';
 import Viewer from '@/components/contracts/gallery/gallery-lightbox';
 function Admin(){
  const [i,set]=useState(null);
- return <><AdminWorkspace groups={photos.map(p=>({images:[p],fileGroup:p.id,displayImage:p}))} onImageClick={set}/>{i!==null&&<Viewer images={photos} initialIdx={i} onClose={()=>set(null)}/>}</>
+ return <><AdminWorkspace ticket={<Panel gallery="inactive"/>} groups={photos.map(p=>({images:[p],fileGroup:p.id,displayImage:p}))} onImageClick={set}/>{i!==null&&<Viewer images={photos} initialIdx={i} onClose={()=>set(null)}/>}</>
 }
 import Album from '@/components/gallery/public-gallery-client';
 import {photos} from './mock';
@@ -52,6 +52,7 @@ export const staffReview=async(batch,editor,cmd)=>({success:true,data:sql?await 
 export const prepareProofDrive=async()=>({success:false});
 let assigned=false,received=false;
 export const manageProof=async(id,cmd)=>{
+ if(id==='inactive')return {success:true,data:{enabled:false}};
  if(sql){
  const data=await sql(cmd);
  return {success:true,data:{enabled:true,locked:data.locked,receipt:data.batch?.receipt,task:data.batch?.task_id,tasks:[{id:'task',label:'Lan'}]}};
@@ -86,6 +87,20 @@ await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({conte
 const admin=width===1440||width===391;
 await p.goto('http://localhost/'+(admin?'admin':'')+(secured?'?protected':''));await p.addStyleTag({content:css.css});await p.addScriptTag({path:path.join(dir,'app.js')});
 if(admin){
+ for(const w of width===391?[320,391,430]:[1440]){
+   await p.setViewportSize({width:w,height:820});
+   await p.getByRole('button',{name:'Phiếu hậu kỳ',exact:true}).click();
+   const ticket=p.locator('dialog.proof-sheet[open]');
+   const enable=ticket.getByRole('button',{name:'Bật chốt ảnh'});
+   await enable.waitFor();
+   const box=await ticket.boundingBox(),cta=await enable.boundingBox();
+   assert(box.y+box.height-cta.y-cta.height>=18&&cta.x-box.x>=18);
+   assert(box.width<=370&&box.width<=w-30);
+   assert(await ticket.evaluate(node=>Array.from(node.querySelectorAll('.proof-content,fieldset')).every(x=>x.scrollWidth<=x.clientWidth+1)));
+   await p.screenshot({path:path.join(dir,'proof-'+w+'.png')});
+   await ticket.getByRole('button',{name:'Đóng'}).click();
+ }
+ await p.setViewportSize({width,height:820});
  const tile=p.locator('[data-admin-index]');
  await tile.first().click();
  await p.getByText('200%',{exact:true}).click();
@@ -137,7 +152,7 @@ await p.getByText('So sánh hai ảnh').waitFor();
 await p.reload();await p.addStyleTag({content:css.css});await p.addScriptTag({path:path.join(dir,'app.js')});
 await click('So sánh hai ảnh');
 await p.locator('dialog[open] img').first().tap();await p.locator('dialog[open] img').last().tap();
-await p.getByText(/B · Family/).tap();await p.locator('dialog[open]').getByText('Đóng').tap();
+await p.getByText(/B · Family/).tap();await p.locator('dialog[open]').getByRole('button',{name:'Đóng',exact:true}).tap();
 await click('Tất cả');
 await p.locator('[title="Chọn hậu kỳ"]').first().tap();
 await p.getByText('Đã chọn 1/2 ảnh').waitFor();
@@ -197,12 +212,12 @@ await click('Chốt và gửi 2 ảnh');await click('Xác nhận gửi studio');
 await p.getByText('Đã gửi studio',{exact:true}).waitFor();
 assert.equal(await p.locator('dialog[open] img').count(),2);
 
-await p.locator('dialog[open]').getByText('Đóng').tap();
+await p.locator('dialog[open]').getByRole('button',{name:'Đóng',exact:true}).tap();
 await p.getByText('Phiếu hậu kỳ',{exact:true}).first().evaluate(el=>el.click());
 await p.locator('dialog[open] input[type=checkbox]').first().check();
 await p.locator('dialog[open] input[type=checkbox]').last().check();
 await click('Giao · Lan');await p.getByText('Đã giao việc',{exact:true}).waitFor();
-await p.locator('dialog[open]').getByText('Đóng').tap();
+await p.locator('dialog[open]').getByRole('button',{name:'Đóng',exact:true}).tap();
 await p.getByRole('button',{name:'Phiếu hậu kỳ',exact:true}).last().evaluate(el=>el.click());
 await p.locator('dialog[open]').getByText('Giữ nụ cười tự nhiên').waitFor();await click('Xác nhận nhận việc');await p.getByText('Đã nhận phiếu',{exact:false}).waitFor();
 if(database&&width===390){
@@ -210,13 +225,13 @@ if(database&&width===390){
  await p.getByPlaceholder('Link tệp hoặc thư mục Google Drive').fill('https://drive.google.com/drive/folders/TEST');
  await click('Gửi PO kiểm tra');
  await p.getByText('Chờ PO duyệt · Lần 1',{exact:true}).waitFor();
- await p.locator('dialog[open]').getByText('Đóng').tap();
+ await p.locator('dialog[open]').getByRole('button',{name:'Đóng',exact:true}).tap();
  await p.getByRole('button',{name:'Phiếu hậu kỳ',exact:true}).first().evaluate(el=>el.click());
  p.once('dialog',d=>d.accept());
  await click('Gửi khách duyệt');
  await p.getByText('Chờ khách duyệt · Lần 1',{exact:true}).waitFor();
 }
-await p.locator('dialog[open]').getByText('Đóng').tap();
+await p.locator('dialog[open]').getByRole('button',{name:'Đóng',exact:true}).tap();
 await click('Biên nhận');
 if(database&&width===390){
  await p.getByPlaceholder('Nội dung cần chỉnh lại').fill('Chỉnh sáng');

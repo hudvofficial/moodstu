@@ -1,6 +1,7 @@
 "use client";
 
 import ReviewRound from "@/components/gallery/review-round";
+import { X } from "lucide-react";
 import { SheetDialog } from "@/components/ui/compact-dialog";
 import { useRef,useState } from "react";
 import { prepareProofDrive } from "@/app/actions/gallery-proof-drive";
@@ -20,9 +21,9 @@ function Files({proof,check,checked,previous}:{proof:GalleryProof;check?:(id:str
     {proof.items.map(item=>{
       const prior=previous?.items.find(i=>i.id===item.id);
       return <div className="border-b border-current/10 py-2 break-words" key={item.id}>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           {check && <Input unstyled withBaseStyles={false} aria-label={"Đã khớp "+item.name} type="checkbox" checked={checked?.includes(item.id)} onChange={()=>check(item.id)}/>}
-          {item.drive?<a className="underline" href={"https://drive.google.com/open?id="+encodeURIComponent(item.drive)} target="_blank" rel="noreferrer">{item.name}</a>:item.name}
+          {item.drive?<a className="min-w-0 underline" href={"https://drive.google.com/open?id="+encodeURIComponent(item.drive)} target="_blank" rel="noreferrer">{item.name}</a>:item.name}
           {previous && (!prior?" · Mới":JSON.stringify(prior.notes)!==JSON.stringify(item.notes)?" · Đổi lời dặn":"")}
         </div>
         {item.notes.map((note,index)=><p className="whitespace-pre-line" key={index}>{note}</p>)}
@@ -79,19 +80,25 @@ export default function ProofPanel({gallery,task}:{gallery?:string;task?:string}
     }catch(e){setError(e instanceof Error?e.message:"Không đọc được thư mục");}
     finally{setBusy(false);}
   }
+  const compact=!!gallery && (!staff?.enabled || !proof || !staff.locked);
   return <>
     <Button variant="secondary" className="shrink-0" onClick={()=>{setStaff(null);setJobs(undefined);setFolder("");setMatches([]);dialog.current?.showModal();void load();}}>
       Phiếu hậu kỳ
     </Button>
-    <SheetDialog ref={dialog} aria-label="Phiếu hậu kỳ" className="space-y-4 p-4">
-      <header className="flex items-center justify-between"><strong>Phiếu hậu kỳ</strong>
-        <Button variant="secondary"  onClick={()=>dialog.current?.close()}>Đóng</Button></header>
+    <SheetDialog ref={dialog} aria-label="Phiếu hậu kỳ" className="proof-sheet" data-compact={compact}>
+      <header className="flex shrink-0 items-center justify-between gap-2 px-5 pt-3 pb-1">
+        <h2 className="text-base font-medium">Phiếu hậu kỳ</h2>
+        <Button unstyled aria-label="Đóng" className="-mr-3 inline-flex size-11 items-center justify-center rounded-full text-text-secondary hover:bg-bg-hover" onClick={()=>dialog.current?.close()}>
+          <X size={18} strokeWidth={1.7}/>
+        </Button>
+      </header>
+      <div className="proof-content">
       {error && <p role="alert">{error}</p>}
       {busy && <p>Đang xử lý…</p>}
-      <fieldset disabled={busy} className="space-y-3">
+      <fieldset disabled={busy} className="min-w-0 space-y-3">
         {staff && (!staff.enabled ? <>
-          <p>Chỉ bật cho album chọn ảnh đã đặt mật khẩu và hạn mức. Người có mật khẩu được quyền chốt. Album cũ giữ lựa chọn làm nháp.</p>
-          <Button variant="secondary"  onClick={()=>load({action:"enable"})}>Bật chốt ảnh cho bộ này</Button>
+          <p className="text-text-secondary">Khách có mật khẩu có thể chốt ảnh theo hạn mức của album. Các ảnh đã chọn vẫn được giữ trong bản nháp.</p>
+          <Button variant="primary" className="mt-1 w-full" onClick={()=>load({action:"enable"})}>Bật chốt ảnh</Button>
         </> : !proof || !staff.locked ? <p>Đang chờ khách chốt{proof?" lại sau bản "+proof.edition:""}.</p> : <>
           <p>{staff.requested?"Khách yêu cầu đổi ảnh":staff.acknowledged?"Editor đã nhận":staff.task?"Đã giao việc":"Đánh dấu từng tệp sau khi kiểm tra đúng nguồn."}</p>
           {!staff.task&&!staff.requested&&<div className="space-y-2">
@@ -117,10 +124,11 @@ export default function ProofPanel({gallery,task}:{gallery?:string;task?:string}
           <Button variant="secondary"  disabled={!reason.trim()} onClick={()=>load({action:"reopen",batch:proof.batch!,reason})}>Mở lại để khách chọn</Button>
         </>)}
         {jobs?.length===0 && <p>Chưa có bản chốt đang giao cho việc này.</p>}
-        {jobs?.map(j=><div key={j.proof.batch}><Files proof={j.proof}/>{j.received&&!j.paused&&<ReviewRound proof={j.proof} editor/>}
+        {jobs?.map(j=><div className="space-y-3" key={j.proof.batch}><Files proof={j.proof}/>{j.received&&!j.paused&&<ReviewRound proof={j.proof} editor/>}
           {j.paused?"Tạm dừng để rà yêu cầu đổi ảnh":j.received?"Đã nhận phiếu":<Button variant="secondary"  onClick={()=>load(undefined,j.proof.batch)}>Xác nhận nhận việc</Button>}
         </div>)}
       </fieldset>
+      </div>
     </SheetDialog>
   </>;
 }
