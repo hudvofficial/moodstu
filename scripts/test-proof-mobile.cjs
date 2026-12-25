@@ -13,6 +13,20 @@ import {useState} from 'react';
 import {AdminWorkspace} from '@/components/contracts/gallery/admin-workspace';
 import Viewer from '@/components/contracts/gallery/gallery-lightbox';
 import GalleryToolbar from '@/components/contracts/gallery/gallery-toolbar';
+import {TabsFilter} from '@/components/ui/tabs-filter';
+import {ThumbnailIcon} from '@/components/ui/thumbnail-icon';
+import {AlbumSlugInput} from '@/components/ui/album-slug-input';
+import GalleryImageList from '@/components/contracts/gallery/gallery-image-list';
+function Responsive(){
+ return <div data-responsive="" style={{padding:24}}>
+ {[[ "Được chọn","Yêu thích","Có ghi chú","Danh sách tổng"],["Copy tại Local","Google Drive","Export Pack"]].map(labels=>
+ <TabsFilter key={labels[0]} fitPanel variant="pills" tabs={labels.map(label=>({label,value:label}))} activeTab={labels[0]} onChange={()=>{}}/>)}
+ <AlbumSlugInput value="mot-ten-album-rat-dai-de-kiem-tra" onChange={()=>{}}/>
+ <GalleryImageList groups={photos.map(p=>({images:[p],fileGroup:p.id,displayImage:p}))} onToggleStar={()=>{}} onImageClick={()=>{}}/>
+ {[72,80,119,120,159,160,219,220].map(w=><div className="mood-thumbnail" key={w} style={{width:w}} data-width={w}>
+ {["star","heart","note","selected","bulk"].map(kind=><ThumbnailIcon kind={kind} key={kind}/>)}</div>)}
+ </div>
+}
 function Admin(){
  const [album,change]=useState("inactive");
  const [i,set]=useState(null);
@@ -21,12 +35,12 @@ function Admin(){
  return <><GalleryToolbar galleryTitle="dr-sen-lan" contractId="test" breadcrumbItems={[]} desktopTools={bind} mobileTools={bindMobile}
  galleries={[{id:'inactive',title:'dr-sen-lan',imageCount:144},{id:'next',title:'Ngày cưới Final',imageCount:294}]} activeGalleryId={album} onSetActiveGalleryId={change} onSetFileFilter={()=>{}}
  galleryStatus="draft" images={photos} groupedImages={[]} totalImageCount={144} albums={[]} selectedCount={12} starredCount={2} totalHearts={3} commentCount={11} viewMode="grid" activeFilter="all" fileFilter="all" sortBy="manual" rawCount={0} jpgCount={4} selectedDownloadFiles={[]} allDownloadFiles={[]}/>
- <AdminWorkspace desktopTools={slot} mobileTools={mobile} groups={photos.map(p=>({images:[p],fileGroup:p.id,displayImage:p}))} onImageClick={set}/>{i!==null&&<Viewer images={photos} initialIdx={i} onClose={()=>set(null)}/>}</>
+ <AdminWorkspace desktopTools={slot} mobileTools={mobile} onToggleStar={()=>{}} groups={photos.map(p=>({images:[p],fileGroup:p.id,displayImage:p}))} onImageClick={set}/>{i!==null&&<Viewer images={photos} initialIdx={i} onClose={()=>set(null)}/>}</>
 }
 import Album from '@/components/gallery/public-gallery-client';
 import {photos} from './mock';
 import Panel from '@/components/contracts/gallery/proof-panel';
-createRoot(document.getElementById("root")).render(location.pathname==="/admin"?<Admin/>:<><Album gallery={{id:"demo",title:"Ảnh gia đình",needsPassword:!!location.search,accessToken:location.search?btoa(JSON.stringify({capability:"view"})):"mock",access_url:"test",capability:"select",status:"shared",selection_limit:2,proofing_enabled:true,imageCount:4,gallery_images:photos}}/><Panel gallery="demo"/><Panel task="task"/></>);`);
+createRoot(document.getElementById("root")).render(location.search==="?responsive"?<Responsive/>:location.pathname==="/admin"?<Admin/>:<><Album gallery={{id:"demo",title:"Ảnh gia đình",needsPassword:!!location.search,accessToken:location.search?btoa(JSON.stringify({capability:"view"})):"mock",access_url:"test",capability:"select",status:"shared",selection_limit:2,proofing_enabled:true,imageCount:4,gallery_images:photos}}/><Panel gallery="demo"/><Panel task="task"/></>);`);
 write('mock.ts',`export const photos=[1,2,3,4].map(i=>({id:'p'+i,file_name:'Family-'+i+'.jpg',file_group:'a'+i,thumbnail_url:'/photo.svg',image_url:'/photo.svg',width:400,height:600,is_selected:false}));
 const hearts=JSON.parse(sessionStorage.getItem("fixture-hearts")||"{}"),notes={};let receipt;
 const sql=window.runProof;
@@ -100,6 +114,9 @@ if(admin){
  for(const w of width===391?[320,375,390,391,430,768]:[1024,1280,1440]){
    await p.setViewportSize({width:w,height:820});
    await p.getByRole('button',{name:'Tác vụ',exact:true}).waitFor();
+   const star=p.locator('[data-admin-index] button [data-thumb-icon="star"]').first();
+   await star.waitFor({state:'attached'});
+   assert(await star.evaluate(el=>el.closest("button").offsetWidth>=44&&el.closest("button").offsetHeight>=44));
    const stats=p.locator('.mood-gallery-stats');
    await stats.waitFor();
    await stats.evaluate(row=>document.fonts.ready.then(()=>true));
@@ -159,7 +176,26 @@ if(admin){
  assert.equal(await p.locator('dialog[open] figure').count(),2);
  await p.keyboard.press('Escape');
  await p.getByTitle('Thoát chọn').click();
- assert.deepEqual(errors,[]);console.log('Admin V9 OK',width);await p.close();continue;
+ await p.goto('http://localhost/?responsive');await p.addStyleTag({content:css.css});await p.addScriptTag({path:path.join(dir,'app.js')});
+ await p.locator('[data-responsive]').waitFor();
+ for(const w of width===391?[320,390,430]:[1440]){
+   await p.setViewportSize({width:w,height:820});
+   const issues=await p.locator('[data-responsive]').evaluate(root=>{
+     const failures=[];
+     for(const el of root.querySelectorAll('[data-width] [data-thumb-icon]')){
+       const width=Number(el.parentElement.dataset.width),n=width<80?0:width<120?1:width<160?2:width<220?3:4;
+       if(el.offsetWidth!==16+n*4||el.querySelector('svg').getBoundingClientRect().width!==10+n*2)failures.push([width,el.offsetWidth,el.dataset.thumbIcon]);
+     }
+     for(const el of root.querySelectorAll('[role=button],button,input')){
+       const b=el.getBoundingClientRect(),parent=el.parentElement.getBoundingClientRect();
+       if(b.right>parent.right+1||b.right>innerWidth||el.tagName!=='INPUT'&&el.scrollWidth>el.clientWidth+1)failures.push([el.innerText,b.right,parent.right]);
+     }
+     return failures;
+   });
+   assert.deepEqual(issues,[],'responsive '+w+': '+JSON.stringify(issues));
+   await p.screenshot({path:path.join(dir,'responsive-'+w+'.png')});
+ }
+ assert.deepEqual(errors,[]);console.log('Admin V9.1 OK',width);await p.close();continue;
 }
 
 const click=s=>p.getByText(s,{exact:true}).first().tap();

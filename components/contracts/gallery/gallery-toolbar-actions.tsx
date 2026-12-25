@@ -85,10 +85,13 @@ export interface GalleryMoreMenuProps {
   onOpenFilterDrive?: () => void;
   onOpenFilterLocal?: () => void;
   proofAction?: {label:string;open:()=>void};
+  layout?:{list:boolean;toggle:()=>void};
   onGuide?:()=>void;
   onOpenList?: () => void;
   disableFilter?: boolean;
 }
+
+const menuRow = "flex min-h-11 w-full shrink-0 items-center !justify-start gap-2.5 rounded-md !px-3 !py-2 !text-sm !font-medium !text-text-main hover:!bg-bg-hover transition-colors [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-text-secondary";
 
 export function GalleryMoreMenu({
   downloadFiles,
@@ -98,7 +101,7 @@ export function GalleryMoreMenu({
   onOpenSettings,
   onOpenFilterDrive,
   onOpenFilterLocal,
-  onOpenList, proofAction, onGuide,
+  onOpenList, proofAction, onGuide, layout,
   disableFilter = false,
 }: GalleryMoreMenuProps) {
   const [open, setOpen] = useState(false);
@@ -135,12 +138,12 @@ export function GalleryMoreMenu({
 
       {open && (
         <div className="card-base absolute right-0 top-full z-30 mt-2 w-56 max-h-[65dvh] overflow-y-auto p-1 shadow-lg border border-border rounded-xl flex flex-col">
-          <Button unstyled onClick={() => { if (onOpenShare) onOpenShare(); setOpen(false); }} className="flex h-9 w-full items-center justify-start gap-2.5 px-3 rounded-md text-caption font-medium text-text-main hover:bg-bg-hover transition-colors">
+          <Button unstyled onClick={() => { if (onOpenShare) onOpenShare(); setOpen(false); }} className={menuRow}>
             <Share2 size={14} className="text-text-muted" />
             <span>Chia sẻ album</span>
           </Button>
 
-          <Button unstyled onClick={() => { if (onOpenSettings) onOpenSettings(); setOpen(false); }} className="flex h-9 w-full items-center justify-start gap-2.5 px-3 rounded-md text-caption font-medium text-text-main hover:bg-bg-hover transition-colors">
+          <Button unstyled onClick={() => { if (onOpenSettings) onOpenSettings(); setOpen(false); }} className={menuRow}>
             <Settings size={14} className="text-text-muted" />
             <span>Tùy chỉnh</span>
           </Button>
@@ -149,25 +152,28 @@ export function GalleryMoreMenu({
             unstyled 
             disabled={disableFilter || !onOpenFilterDrive}
             onClick={() => { if (onOpenFilterDrive && !disableFilter) { onOpenFilterDrive(); setOpen(false); } }} 
-            className="flex h-9 w-full items-center justify-start gap-2.5 px-3 rounded-md text-caption font-medium text-text-main hover:bg-bg-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className={menuRow}
           >
             <Cloud size={14} className="text-text-muted" />
-            <span>Lọc file trên drive</span>
+            <span>Lọc file trên Drive</span>
           </Button>
 
           <Button 
             unstyled 
             disabled={disableFilter || !onOpenFilterLocal}
             onClick={() => { if (onOpenFilterLocal && !disableFilter) { onOpenFilterLocal(); setOpen(false); } }} 
-            className="flex h-9 w-full items-center justify-start gap-2.5 px-3 rounded-md text-caption font-medium text-text-main hover:bg-bg-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className={menuRow}
           >
             <HardDrive size={14} className="text-text-muted" />
             <span>Lọc file trên máy tính</span>
           </Button>
 
-          {proofAction&&<Button variant="ghost" size="sm" className="justify-start" onClick={()=>{setOpen(false);proofAction.open()}}><ClipboardCheck size={15}/>{proofAction.label}</Button>}
-          {onGuide&&<Button variant="ghost" size="sm" className="justify-start" onClick={()=>{setOpen(false);onGuide()}}><CircleHelp size={15}/>Hướng dẫn</Button>}
-          <Button unstyled onClick={() => { if (onOpenList) onOpenList(); setOpen(false); }} className="flex h-9 w-full items-center justify-start gap-2.5 px-3 rounded-md text-caption font-medium text-text-main hover:bg-bg-hover transition-colors">
+          {layout&&<Button unstyled className={menuRow} onClick={()=>{setOpen(false);layout.toggle()}}>
+            {layout.list?<LayoutGrid/>:<List/>}{layout.list?"Dạng lưới":"Dạng danh sách"}
+          </Button>}
+          {proofAction&&<Button unstyled className={menuRow} onClick={()=>{setOpen(false);proofAction.open()}}><ClipboardCheck size={15}/>{proofAction.label}</Button>}
+          {onGuide&&<Button unstyled className={menuRow} onClick={()=>{setOpen(false);onGuide()}}><CircleHelp size={15}/>Hướng dẫn</Button>}
+          <Button unstyled onClick={() => { if (onOpenList) onOpenList(); setOpen(false); }} className={menuRow}>
             <List size={14} className="text-text-muted" />
             <span>Xem danh sách</span>
           </Button>
@@ -179,7 +185,7 @@ export function GalleryMoreMenu({
             fetchFiles={fetchDownloadFiles}
             label={downloadLabel}
             variant="button"
-            className="h-9 w-full justify-start gap-2.5 px-3 rounded-md text-caption font-medium text-text-main hover:bg-bg-hover bg-transparent border-0 shadow-none shrink-0 transition-colors"
+            className={cn(menuRow,"!bg-transparent !border-0 !shadow-none")}
           />
         </div>
       )}

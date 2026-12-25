@@ -334,7 +334,7 @@ export default function GalleryToolbar({desktopTools,mobileTools,
             </div>
             <div className="hidden min-[420px]:block"><GalleryStatusBadge status={galleryStatus} accessUrl={galleryAccessUrl} /></div>
             <div className="lg:hidden">
-              <GalleryMoreMenu proofAction={proofAction} onGuide={()=>showGuide(true)}
+              <GalleryMoreMenu layout={{list:viewMode==="list",toggle:()=>onViewMode(viewMode==="list"?"grid":"list")}} proofAction={proofAction} onGuide={()=>showGuide(true)}
                 downloadFiles={selectedCount > 0 ? selectedDownloadFiles : allDownloadFiles}
                 fetchDownloadFiles={selectedCount > 0 ? fetchAllSelectedDownloadFiles : fetchAllDownloadFiles}
                 downloadLabel={selectedCount > 0 ? `Tải ${selectedCount} đã chọn` : "Tải tất cả"}

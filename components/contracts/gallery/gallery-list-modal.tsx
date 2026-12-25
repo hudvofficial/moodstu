@@ -103,7 +103,7 @@ export function GalleryListModal({
       title="Danh sách ảnh"
     >
       <div className="space-y-4">
-        <TabsFilter
+        <TabsFilter fitPanel
           tabs={[
             { label: "Được chọn", value: "selected" },
             { label: "Yêu thích", value: "hearted" },
@@ -113,7 +113,7 @@ export function GalleryListModal({
           activeTab={activeTab}
           onChange={setActiveTab}
           variant="pills"
-          className="w-full text-caption -mt-2"
+          className="w-full text-caption"
         />
 
         <div className="space-y-3 pt-2">

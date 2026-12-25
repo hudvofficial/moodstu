@@ -247,7 +247,7 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="grid grid-cols-3 items-center px-4 py-3"
+          className="grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-3 items-center px-4 py-3"
           style={{
             paddingTop: "calc(var(--space-base) + env(safe-area-inset-top))",
             paddingLeft: "calc(var(--space-base) + env(safe-area-inset-left))",
@@ -255,11 +255,11 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
           }}
         >
           {/* Left: Trống */}
-          <div className="flex justify-start"></div>
+          <div className="hidden xl:flex justify-start"></div>
 
           {/* Center: File name */}
-          <div className="flex justify-center min-w-0">
-            <span className="text-sm font-medium text-white/90 truncate px-3 py-1 bg-black/30 rounded-full max-w-[200px] md:max-w-[400px]">
+          <div className="flex justify-start xl:justify-center min-w-0">
+            <span title={img.file_name||undefined} className="text-sm font-medium text-white/90 truncate px-3 py-1 bg-black/30 rounded-full max-w-full md:max-w-[400px]">
               {img.file_name || "Photo"}
             </span>
           </div>
@@ -376,10 +376,10 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
         </Button>
       )}
 
-      <div className="absolute top-16 left-1/2 z-30 flex -translate-x-1/2 items-center rounded-full bg-black/65 p-1 text-xs text-white backdrop-blur" onClick={e=>e.stopPropagation()}>
-        {[0,1,2].map(n=><Button unstyled key={n} className="min-h-10 min-w-12 rounded-full hover:bg-white/20" onClick={()=>{retain.current=n;pixel(n)}}>{n?n*100+"%":"Fit"}</Button>)}
-        <Button unstyled className="min-h-10 px-2 rounded-full aria-pressed:bg-white/25" aria-pressed={locked} title="Giữ tỷ lệ pixel khi chuyển ảnh" onClick={()=>lock(!locked)}>Giữ</Button>
-        {!!imageComments.length&&<Button unstyled className="min-h-10 px-2" aria-pressed={notes} onClick={()=>showNotes(!notes)}>Ghi chú</Button>}
+      <div className="absolute top-[calc(3.75rem+env(safe-area-inset-top))] left-1/2 z-30 flex max-w-[96%] -translate-x-1/2 items-center rounded-full bg-black/55 px-1 text-xs text-white backdrop-blur" onClick={e=>e.stopPropagation()}>
+        {[0,1,2].map(n=><Button unstyled key={n} className="min-h-11 min-w-11 rounded-full hover:bg-white/20" onClick={()=>{retain.current=n;pixel(n)}}>{n?n*100+"%":"Fit"}</Button>)}
+        <Button unstyled className="min-h-11 whitespace-nowrap px-2 rounded-full aria-pressed:bg-white/25" aria-pressed={locked} title="Giữ tỷ lệ pixel khi chuyển ảnh" onClick={()=>lock(!locked)}>Giữ</Button>
+        {!!imageComments.length&&<Button unstyled className="min-h-11 whitespace-nowrap px-2" aria-pressed={notes} onClick={()=>showNotes(!notes)}>Ghi chú</Button>}
       </div>
       <div className="absolute inset-0 touch-none overflow-hidden overscroll-none" {...handlers} {...desktop}
         onTouchMove={e=>{if(e.touches.length>1)retain.current=0;handlers.onTouchMove(e)}} onWheel={e=>{retain.current=0;desktop.onWheel(e)}}>

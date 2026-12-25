@@ -1,5 +1,6 @@
 "use client";
 
+import { ThumbnailIcon } from "@/components/ui/thumbnail-icon";
 import { useState } from "react";
 import { CircleCheck, GripVertical, Heart, ImageIcon, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -43,8 +44,8 @@ export default function GalleryImageList({
     : "80px minmax(220px,1fr) 84px 110px 40px 60px";
 
   return (
-    <div className="overflow-x-auto px-3 py-3 md:px-6 md:py-4">
-      <div style={{ minWidth: 720 }}>
+    <div className="min-w-0 px-2 py-2 md:px-6 md:py-4">
+      <div className="min-w-0">
         <div
           className="mb-1 hidden items-center gap-3 px-3 py-2 lg:grid"
           style={{
@@ -84,7 +85,7 @@ export default function GalleryImageList({
               tabIndex={0}
               onClick={() => onImageClick(index)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") onImageClick(index);
+                if (event.target===event.currentTarget && (event.key === "Enter" || event.key === " ")) {event.preventDefault();onImageClick(index);}
               }}
               draggable={draggable}
               onDragStart={draggable ? (event) => {
@@ -110,7 +111,7 @@ export default function GalleryImageList({
                 setDragIndex(null);
                 setDragOverIndex(null);
               } : undefined}
-              className="grid cursor-pointer items-center gap-3 rounded-lg border-b border-border-light px-3 py-2 transition-colors duration-150 hover:bg-bg-hover"
+              className="flex min-w-0 cursor-pointer items-center gap-1 lg:grid lg:gap-3 rounded-lg border-b border-border-light px-1 py-2 lg:px-3 transition-colors duration-150 hover:bg-bg-hover"
               style={{
                 gridTemplateColumns: headerColumns,
                 opacity: isDragging ? 0.5 : 1,
@@ -120,7 +121,7 @@ export default function GalleryImageList({
             >
               {draggable && (
                 <div
-                  className="flex items-center justify-center text-text-muted"
+                  className="hidden lg:flex items-center justify-center text-text-muted"
                   onMouseDown={(event) => event.stopPropagation()}
                   onClick={(event) => event.stopPropagation()}
                 >
@@ -128,7 +129,7 @@ export default function GalleryImageList({
                 </div>
               )}
 
-              <div className="relative overflow-hidden rounded-md" style={{ width: 80, height: 56 }}>
+              <div className="mood-thumbnail relative h-14 w-14 shrink-0 overflow-hidden rounded-md lg:w-20">
                 {/* eslint-disable-next-line @next/next/no-img-element -- Drive thumbnail URL is computed per tile width */}
                 <img
                   src={getResponsiveThumbnailUrl(image.thumbnail_url, image.image_url, 240)}
@@ -139,7 +140,7 @@ export default function GalleryImageList({
                 />
                 {image.is_starred && (
                   <div className="absolute left-1 top-1">
-                    <Star size={12} className="fill-warning text-warning" />
+                    <ThumbnailIcon kind="star"/>
                   </div>
                 )}
                 {watermarkEnabled && (
@@ -170,13 +171,14 @@ export default function GalleryImageList({
                 </div>
               </div>
 
-              <p className="truncate text-body-sm text-text-primary">
+              <div className="min-w-0 flex-1 px-1 lg:px-0"><p title={image.file_name||undefined} className="truncate text-body-sm text-text-primary">
                 {image.file_name || `Photo ${index + 1}`}
               </p>
+                <p className="text-xs text-text-secondary lg:hidden">{fileType} · {dateLabel}</p>
+              </div>
+              <div className="hidden lg:block"><Badge variant={group.hasRaw ? "primary" : "neutral"}>{fileType}</Badge></div>
 
-              <Badge variant={group.hasRaw ? "primary" : "neutral"}>{fileType}</Badge>
-
-              <span className="text-caption text-text-muted">{dateLabel}</span>
+              <span className="hidden lg:inline text-caption text-text-muted">{dateLabel}</span>
 
               <div className="flex items-center justify-center">
                 {hearts > 0 ? (
@@ -199,13 +201,7 @@ export default function GalleryImageList({
                       event.stopPropagation();
                       onToggleStar(image.id, !!image.is_starred);
                     }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.stopPropagation();
-                        onToggleStar(image.id, !!image.is_starred);
-                      }
-                    }}
-                    className="flex items-center justify-center"
+                    className="inline-flex size-11 items-center justify-center"
                     title={image.is_starred ? "Bỏ đề xuất" : "Đánh dấu đề xuất"}
                   >
                     <Star size={14} className={image.is_starred ? "fill-warning text-warning" : "text-text-muted"} />

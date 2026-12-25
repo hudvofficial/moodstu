@@ -1,5 +1,6 @@
 "use client";
 
+import { AlbumSlugInput } from "@/components/ui/album-slug-input";
 import { useState } from "react";
 import { Link as LinkIcon, Loader2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -127,20 +128,7 @@ export function DriveLinkModalContent({ contractId, onClose }: DriveLinkModalCon
         <label className="text-caption font-medium text-text-primary">
           Tên miền album <span className="text-text-muted cursor-help" title="Tên miền rút gọn để gửi cho khách (VD: dam-cuoi-minh-thuy)">?</span>
         </label>
-        <div className="flex items-center w-full border border-border rounded-md focus-within:ring-1 focus-within:ring-primary focus-within:border-primary overflow-hidden transition-shadow">
-          <div className="px-3 py-[9px] bg-bg-muted border-r border-border text-sm text-text-muted whitespace-nowrap h-full">
-            mood.vn/albums/
-          </div>
-          <Input
-            unstyled
-            withBaseStyles={false}
-            type="text"
-            placeholder="nhap-ten-mien-tuy-chon"
-            value={formData.customSlug}
-            onChange={(e) => setFormData({ ...formData, customSlug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
-            className="flex-1 px-3 py-2 text-sm bg-transparent outline-none border-none focus:ring-0"
-          />
-        </div>
+        <AlbumSlugInput value={formData.customSlug} onChange={customSlug=>setFormData({...formData,customSlug})} />
       </div>
 
       {/* 5. Tags */}

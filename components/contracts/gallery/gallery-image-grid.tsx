@@ -1,6 +1,7 @@
 ﻿"use client";
 
-import { CircleCheck, Heart, ImageIcon, ImageOff, MessageSquare, Star } from "lucide-react";
+import { ThumbnailIcon } from "@/components/ui/thumbnail-icon";
+import { CircleCheck, Heart, ImageIcon, ImageOff, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ReactionCounts } from "@/app/actions/gallery-reaction-actions";
 import type { GalleryCommentSummary } from "@/app/actions/gallery-composite-actions";
@@ -137,11 +138,11 @@ export default function GalleryImageGrid({
                       hour: "2-digit",
                       minute: "2-digit",
                     }) : undefined}
-                    className="group relative min-w-0 overflow-hidden bg-bg-card text-left shadow-xs ring-1 ring-border/25 transition-[transform,box-shadow,ring-color] duration-200 hover:-translate-y-0.5 hover:shadow-sm hover:ring-border/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    className={(publicMode?"":"mood-thumbnail ")+"group relative min-w-0 overflow-hidden bg-bg-card text-left shadow-xs ring-1 ring-border/25 transition-[transform,box-shadow,ring-color] duration-200 hover:-translate-y-0.5 hover:shadow-sm hover:ring-border/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"}
                     style={{ borderRadius: "var(--gallery-admin-tile-radius)" }}
                   >
                     {selection && <span className="absolute inset-0 z-30 rounded-xl border-2 border-transparent aria-checked:border-primary aria-checked:bg-primary/15" role="checkbox" aria-label={"Chọn "+image.file_name} aria-checked={selection.ids.has(image.id)}>
-                      <span data-range-handle="" className="inline-flex size-11 touch-none items-center justify-center"><CircleCheck size={24} className={selection.ids.has(image.id)?"rounded-full bg-primary text-white":"rounded-full bg-black/30 text-white"}/></span>
+                      <span data-range-handle="" className="inline-flex size-11 touch-none items-center justify-center"><ThumbnailIcon kind="bulk" active={selection.ids.has(image.id)}/></span>
                     </span>}
                     <GalleryImageTile
                       imageSrc={imageSrc}
@@ -200,7 +201,7 @@ export default function GalleryImageGrid({
                         </div>
                       ) : null)}
 
-                      {(publicMode ? onToggleReaction : onToggleStar) ? (
+                      {!publicMode && selection ? null : (publicMode ? onToggleReaction : onToggleStar) ? (
                         <Button
                           unstyled
                           onClick={(event) => {
@@ -211,24 +212,24 @@ export default function GalleryImageGrid({
                             }
                             onToggleStar?.(image.id, !!image.is_starred);
                           }}
-                          className={publicMode ? "photo-action like-photo" : "absolute left-1 top-1 h-8 w-8 z-20 flex items-center justify-center rounded-full transition-all "+(image.is_starred?"opacity-100":"opacity-75 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100")} style={publicMode ? undefined : overlayChipStyle} aria-pressed={publicMode ? isClientReacted : !!image.is_starred}
+                          className={publicMode ? "photo-action like-photo" : "absolute left-0 top-0 size-11 z-20 flex items-start justify-start p-1 rounded-lg transition-opacity "+(image.is_starred?"opacity-100":"opacity-75 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 [@media(hover:none)]:opacity-80")} aria-pressed={publicMode ? isClientReacted : !!image.is_starred}
                           title={publicMode ? (isClientReacted ? "Bỏ yêu thích" : "Yêu thích") : (image.is_starred ? "Bỏ đề xuất" : "Đánh dấu đề xuất")}
                         >
                           {publicMode ? (
                             <span className="photo-disc"><Heart size={16} strokeWidth={1.8} fill={isClientReacted?"currentColor":"none"}/></span>
                           ) : (
-                            <Star size={16} className={image.is_starred ? "fill-warning text-warning" : "text-text-muted"} />
+                            <ThumbnailIcon kind="star" active={!!image.is_starred}/>
                           )}
                         </Button>
                       ) : (isAdmin ? image.is_starred : isClientReacted) ? (
                         <div
-                          className={`absolute ${publicMode ? 'right-2 bottom-2' : 'left-2 top-2'} z-20 flex h-8 w-8 items-center justify-center rounded-full`}
-                          style={publicMode ? {} : overlayChipStyle}
+                          className={publicMode?"absolute right-2 bottom-2 z-20 flex h-8 w-8 items-center justify-center rounded-full":"absolute left-1 top-1 z-20 flex"}
+                          style={publicMode ? {} : undefined}
                         >
                           {publicMode ? (
                             <Heart size={20} fill="var(--gallery-heart)" stroke="var(--gallery-heart)" strokeWidth={2} />
                           ) : (
-                            <Star size={16} className="fill-warning text-warning" />
+                            <ThumbnailIcon kind="star"/>
                           )}
                         </div>
                       ) : null}
@@ -245,17 +246,15 @@ export default function GalleryImageGrid({
                       )}
 
                       {!publicMode && !selection && (groupHeartCount>0 || commentsPerImage[image.id]?.length>0) && (
-                        <span className="pointer-events-none absolute bottom-2 right-2 z-20 flex items-center gap-1 rounded-full bg-bg-card/90 px-1.5 py-0.5 text-xs text-text-main shadow-sm backdrop-blur-sm">
-                          {groupHeartCount>0 && <><Heart size={13} className="text-error" fill="currentColor"/>{groupHeartCount}</>}
-                          {commentsPerImage[image.id]?.length>0 && <><MessageSquare className="text-info" size={13}/>{commentsPerImage[image.id].length}</>}
+                        <span className="pointer-events-none absolute bottom-1 right-1 z-20 flex items-center gap-1">
+                          {groupHeartCount>0 && <ThumbnailIcon kind="heart" count={groupHeartCount}/>}
+                          {commentsPerImage[image.id]?.length>0 && <ThumbnailIcon kind="note" count={commentsPerImage[image.id].length}/>}
                         </span>
                       )}
                       {!publicMode && !selection && (showFileBadge || image.is_selected) && (
-                        <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
+                        <div className="absolute right-1 top-1 z-10 flex max-w-[60%] flex-wrap justify-end items-center gap-1">
                           {image.is_selected && (
-                            <span className="flex size-5 items-center justify-center rounded-full bg-bg-card/90 text-success" title="Khách chọn">
-                              <CircleCheck size={17} />
-                            </span>
+                            <span className="inline-flex" title="Khách chọn"><ThumbnailIcon kind="selected"/></span>
                           )}
                           {showFileBadge && (
                             <span className="rounded-full px-2 py-1 text-tiny font-semibold tracking-[0.04em]" style={overlayChipStyle}>

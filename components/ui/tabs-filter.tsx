@@ -15,6 +15,8 @@ interface TabsFilterProps {
   className?: string;
   /** "tabs" = segmented control (default), "pills" = flat pills for inline scroll */
   variant?: "tabs" | "pills";
+  /** Fit modal actions without a clipped horizontal strip. */
+  fitPanel?: boolean;
   size?: "default" | "compact";
 }
 
@@ -24,7 +26,7 @@ interface TabsFilterProps {
  * - pills: Flat pills, no container, no own scroll — sits inside parent scroll (contracts mobile)
  */
 export function TabsFilter({
-  tabs, activeTab, onChange, className = "", variant = "tabs", size = "default",
+  tabs, activeTab, onChange, className = "", variant = "tabs", size = "default", fitPanel = false,
 }: TabsFilterProps) {
   const isPills = variant === "pills";
   const isCompact = size === "compact";
@@ -36,6 +38,8 @@ export function TabsFilter({
         // Container — only tabs variant gets background + own scroll
         !isPills && "bg-elevated p-1 rounded-md shadow-xs",
         !isPills && "max-lg:flex max-lg:overflow-x-auto max-lg:scrollbar-hide",
+        fitPanel && "grid w-full min-w-0 gap-1.5",
+        fitPanel && (tabs.length === 3 ? "grid-cols-3" : "grid-cols-2"),
         className
       )}
     >
@@ -63,7 +67,8 @@ export function TabsFilter({
                   : "bg-elevated text-text-secondary border border-border hover:bg-hover hover:text-text-main"
                 : isActive
                   ? "bg-surface shadow-sm text-text-main"
-                  : "text-text-secondary hover:text-text-main hover:bg-surface/50"
+                  : "text-text-secondary hover:text-text-main hover:bg-surface/50",
+              fitPanel && "flex min-h-11 min-w-0 items-center justify-center whitespace-normal break-words px-1.5 text-center text-sm leading-snug focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
             )}
           >
             {tab.label}

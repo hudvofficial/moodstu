@@ -195,7 +195,7 @@ export default function GalleryFilterModal({
       description={`Có tổng cộng ${totalSelected} file JPG ${FILTER_MODE_LABELS[filterMode]}. Chọn phương thức lọc dưới đây.`}
     >
       <div className="space-y-4">
-        <TabsFilter
+        <TabsFilter fitPanel
           tabs={[
             { label: "Copy tại Local", value: "local" },
             { label: "Google Drive", value: "drive" },

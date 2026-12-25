@@ -1,0 +1,28 @@
+/* The photo width, not the viewport, determines the visual size. */
+.mood-thumbnail { container: mood-thumb / inline-size; }
+.mood-thumbnail [data-thumb-icon] {
+  --disc: 16px;
+  --glyph: 10px;
+  min-width: var(--disc);
+  height: var(--disc);
+  font-size: 10px;
+}
+.mood-thumbnail [data-thumb-icon] svg {
+  width: var(--glyph);
+  height: var(--glyph);
+}
+@container mood-thumb (min-width: 80px) {
+  .mood-thumbnail [data-thumb-icon] { --disc: 20px; --glyph: 12px; }
+}
+@container mood-thumb (min-width: 120px) {
+  .mood-thumbnail [data-thumb-icon] { --disc: 24px; --glyph: 14px; }
+}
+@container mood-thumb (min-width: 160px) {
+  .mood-thumbnail [data-thumb-icon] { --disc: 28px; --glyph: 16px; }
+}
+@container mood-thumb (min-width: 220px) {
+  .mood-thumbnail [data-thumb-icon] { --disc: 32px; --glyph: 18px; }
+}
+@container mood-thumb (width < 120px) {
+  .mood-thumbnail [data-thumb-icon] > span { display: none; }
+}
