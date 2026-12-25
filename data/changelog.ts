@@ -20,6 +20,13 @@ export const CHANGELOG_EMOJI: Record<string, string> = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.0.15",
+    date: "2026-12-26",
+    changes: [
+      { type: "ui", text: "Trình xem ảnh quản trị chuyển các mức thu phóng và tùy chọn giữ tỷ lệ vào menu trên máy tính và điện thoại. Tỷ lệ zoom tự ẩn sau 0,8 giây." },
+    ],
+  },
+  {
     version: "2.0.14",
     date: "2026-12-26",
     changes: [

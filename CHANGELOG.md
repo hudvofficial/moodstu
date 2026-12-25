@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.15] - 2026-12-26
+
+### Changed
+
+- Trình xem ảnh quản trị chuyển các mức thu phóng và tùy chọn giữ tỷ lệ vào menu trên máy tính và điện thoại. Tỷ lệ zoom tự ẩn sau 0,8 giây.
+
 ## [2.0.14] - 2026-12-26
 
 ### Changed

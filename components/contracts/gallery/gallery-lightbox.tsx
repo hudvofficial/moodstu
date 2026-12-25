@@ -3,7 +3,7 @@
 import type { MouseEvent } from "react";
 import { usePhotoGestures } from "@/components/gallery/use-photo-gestures";
 import { useRef, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Heart, Star, X, Image as ImageIcon, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Heart, Star, X, Image as ImageIcon, Loader2, MoreHorizontal, MessageSquare } from "lucide-react";
 import type { GalleryImage } from "@/types/gallery";
 import type { GalleryCommentSummary } from "@/app/actions/gallery-composite-actions";
 import { downloadSingleFile } from "@/components/gallery/download-manager";
@@ -75,6 +75,17 @@ async function downloadUrl(url: string, fileName: string): Promise<boolean> {
 
 export default function GalleryLightbox({ images, initialIdx, onClose, galleryId, coverImageId, onSetCoverSuccess, commentsPerImage = {} }: GalleryLightboxProps) {
   const [currentIdx, setCurrentIdx] = useState(initialIdx);
+  const menu = useRef<HTMLDetailsElement>(null);
+  const indicator = useRef<HTMLSpanElement>(null);
+  const timer = useRef(0);
+  function flashZoom(ratio: number) {
+    const node = indicator.current;
+    if (!node) return;
+    node.textContent = Math.max(1, Math.round(ratio * 100)) + "%";
+    node.hidden = false;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => { node.hidden = true }, 800);
+  }
   const retain=useRef(0);
   const [locked,lock]=useState(false);
   const [notes,showNotes]=useState(true);
@@ -175,7 +186,23 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
   }, [currentIdx, images]);
 
   const {layer,handlers,desktop,pixel,zoomed,reset}=usePhotoGestures(img?.id,false,
-    delta=>setCurrentIdx(i=>Math.max(0,Math.min(images.length-1,i+delta))),onClose,()=>{});
+    delta=>setCurrentIdx(i=>Math.max(0,Math.min(images.length-1,i+delta))),onClose,()=>{},flashZoom);
+  useEffect(() => {
+    const panel = menu.current;
+    const badge = indicator.current;
+    function dismiss(event: Event) {
+      if (panel?.open && !panel.contains(event.target as Node)) panel.open = false;
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      window.clearTimeout(timer.current);
+      if (badge) badge.hidden = true;
+      if (panel) panel.open = false;
+    };
+  }, [img?.id]);
   useEffect(()=>{
     const node=layer.current;
     const stop=(event:WheelEvent)=>{if(!event.ctrlKey)event.preventDefault()};
@@ -185,6 +212,11 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
   // Keyboard shortcuts (desktop): Esc close, ←/→ navigate
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && menu.current?.open) {
+        menu.current.open = false;
+        menu.current.querySelector("summary")?.focus();
+        return;
+      }
       if (e.key === "Escape") {if(zoomed){retain.current=0;reset()}else onClose()}
       if (e.key === "ArrowLeft") setCurrentIdx((idx) => Math.max(0, idx - 1));
       if (e.key === "ArrowRight") setCurrentIdx((idx) => Math.min(images.length - 1, idx + 1));
@@ -247,7 +279,7 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-3 items-center px-4 py-3"
+          className="grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[1fr_minmax(0,auto)_1fr] items-center px-4 py-3"
           style={{
             paddingTop: "calc(var(--space-base) + env(safe-area-inset-top))",
             paddingLeft: "calc(var(--space-base) + env(safe-area-inset-left))",
@@ -265,7 +297,7 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
           </div>
 
           {/* Right: Actions */}
-          <div className="flex justify-end items-center gap-3">
+          <div className="flex justify-end items-center gap-1">
             {img.is_starred && (
               <span
                 className="hidden sm:inline-flex items-center gap-1.5 px-2 py-1 bg-white/10 text-white/90 text-caption font-semibold"
@@ -309,6 +341,35 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
                 {isCover ? "Ảnh bìa hiện tại" : "Đặt làm ảnh bìa"}
               </Button>
             )}
+            {!!imageComments.length && (
+              <Button unstyled aria-label="Ghi chú" title="Ghi chú" aria-pressed={notes}
+                className="grid size-11 place-items-center rounded-full text-white aria-pressed:bg-white/15"
+                onClick={() => showNotes(!notes)}><MessageSquare size={17} /></Button>
+            )}
+            <details ref={menu} className="relative text-white">
+              <summary aria-label="Tùy chọn thu phóng" title="Tùy chọn thu phóng"
+                className="grid size-11 cursor-pointer list-none place-items-center rounded-full hover:bg-white/15 [&::-webkit-details-marker]:hidden">
+                <MoreHorizontal size={19} />
+              </summary>
+              <div className="absolute right-0 top-full mt-1 w-48 rounded-xl bg-elevated p-1 text-sm text-text-primary shadow-xl">
+                {[0, 1, 2].map(n => (
+                  <Button unstyled key={n} className="block min-h-11 w-full rounded-lg px-3 text-left hover:bg-black/5"
+                    onClick={() => {
+                      retain.current = n;
+                      pixel(n);
+                      if (!n && indicator.current) indicator.current.hidden = true;
+                      if (menu.current) {
+                        menu.current.open = false;
+                        menu.current.querySelector("summary")?.focus();
+                      }
+                    }}>{n ? n * 100 + "%" : "Vừa màn hình"}</Button>
+                ))}
+                <Button unstyled className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 aria-pressed:bg-primary/10"
+                  aria-pressed={locked} onClick={() => lock(!locked)}>
+                  Giữ tỷ lệ khi đổi ảnh {locked && <span aria-hidden>✓</span>}
+                </Button>
+              </div>
+            </details>
             <Button
               unstyled
               type="button"
@@ -376,11 +437,7 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
         </Button>
       )}
 
-      <div className="absolute top-[calc(3.75rem+env(safe-area-inset-top))] left-1/2 z-30 flex max-w-[96%] -translate-x-1/2 items-center rounded-full bg-black/55 px-1 text-xs text-white backdrop-blur" onClick={e=>e.stopPropagation()}>
-        {[0,1,2].map(n=><Button unstyled key={n} className="min-h-11 min-w-11 rounded-full hover:bg-white/20" onClick={()=>{retain.current=n;pixel(n)}}>{n?n*100+"%":"Fit"}</Button>)}
-        <Button unstyled className="min-h-11 whitespace-nowrap px-2 rounded-full aria-pressed:bg-white/25" aria-pressed={locked} title="Giữ tỷ lệ pixel khi chuyển ảnh" onClick={()=>lock(!locked)}>Giữ</Button>
-        {!!imageComments.length&&<Button unstyled className="min-h-11 whitespace-nowrap px-2" aria-pressed={notes} onClick={()=>showNotes(!notes)}>Ghi chú</Button>}
-      </div>
+      <span ref={indicator} hidden className="pointer-events-none absolute bottom-[20%] left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs tabular-nums text-white" />
       <div className="absolute inset-0 touch-none overflow-hidden overscroll-none" {...handlers} {...desktop}
         onTouchMove={e=>{if(e.touches.length>1)retain.current=0;handlers.onTouchMove(e)}} onWheel={e=>{retain.current=0;desktop.onWheel(e)}}>
       <div ref={layer} className="h-full w-full">

@@ -9,7 +9,7 @@ const clamp = (x: number, limit: number) => Math.max(-limit, Math.min(limit,x));
 const midpoint = (a: Point,b: Point) => ({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
 
 export function usePhotoGestures(id: string | undefined, blocked: boolean, step: (delta:number)=>void,
-  close: ()=>void, longPress: ()=>void) {
+  close: ()=>void, longPress: ()=>void, onZoom?: (pixelRatio:number)=>void) {
   const layer = useRef<HTMLDivElement>(null);
   const pose = useRef<Pose>(home);
   const start = useRef<Start|null>(null);
@@ -52,6 +52,7 @@ export function usePhotoGestures(id: string | undefined, blocked: boolean, step:
     if(!exact)scale=Math.min(4,Math.max(1,scale));
     const axis=(key:"x"|"y",pixels:number,viewport:number)=>
       clamp(center[key]-(anchor[key]-from[key])*scale/from.scale,Math.max(0,(pixels*fit*scale-viewport)/2));
+    if (scale !== pose.current.scale || (exact && from === home)) onZoom?.(scale * fit * window.devicePixelRatio);
     pose.current={scale,x:axis("x",img.naturalWidth,innerWidth),y:axis("y",img.naturalHeight,innerHeight)};
     paint(pose.current);
     setZoomedId(scale!==1 && id ? id : null);
