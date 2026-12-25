@@ -14,7 +14,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
-import { StatsBar, type StatItem } from "@/components/ui/stats-bar";
+import { type StatItem } from "@/components/ui/stats-bar";
 import GallerySortDropdown, { type SortOption } from "./gallery-sort-dropdown";
 import type { GalleryAlbum } from "@/app/actions/gallery-album-actions";
 import { type FileFilter, type StatsFilter, FOLDER_LABELS, type ImageGroup } from "./gallery-helpers";
@@ -293,18 +293,17 @@ export default function GalleryToolbar({
           </div>
         </div>
 
-        <div className="lg:rounded-xl lg:bg-bg-card lg:px-4 lg:py-2 lg:shadow-xs">
-          <div className="flex items-center justify-between lg:hidden">
+        <div className="flex items-center gap-2 lg:rounded-xl lg:bg-bg-card lg:px-2 lg:py-1 lg:shadow-xs">
+          <div className="mood-gallery-stats flex min-w-0 flex-1 items-center justify-between overflow-x-auto scrollbar-hide">
             {statsItems.map(({icon:Icon,label,value,active,onClick},i)=>(
               <Button unstyled type="button" key={label} title={label+" · "+value} aria-label={label+" · "+value}
                 aria-pressed={i===0?activeFilter==="all":!!active} onClick={onClick}
                 className="flex min-h-11 min-w-11 items-center justify-center gap-1 border-b-2 border-transparent text-xs tabular-nums text-text-secondary aria-pressed:border-primary aria-pressed:text-primary">
-                <Icon size={17} strokeWidth={1.7}/>{Number(value)>=1000?new Intl.NumberFormat("vi-VN",{maximumFractionDigits:1}).format(Number(value)/1000)+"K":value}
+                <Icon size={17} strokeWidth={1.7}/><span className="capitalize">{label}</span>{Number(value)>=1000?new Intl.NumberFormat("vi-VN",{maximumFractionDigits:1}).format(Number(value)/1000)+"K":value}
               </Button>
             ))}
           </div>
           <div className="hidden lg:flex lg:items-center lg:justify-between lg:gap-3">
-            <StatsBar items={statsItems} className="min-w-0 flex-1" />
 
             <div className="shrink-0 flex items-center justify-end gap-2 overflow-visible lg:flex">
               <GallerySortDropdown value={sortBy} onChange={onSort} />

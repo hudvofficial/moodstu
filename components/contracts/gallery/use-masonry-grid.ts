@@ -39,6 +39,7 @@ interface UseMasonryGridProps {
 
 export function useMasonryGrid({ groups, hasMoreServer, loadingMore, onLoadMore, maxColumns = MAX_COLUMNS }: UseMasonryGridProps) {
   const [visibleCount, setVisibleCount] = useState(INITIAL_BATCH_SIZE);
+  const hasTiles = groups.length > 0;
   const [columnCount, setColumnCount] = useState(() => {
     if (typeof window !== "undefined") {
       const width = window.innerWidth;
@@ -103,7 +104,7 @@ export function useMasonryGrid({ groups, hasMoreServer, loadingMore, onLoadMore,
 
     observer.observe(element);
     return () => observer.disconnect();
-  }, [maxColumns, debouncedUpdateLayout]);
+  }, [hasTiles, maxColumns, debouncedUpdateLayout]);
 
   const handleIntersect = useCallback((entries: IntersectionObserverEntry[]) => {
     console.log('[useMasonryGrid] 👁️ INTERSECTION:', {

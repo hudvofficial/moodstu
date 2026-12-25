@@ -1,7 +1,7 @@
 "use client";
 
 import ReviewRound from "@/components/gallery/review-round";
-import { X } from "lucide-react";
+import { ClipboardCheck, X } from "lucide-react";
 import { SheetDialog } from "@/components/ui/compact-dialog";
 import { useRef,useState } from "react";
 import { prepareProofDrive } from "@/app/actions/gallery-proof-drive";
@@ -82,8 +82,8 @@ export default function ProofPanel({gallery,task}:{gallery?:string;task?:string}
   }
   const compact=!!gallery && (!staff?.enabled || !proof || !staff.locked);
   return <>
-    <Button variant="secondary" className="shrink-0" onClick={()=>{setStaff(null);setJobs(undefined);setFolder("");setMatches([]);dialog.current?.showModal();void load();}}>
-      Phiếu hậu kỳ
+    <Button unstyled className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10" onClick={()=>{setStaff(null);setJobs(undefined);setFolder("");setMatches([]);dialog.current?.showModal();void load();}}>
+      <ClipboardCheck size={18} strokeWidth={1.75}/>Phiếu hậu kỳ
     </Button>
     <SheetDialog ref={dialog} aria-label="Phiếu hậu kỳ" className="proof-sheet" data-compact={compact}>
       <header className="flex shrink-0 items-center justify-between gap-2 px-5 pt-3 pb-1">

@@ -195,7 +195,7 @@ export default function GalleryFullPage({
         onOpenListModal={() => setIsListModalOpen(true)}
       />
 
-      {viewMode==="list" && activeGalleryId && <ProofPanel key={activeGalleryId} gallery={activeGalleryId} />}
+      {viewMode==="list" && activeGalleryId && <div className="mx-3 mt-2 rounded-xl bg-bg-card px-1 shadow-xs md:mx-6"><ProofPanel key={activeGalleryId} gallery={activeGalleryId} /></div>}
       <GalleryFilterModal
         isOpen={isFilterModalOpen}
         onClose={() => setIsFilterModalOpen(false)}

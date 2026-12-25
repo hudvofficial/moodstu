@@ -65,11 +65,11 @@ export function AdminWorkspace({ticket,...props}:Props&{ticket?:React.ReactNode}
    try{await navigator.clipboard.writeText(chosen.map(g=>g.displayImage.file_name).join("\n"));toast.success("Đã sao chép tên ảnh")}
    catch{toast.error("Trình duyệt chưa cho phép sao chép")}
  }
- const tool="inline-flex size-11 items-center justify-center rounded-full hover:bg-primary/10 aria-pressed:bg-primary/15";
+ const tool="inline-flex size-11 items-center justify-center rounded-lg hover:bg-primary/10 aria-pressed:bg-primary/15";
  return <section data-admin-v5="" className={(night?"bg-neutral-950 text-white ":"bg-bg-base text-text-primary ")+(focus?"fixed inset-0 z-50 overflow-auto":"pb-24")}>
-   <div className={"flex items-center gap-0 px-2 md:px-6 "+(focus?"sticky top-0 z-40 bg-inherit":"relative")}>
+   <div className={"mx-3 mt-2 flex items-center rounded-xl bg-bg-card px-1 text-text-primary shadow-xs md:mx-6 "+(focus?"sticky top-0 z-40":"relative")}>
      <div className="mr-auto">{ticket}</div>
-     <Button unstyled className="hidden size-11 items-center justify-center rounded-full hover:bg-primary/10 lg:inline-flex" title="Hiển thị" aria-expanded={settings} onClick={()=>showSettings(!settings)}><SlidersHorizontal size={17}/></Button>
+     <Button unstyled className="hidden size-11 items-center justify-center rounded-lg hover:bg-primary/10 lg:inline-flex" title="Hiển thị" aria-expanded={settings} onClick={()=>showSettings(!settings)}><SlidersHorizontal size={17}/></Button>
      {settings&&<label className="absolute right-5 top-full z-30 hidden items-center gap-3 rounded-xl border border-border bg-bg-card p-3 text-xs text-text-primary shadow-lg lg:flex">Tối đa {cols} cột
        <Input unstyled withBaseStyles={false} aria-label="Số cột tối đa" type="range" min="4" max="10" value={cols} onChange={e=>density(+e.target.value)}/>
      </label>}
