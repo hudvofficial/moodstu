@@ -357,6 +357,12 @@ export default function PublicGalleryClient({
   const clampedViewerIndex =
     viewerIndex !== null && displayImages.length > 0 ? Math.min(viewerIndex, displayImages.length - 1) : null;
 
+  // Swiping the lightbox does not scroll the grid sentinel.
+  useEffect(() => {
+    if (activeGroup === "all" && clampedViewerIndex !== null &&
+        clampedViewerIndex >= images.length - 3 && !pagesError) loadMoreServerImages();
+  }, [activeGroup, clampedViewerIndex, images.length, pagesError, loadMoreServerImages]);
+
   // ─── Toggle star (selection) ──────────────────
   const handleToggleStar = useCallback(
     async (imageId: string, _currentSelected?: boolean, tokenOverride?: string) => {

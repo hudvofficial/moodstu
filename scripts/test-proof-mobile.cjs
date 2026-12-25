@@ -116,7 +116,45 @@ await p.getByText('Đã chọn 1/2 ảnh').waitFor();
 await p.locator('[title="Chọn hậu kỳ"]').last().tap();
 await p.getByText('Đã chọn 2/2 ảnh').waitFor();
 await p.locator('[title="Bỏ chọn"]').first().locator('..').tap();
-await click('Bỏ qua');await p.getByLabel('Thêm ghi chú').tap();
+await click('Bỏ qua');
+const layer=p.locator('[data-photo-layer]');
+const cdp=await p.context().newCDPSession(p);
+const cx=width/2,cy=410;
+const send=(type,...points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({x,y,id}))});
+const swipe=async(x,y,finish='touchEnd')=>{
+ await send('touchStart',[cx,cy]);
+ // Simulate a finger trajectory over several frames, not an instantaneous fling.
+ for(let i=1;i<=6;i++){
+   await p.waitForTimeout(20);
+   await send('touchMove',[cx+x*i/6,cy+y*i/6]);
+ }
+ await p.waitForTimeout(80);
+ await send(finish);
+};
+const matrix=()=>layer.evaluate(el=>{const m=new DOMMatrix(getComputedStyle(el).transform);return [m.a,m.e,m.f]});
+const double=async()=>{await p.touchscreen.tap(cx,cy);await p.touchscreen.tap(cx,cy)};
+const pic=layer.locator('img').first();
+await pic.evaluate(i=>i.decode());
+const first=await pic.getAttribute('alt');
+await double();assert.equal((await matrix())[0],2.5);
+await swipe(-95,110);assert.equal(await pic.getAttribute('alt'),first);assert.ok((await matrix())[1]<0);
+await double();assert.deepEqual(await matrix(),[1,0,0]);
+await send('touchStart',[cx-20,cy],[cx+20,cy]);
+await send('touchMove',[cx-120,cy],[cx+120,cy]);await send('touchEnd');
+assert.equal((await matrix())[0],4);
+await p.keyboard.press('Escape');assert.deepEqual(await matrix(),[1,0,0]);
+await swipe(0,140,'touchCancel');assert.deepEqual(await matrix(),[1,0,0]);
+await p.touchscreen.tap(cx,cy);await p.getByLabel('Thêm ghi chú').waitFor({state:'hidden'});
+await p.touchscreen.tap(cx,cy);await p.getByLabel('Thêm ghi chú').waitFor();
+await swipe(-90,5);await p.waitForFunction(name=>document.querySelector('[data-photo-layer] img')?.alt!==name,first);
+await swipe(90,0);await p.waitForFunction(name=>document.querySelector('[data-photo-layer] img')?.alt===name,first);
+await swipe(0,110);await layer.waitFor({state:'hidden'});
+// Allow Chromium to finish its synthetic fling before a new tap.
+await p.waitForTimeout(350);
+await p.locator('[title="Bỏ chọn"]').first().locator('..').tap();
+await layer.waitFor();assert.deepEqual(await matrix(),[1,0,0]);
+console.log(width,'PASS touch gestures');
+await p.getByLabel('Thêm ghi chú').tap();
 await p.getByPlaceholder('Vd: Minh Anh').fill('Lan');
 await p.getByLabel('Nội dung ghi chú').fill('Giữ nụ cười tự nhiên');
 await click('Lưu ghi chú');

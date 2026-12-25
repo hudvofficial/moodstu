@@ -1,4 +1,5 @@
 "use client";
+import { usePhotoGestures } from "./use-photo-gestures";
 import SelectionGuide, { GuideHelp, guideSeen } from "./selection-guide";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
@@ -100,8 +101,6 @@ export default function ImageViewer({
   accessToken = "admin",
   totalImagesCount,
 }: ImageViewerProps) {
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
-  const [touchStartY, setTouchStartY] = useState<number | null>(null);
   const [longPressActive, setLongPressActive] = useState(false);
 
   // ── Note panel state ──────────────────────────────────────────────────────
@@ -128,8 +127,6 @@ export default function ImageViewer({
   const [editingName, setEditingName] = useState(() => !getStoredClientName());
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editingImageIdRef = useRef<string | null>(null);
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const touchStartTimeRef = useRef<number>(0);
   const downloadingRef = useRef(false); // khoá chống bấm Tải xuống chồng lượt
 
   const currentIdx = currentIndex;
@@ -263,6 +260,44 @@ export default function ImageViewer({
     return () => loaders.forEach((l) => { l.src = ""; l.srcset = ""; });
   }, [currentIdx, images]);
 
+  // Long-press ≥500ms không di chuyển → trigger download.
+  // iOS Safari TỰ hiện contextmenu "Lưu ảnh" sau ~500ms giữ tay, nên ở đây ta
+  // skip hoàn toàn (return early) để không override native UX. Non-iOS giữ nguyên.
+  const handleLongPress = useCallback(() => {
+    // Guard TRƯỚC: nếu không được phép download (vd capability="view") thì return luôn,
+    // kể cả trên iOS — không cho native "Lưu ảnh" lộ ra khi user không có quyền.
+    if (!showDownloadButton || !img) return;
+    // iOS (Safari lẫn in-app WebView): nhường menu nhấn-giữ native của trình duyệt —
+    // callout đã LUÔN bật (xem style img). Root cause lịch sử: không phải WebView thiếu
+    // menu, mà là WebkitTouchCallout:"none" theo showDownloadButton tắt nó với view-token.
+    // KHÔNG chen share-sheet/toast vào gesture native (bài học 21/07).
+    const platform = detectPlatform();
+    if (platform === "ios-safari" || platform === "ios-webview") return;
+    // Visual feedback: scale 0.98 ngay, reset sau 300ms
+    setLongPressActive(true);
+    setTimeout(() => setLongPressActive(false), 300);
+    // Haptic feedback (best-effort)
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      try {
+        navigator.vibrate(50);
+      } catch {
+        // ignore: vibration API có thể throw trên một số trình duyệt
+      }
+    }
+    // Fire download (không await để không block UI)
+    void downloadSingleImage(accessToken, img.id, img.file_name || "photo.jpg");
+  }, [showDownloadButton, img, accessToken]);
+
+  const {layer,hidden,zoomed,reset,handlers}=usePhotoGestures(img?.id,
+    guide || noteOpen || !!passwordOpen, delta=>{
+      const n=images.length;
+      if(n<2)return;
+      const next=currentIdx+delta;
+      // Don't wrap a partial SWR page as if it were the entire album.
+      if((totalImagesCount || n)>n && (next<0 || next>=n))return;
+      setCurrentIdx((next+n)%n);
+    },onClose,handleLongPress);
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -270,6 +305,8 @@ export default function ImageViewer({
       if (e.key === "Escape") {
         if (noteOpen) {
           setNoteOpen(false);
+        } else if (zoomed) {
+          reset();
         } else {
           onClose();
         }
@@ -279,7 +316,7 @@ export default function ImageViewer({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentIdx, images.length, onClose, setCurrentIdx, noteOpen]);
+  }, [currentIdx, images.length, onClose, setCurrentIdx, noteOpen, zoomed, reset]);
 
 
   // ── Sync noteText khi user chuyển ảnh ─────────────────────────────────────
@@ -391,41 +428,10 @@ export default function ImageViewer({
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
       }
-      if (longPressTimerRef.current) {
-        clearTimeout(longPressTimerRef.current);
-        longPressTimerRef.current = null;
-      }
+
       editingImageIdRef.current = null;
     };
   }, []);
-
-  // Long-press ≥500ms không di chuyển → trigger download.
-  // iOS Safari TỰ hiện contextmenu "Lưu ảnh" sau ~500ms giữ tay, nên ở đây ta
-  // skip hoàn toàn (return early) để không override native UX. Non-iOS giữ nguyên.
-  const handleLongPress = useCallback(() => {
-    // Guard TRƯỚC: nếu không được phép download (vd capability="view") thì return luôn,
-    // kể cả trên iOS — không cho native "Lưu ảnh" lộ ra khi user không có quyền.
-    if (!showDownloadButton || !img) return;
-    // iOS (Safari lẫn in-app WebView): nhường menu nhấn-giữ native của trình duyệt —
-    // callout đã LUÔN bật (xem style img). Root cause lịch sử: không phải WebView thiếu
-    // menu, mà là WebkitTouchCallout:"none" theo showDownloadButton tắt nó với view-token.
-    // KHÔNG chen share-sheet/toast vào gesture native (bài học 21/07).
-    const platform = detectPlatform();
-    if (platform === "ios-safari" || platform === "ios-webview") return;
-    // Visual feedback: scale 0.98 ngay, reset sau 300ms
-    setLongPressActive(true);
-    setTimeout(() => setLongPressActive(false), 300);
-    // Haptic feedback (best-effort)
-    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-      try {
-        navigator.vibrate(50);
-      } catch {
-        // ignore: vibration API có thể throw trên một số trình duyệt
-      }
-    }
-    // Fire download (không await để không block UI)
-    void downloadSingleImage(accessToken, img.id, img.file_name || "photo.jpg");
-  }, [showDownloadButton, img, accessToken]);
 
   if (!img) return null;
 
@@ -480,62 +486,6 @@ export default function ImageViewer({
     }
   };
 
-  const handleTouchStart = (e: React.TouchEvent<HTMLImageElement>) => {
-    const x = e.touches[0]?.clientX;
-    const y = e.touches[0]?.clientY;
-    if (typeof x === "number") setTouchStartX(x);
-    if (typeof y === "number") setTouchStartY(y);
-    touchStartTimeRef.current = Date.now();
-
-    // Clear any pending long-press timer
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-    // Set long-press timer (500ms) — nếu user giữ tay ≥500ms không di chuyển → trigger download
-    longPressTimerRef.current = setTimeout(() => {
-      handleLongPress();
-      longPressTimerRef.current = null;
-    }, 500);
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent<HTMLImageElement>) => {
-    // Clear long-press timer (đã trigger hoặc user nhả tay sớm)
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-
-    if (touchStartX === null) return;
-    const x = e.changedTouches[0]?.clientX;
-    const elapsed = Date.now() - touchStartTimeRef.current;
-    setTouchStartX(null);
-    setTouchStartY(null);
-    if (typeof x !== "number") return;
-
-    const diff = touchStartX - x;
-    // Long-press đã trigger ở timer → return để KHÔNG xử lý swipe
-    if (elapsed >= 500 && Math.abs(diff) < 10) return;
-    // Swipe ngang ngắn → bỏ qua
-    if (Math.abs(diff) < 50) return;
-
-    if (diff > 0) {
-      setCurrentIdx(Math.min(images.length - 1, currentIdx + 1));
-    } else {
-      setCurrentIdx(Math.max(0, currentIdx - 1));
-    }
-  };
-
-  // Cancel long-press nếu touch bị hủy (VD: alert xuất hiện)
-  const handleTouchCancel = () => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-    setTouchStartX(null);
-    setTouchStartY(null);
-  };
-
   const isViewOnly = mode === "view";
   const noteIsActive = Boolean(currentNote?.trim());
   // Chip trắng nhỏ nổi trên ảnh (mẫu albumse) — nền trắng mờ + icon sẫm + bóng nhẹ,
@@ -576,8 +526,9 @@ export default function ImageViewer({
       className="fixed inset-0 z-(--z-modal) flex items-center justify-center"
       // Đen đặc (không phải 0.9) — có lớp ambient blur rồi thì để trang sau xuyên 10%
       // chỉ làm nền đục + lộ chữ grid phía sau.
-      style={{ background: "var(--gallery-canvas)" }}
-      onClick={onClose}
+      style={{ background: "var(--gallery-canvas)", overflow: "hidden", touchAction: noteOpen || guide ? "auto" : "none" }}
+      {...handlers}
+      onClick={e=>{if((e.nativeEvent as PointerEvent).pointerType==="mouse")onClose()}}
       role="dialog"
       aria-modal="true"
     >
@@ -597,7 +548,7 @@ export default function ImageViewer({
 
       {/* Top bar */}
       <div
-        className="absolute inset-x-0 top-0 z-20 bg-linear-to-b from-black/70 to-transparent"
+        hidden={hidden} className="absolute inset-x-0 top-0 z-20 bg-linear-to-b from-black/70 to-transparent"
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -646,7 +597,7 @@ export default function ImageViewer({
       </div>
 
       {/* Navigation arrows */}
-      {currentIdx > 0 && (
+      {!hidden && !zoomed && currentIdx > 0 && (
         <Button
           unstyled
           type="button"
@@ -668,7 +619,7 @@ export default function ImageViewer({
           <ChevronLeft size={22} />
         </Button>
       )}
-      {currentIdx < images.length - 1 && (
+      {!hidden && !zoomed && currentIdx < images.length - 1 && (
         <Button
           unstyled
           type="button"
@@ -696,6 +647,7 @@ export default function ImageViewer({
           bản chừa dải trước đó làm ảnh dọc trên phone kẹp giữa 2 dải đen, chip rơi
           ra ngoài ảnh: ngược mẫu, user bắt lỗi 09/08). */}
       <div className="relative" onClick={(e) => e.stopPropagation()}>
+      <div ref={layer} className="relative" data-photo-layer="">
       {/* Layer PREVIEW — không bao giờ nhận fullSrc nữa. Bản cũ swap src+gỡ srcSet/sizes
           trên cùng thẻ khi bản gốc về → browser re-select ảnh 2-3 lần, WebKit vẽ frame
           rỗng = cú "chớp". Giờ preview nằm yên, bản gốc mount thành layer riêng đè lên. */}
@@ -721,9 +673,6 @@ export default function ImageViewer({
         }}
         decoding="async"
         onClick={(e) => e.stopPropagation()}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchCancel}
       />
 
       {/* Layer BẢN GỐC — chỉ mount SAU khi loader decode() xong (bitmap sẵn trong cache
@@ -741,15 +690,13 @@ export default function ImageViewer({
           className={`absolute inset-0 h-full w-full object-contain transition-transform duration-200 ${longPressActive ? "scale-[0.98]" : ""}`}
           style={{ borderRadius: "var(--radius-lg)", WebkitTouchCallout: "default" }}
           onClick={(e) => e.stopPropagation()}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchCancel}
         />
       )}
 
+      </div>
       {/* Nhấn giữ chỉ lưu được ảnh gốc SAU khi bản gốc nạp xong — báo cho khách biết
           để không lưu nhầm bản nhẹ rồi tưởng ảnh mờ. */}
-      {loadingFull && showDownloadButton && (
+      {!hidden && loadingFull && showDownloadButton && (
         <div
           className="pointer-events-none absolute bottom-20 left-1/2 z-30 -translate-x-1/2 px-3 py-1.5 text-xs font-medium"
           style={{
@@ -851,7 +798,7 @@ export default function ImageViewer({
       {/* Hàng chip hành động — neo MÉP DƯỚI TRONG LÒNG ảnh (wrapper relative),
           chip trắng nhỏ nổi trên ảnh đúng mẫu albumse; không gradient, không text. */}
       <div
-        className="absolute inset-x-0 z-20"
+        hidden={hidden} className="absolute inset-x-0 z-20"
         style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
         onClick={(e) => e.stopPropagation()}
       >
