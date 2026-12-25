@@ -97,9 +97,30 @@ await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({conte
 const admin=width===1440||width===391;
 await p.goto('http://localhost/'+(admin?'admin':'')+(secured?'?protected':''));await p.addStyleTag({content:css.css});await p.addScriptTag({path:path.join(dir,'app.js')});
 if(admin){
- for(const w of width===391?[320,391,430]:[1440]){
+ for(const w of width===391?[320,375,390,391,430,768]:[1024,1280,1440]){
    await p.setViewportSize({width:w,height:820});
    await p.getByRole('button',{name:'Tác vụ',exact:true}).waitFor();
+   const stats=p.locator('.mood-gallery-stats');
+   await stats.waitFor();
+   await stats.evaluate(row=>document.fonts.ready.then(()=>true));
+   const fit=await stats.evaluate(row=>{
+     const buttons=Array.from(row.querySelectorAll('button'));
+     const ok=buttons.every(button=>{
+       const bounds=button.getBoundingClientRect(),icon=button.querySelector('svg').getBoundingClientRect();
+       const range=document.createRange();range.selectNodeContents(button.lastChild);
+       const original=button.lastChild.textContent;
+       try{
+         return icon.left-bounds.left>=5.9 && bounds.height>=44 && [original,'999','1,2K','12,5K','999K'].every(value=>{
+           button.lastChild.textContent=value;
+           range.selectNodeContents(button.lastChild);
+           const number=range.getBoundingClientRect();
+           return button.getBoundingClientRect().right-number.right>=5.9 && number.width>0;
+         });
+       }finally{button.lastChild.textContent=original}
+     });
+     return ok&&buttons.length===5&&row.scrollWidth<=row.clientWidth+1;
+   });
+   assert(fit,'Gallery stats padding and fit at '+w);
    await p.screenshot({path:path.join(dir,'toolbar-'+w+'.png')});
    assert(await p.locator('[data-admin-v9]').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    await p.getByRole('button',{name:'Tác vụ',exact:true}).click();
