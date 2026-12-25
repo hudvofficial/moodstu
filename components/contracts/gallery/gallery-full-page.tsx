@@ -16,6 +16,7 @@ import { GalleryListModal } from "./gallery-list-modal";
 import { GallerySettingsModal } from "./gallery-settings-modal";
 import { useModal } from "@/lib/context/modal-context";
 import { useGalleryData } from "./use-gallery-data";
+import {useScrollContainer} from "@/contexts/scroll-container";
 import { useSetHeaderSlots } from "@/contexts/header-slots-context";
 import { FOLDER_LABELS } from "./gallery-helpers";
 import { useNetworkQuality } from "@/hooks/use-network-quality";
@@ -74,6 +75,29 @@ export default function GalleryFullPage({
     return () => setHeaderSlots({});
   }, [setHeaderSlots, contractId]);
 
+  const scrollHost=useScrollContainer();
+  useEffect(()=>{
+    const host=scrollHost.current;
+    if(!host||!activeGalleryId)return;
+    const key="mood.gallery.scroll."+activeGalleryId;
+    const remember=()=>{try{sessionStorage.setItem(key,String(host.scrollTop))}catch{}};
+    window.addEventListener("pagehide",remember);
+    let frame=0,tries=0;
+    const stop=()=>cancelAnimationFrame(frame);
+    try{
+      const y=Number(sessionStorage.getItem(key));
+      if(y>0){
+        const restore=()=>{
+          if(host.scrollHeight-host.clientHeight>=y||++tries>90){host.scrollTop=y;return}
+          frame=requestAnimationFrame(restore);
+        };
+        frame=requestAnimationFrame(restore);
+      }
+    }catch{}
+    host.addEventListener("wheel",stop);
+    host.addEventListener("touchstart",stop);
+    return ()=>{stop();window.removeEventListener("pagehide",remember);host.removeEventListener("wheel",stop);host.removeEventListener("touchstart",stop)};
+  },[activeGalleryId,scrollHost]);
   const [desktopTools,setDesktopTools]=useState<HTMLDivElement|null>(null);
   const [mobileTools,setMobileTools]=useState<HTMLDivElement|null>(null);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
@@ -181,7 +205,16 @@ export default function GalleryFullPage({
         allDownloadFiles={allDownloadFiles}
         fetchAllSelectedDownloadFiles={fetchAllSelectedDownloadFiles}
         fetchAllDownloadFiles={fetchAllDownloadFiles}
-        onSetActiveGalleryId={(id) => { setActiveGalleryId(id); setFileFilter("all"); }}
+        onSetActiveGalleryId={(id) => {
+          if(activeGalleryId!==id){
+            try{sessionStorage.setItem("mood.gallery.scroll."+activeGalleryId,String(scrollHost.current?.scrollTop||0))}catch{}
+            scrollHost.current?.scrollTo(0,0);
+            const url=new URL(location.href);
+            url.searchParams.set("galleryId",id);
+            window.history.replaceState(null,"",url);
+          }
+          setActiveGalleryId(id);setFileFilter("all");
+        }}
         onSetFileFilter={setFileFilter}
         onSetActiveFilter={setActiveFilter}
         onSetActiveAlbumId={setActiveAlbumId}

@@ -29,6 +29,24 @@ export async function proofQueue(contractId: string) {
   });
 }
 
+// Minimal toolbar projection. The full receipt is fetched only on explicit open.
+export async function galleryHandoffState(id:string) {
+  return withAuth(async (db,userId)=>{
+    await requireContractWriteAccess(db,userId);
+    const client:SupabaseClient=db;
+    const {data:g,error}=await client.from("galleries").select("proofing_enabled,proof_locked").eq("id",id).single();
+    if(error||!g)throw new Error("Không tải được trạng thái album");
+    if(!g.proofing_enabled)return {label:"Thiết lập chọn ảnh",urgent:false,count:0,setup:true};
+    if(!g.proof_locked)return {label:"Theo dõi lựa chọn",urgent:false,count:0,setup:false};
+    const {data:b,error:failed}=await client.from("gallery_selection_batches")
+      .select("selected_count,task_id,change_requested_at").eq("gallery_id",id)
+      .not("edition","is",null).is("reopened_at",null).order("edition",{ascending:false}).limit(1).maybeSingle();
+    if(failed)throw new Error("Không tải được bản chốt");
+    return {label:!b?"Kiểm tra bản chốt":b.change_requested_at?"Xem yêu cầu":b.task_id?"Xem công việc":"Giao hậu kỳ",
+      urgent:!!b&&(!!b.change_requested_at||!b.task_id),count:Number(b?.selected_count||0),setup:false};
+  });
+}
+
 type Command = {action:"read"|"enable"} | {action:"publish";batch:string;task:string;checked:string[]} |
   {action:"reopen";batch:string;reason:string};
 

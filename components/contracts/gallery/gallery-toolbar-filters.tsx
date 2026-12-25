@@ -1,5 +1,7 @@
 import { TabsFilter } from "@/components/ui/tabs-filter";
 
+const albumStyle="min-w-max !bg-transparent !shadow-none !p-0 !gap-1 [&>div]:!text-[13px] [&>div]:!rounded-none [&>div]:!bg-transparent [&>div]:!shadow-none [&>div]:!font-medium [&>div]:!py-2 [&>div]:border-b-2 [&>div]:border-transparent [&>div[aria-pressed=true]]:!border-primary [&>div[aria-pressed=true]]:!text-primary [&>div>span]:!font-normal";
+
 // ═══════════════════════════════════════════
 // Gallery Filters — Extracted from gallery-toolbar
 // Mobile pill tabs + Desktop inline filter group
@@ -19,7 +21,7 @@ export function GalleryFilterTabs({
   return (
     <>
       <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide lg:hidden">
-        <TabsFilter tabs={tabs} activeTab={activeTab} onChange={onChange} variant="pills" size="compact" />
+        <TabsFilter tabs={tabs} activeTab={activeTab} onChange={onChange} className={albumStyle} size="compact" />
         {trailing ? <div className="shrink-0">{trailing}</div> : null}
       </div>
 
@@ -47,7 +49,7 @@ export function GalleryDesktopFilterGroup({
       tabs={tabs}
       activeTab={activeTab}
       onChange={onChange}
-      className="min-w-max rounded-none bg-transparent p-0 shadow-none"
+      className={albumStyle}
     />
   );
 }

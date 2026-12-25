@@ -67,7 +67,11 @@ export function useGalleryData(
   const [commentCount, setCommentCount] = useState(seedData?.totalCommentCount ?? 0);
   const [commentCountsPerImage, setCommentCountsPerImage] = useState<Record<string, number>>(seedData?.commentCountsPerImage ?? {});
   const [commentsPerImage, setCommentsPerImage] = useState<Record<string, GalleryCommentSummary[]>>({});
-  const [activeFilter, setActiveFilter] = useState<StatsFilter>("all");
+  const [activeFilter, changeFilter] = useState<StatsFilter>("all");
+  const setActiveFilter=(value:StatsFilter)=>{
+    changeFilter(value);
+    try{if(activeGalleryId)sessionStorage.setItem("mood.gallery.filter."+activeGalleryId,value)}catch{}
+  };
   const [albums, setAlbums] = useState<GalleryAlbum[]>(seedData?.albums ?? []);
   const [activeAlbumId, setActiveAlbumId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
@@ -158,6 +162,12 @@ export function useGalleryData(
   useEffect(() => {
     if (!activeGalleryId) return;
 
+    let previous:StatsFilter="all";
+    try{
+      const saved=sessionStorage.getItem("mood.gallery.filter."+activeGalleryId);
+      if(saved==="selected"||saved==="commented"||saved==="hearted"||saved==="starred")previous=saved;
+    }catch{}
+    changeFilter(previous);
     // One-shot: nếu lần đầu mount và seed khớp galleryId → bỏ qua fetch (đã có data).
     if (skipFirstGalleryDataLoadRef.current) {
       skipFirstGalleryDataLoadRef.current = false;
@@ -173,7 +183,7 @@ export function useGalleryData(
     setTotalImageCount(0);
     setLoadingMore(true);
     setActiveAlbumId(null);
-    setActiveFilter("all");
+
     // Trang 0 do effect này nạp → lần load-more đầu tiên là trang 1.
     isLoadingMoreRef.current = false;
     nextPageRef.current = 1;

@@ -24,7 +24,8 @@ function resolveCssLength(value: string | null | undefined, fallback: number): n
   return parsed;
 }
 
-function resolveColumnCount(width: number, tileMin: number, gutter: number, maxCols: number): number {
+function resolveColumnCount(width: number, tileMin: number, gutter: number, maxCols: number,admin:boolean): number {
+  if(admin){return Math.min(maxCols,width<334?2:width<460?3:width<730?4:width<980?5:width<1220?6:width<1500?7:Math.max(8,Math.floor(width/185)))}
   const estimated = Math.floor((width + gutter) / (tileMin + gutter));
   return Math.max(MIN_COLUMNS, Math.min(maxCols, estimated || MIN_COLUMNS));
 }
@@ -35,22 +36,23 @@ interface UseMasonryGridProps {
   loadingMore?: boolean;
   onLoadMore?: () => void;
   maxColumns?: number;
+  admin?:boolean;
 }
 
-export function useMasonryGrid({ groups, hasMoreServer, loadingMore, onLoadMore, maxColumns = MAX_COLUMNS }: UseMasonryGridProps) {
+export function useMasonryGrid({ groups, hasMoreServer, loadingMore, onLoadMore, maxColumns = MAX_COLUMNS, admin=false }: UseMasonryGridProps) {
   const [visibleCount, setVisibleCount] = useState(INITIAL_BATCH_SIZE);
   const hasTiles = groups.length > 0;
   const [columnCount, setColumnCount] = useState(() => {
     if (typeof window !== "undefined") {
       const width = window.innerWidth;
-      return resolveColumnCount(width, DEFAULT_TILE_MIN, DEFAULT_GUTTER, maxColumns);
+      return resolveColumnCount(width, DEFAULT_TILE_MIN, DEFAULT_GUTTER, maxColumns,admin);
     }
     return 5; // Default desktop assumption for SSR
   });
   const [columnWidth, setColumnWidth] = useState(() => {
     if (typeof window !== "undefined") {
       const width = window.innerWidth;
-      const cols = resolveColumnCount(width, DEFAULT_TILE_MIN, DEFAULT_GUTTER, maxColumns);
+      const cols = resolveColumnCount(width, DEFAULT_TILE_MIN, DEFAULT_GUTTER, maxColumns,admin);
       return Math.max((width - DEFAULT_GUTTER * (cols - 1)) / cols, DEFAULT_TILE_MIN);
     }
     return DEFAULT_TILE_MIN;
@@ -66,8 +68,8 @@ export function useMasonryGrid({ groups, hasMoreServer, loadingMore, onLoadMore,
     const rootStyle = getComputedStyle(document.documentElement);
     const tileMin = resolveCssLength(rootStyle.getPropertyValue("--gallery-admin-tile-min"), DEFAULT_TILE_MIN);
     const gutter = resolveCssLength(rootStyle.getPropertyValue("--gallery-admin-masonry-gap"), DEFAULT_GUTTER);
-    const nextColumnCount = resolveColumnCount(width, tileMin, gutter, maxColumns);
-    const nextColumnWidth = Math.max((width - gutter * (nextColumnCount - 1)) / nextColumnCount, tileMin);
+    const nextColumnCount = resolveColumnCount(width, tileMin, gutter, maxColumns,admin);
+    const nextColumnWidth = Math.max((width - gutter * (nextColumnCount - 1)) / nextColumnCount, admin?1:tileMin);
 
     setColumnCount((prev) => (prev === nextColumnCount ? prev : nextColumnCount));
     setColumnWidth((prev) => (Math.abs(prev - nextColumnWidth) < 1 ? prev : nextColumnWidth));
@@ -81,8 +83,8 @@ export function useMasonryGrid({ groups, hasMoreServer, loadingMore, onLoadMore,
       const rootStyle = getComputedStyle(document.documentElement);
       const tileMin = resolveCssLength(rootStyle.getPropertyValue("--gallery-admin-tile-min"), DEFAULT_TILE_MIN);
       const gutter = resolveCssLength(rootStyle.getPropertyValue("--gallery-admin-masonry-gap"), DEFAULT_GUTTER);
-      const nextColumnCount = resolveColumnCount(width, tileMin, gutter, maxColumns);
-      const nextColumnWidth = Math.max((width - gutter * (nextColumnCount - 1)) / nextColumnCount, tileMin);
+      const nextColumnCount = resolveColumnCount(width, tileMin, gutter, maxColumns,admin);
+      const nextColumnWidth = Math.max((width - gutter * (nextColumnCount - 1)) / nextColumnCount, admin?1:tileMin);
 
       setColumnCount((prev) => (prev === nextColumnCount ? prev : nextColumnCount));
       setColumnWidth((prev) => (Math.abs(prev - nextColumnWidth) < 1 ? prev : nextColumnWidth));
@@ -104,7 +106,7 @@ export function useMasonryGrid({ groups, hasMoreServer, loadingMore, onLoadMore,
 
     observer.observe(element);
     return () => observer.disconnect();
-  }, [hasTiles, maxColumns, debouncedUpdateLayout]);
+  }, [hasTiles, maxColumns,admin, debouncedUpdateLayout]);
 
   const handleIntersect = useCallback((entries: IntersectionObserverEntry[]) => {
     console.log('[useMasonryGrid] 👁️ INTERSECTION:', {

@@ -43,17 +43,17 @@ export default function GallerySortDropdown({ value, onChange }: GallerySortDrop
     <div ref={ref} className="relative">
       <Button
         unstyled
-        onClick={() => setOpen((prev) => !prev)}
+        title={"Sắp xếp · "+activeLabel} aria-label={"Sắp xếp · "+activeLabel} onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "flex items-center gap-1.5 h-9 px-3 rounded-md text-caption font-semibold transition-colors",
+          "flex items-center gap-1.5 h-11 px-2 rounded-md text-caption font-semibold transition-colors",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-          "bg-bg-card border border-border shadow-xs", // Mobile styles
+          "bg-transparent hover:bg-bg-hover", // Mobile styles
           "lg:bg-transparent lg:border-0 lg:shadow-none lg:hover:bg-bg-hover", // Desktop styles
           open && "bg-bg-hover"
         )}
       >
         <ArrowUpDown size={14} className="text-text-muted" />
-        <span className="hidden min-[360px]:inline text-text-main">{activeLabel}</span>
+        <span className="hidden lg:inline text-text-main">{activeLabel}</span>
       </Button>
 
       {open && (

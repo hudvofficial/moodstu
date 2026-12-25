@@ -57,7 +57,7 @@ export default function GalleryImageGrid({
     handleImageLoad,
     handleImageError,
     DEFAULT_ASPECT_RATIO,
-  } = useMasonryGrid({ groups, hasMoreServer, loadingMore, onLoadMore, maxColumns: publicMode ? 5 : columns });
+  } = useMasonryGrid({ groups, hasMoreServer, loadingMore, onLoadMore, admin:!publicMode,maxColumns: publicMode ? 5 : columns });
 
   if (groups.length === 0) {
     return (
@@ -211,7 +211,7 @@ export default function GalleryImageGrid({
                             }
                             onToggleStar?.(image.id, !!image.is_starred);
                           }}
-                          className={publicMode ? "photo-action like-photo" : "absolute left-2 top-2 h-8 w-8 z-20 flex items-center justify-center rounded-full transition-all "+(image.is_starred?"opacity-100":"md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100")} style={publicMode ? undefined : overlayChipStyle} aria-pressed={publicMode ? isClientReacted : !!image.is_starred}
+                          className={publicMode ? "photo-action like-photo" : "absolute left-1 top-1 h-8 w-8 z-20 flex items-center justify-center rounded-full transition-all "+(image.is_starred?"opacity-100":"opacity-75 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100")} style={publicMode ? undefined : overlayChipStyle} aria-pressed={publicMode ? isClientReacted : !!image.is_starred}
                           title={publicMode ? (isClientReacted ? "Bỏ yêu thích" : "Yêu thích") : (image.is_starred ? "Bỏ đề xuất" : "Đánh dấu đề xuất")}
                         >
                           {publicMode ? (
@@ -244,16 +244,16 @@ export default function GalleryImageGrid({
                         </div>
                       )}
 
-                      {!publicMode && (groupHeartCount>0 || commentsPerImage[image.id]?.length>0) && (
-                        <span className="pointer-events-none absolute bottom-2 right-2 z-20 flex items-center gap-1 rounded-full bg-black/55 px-2 py-1 text-xs text-white backdrop-blur-sm">
-                          {groupHeartCount>0 && <><Heart size={13} fill="currentColor"/>{groupHeartCount}</>}
-                          {commentsPerImage[image.id]?.length>0 && <><MessageSquare size={13}/>{commentsPerImage[image.id].length}</>}
+                      {!publicMode && !selection && (groupHeartCount>0 || commentsPerImage[image.id]?.length>0) && (
+                        <span className="pointer-events-none absolute bottom-2 right-2 z-20 flex items-center gap-1 rounded-full bg-bg-card/90 px-1.5 py-0.5 text-xs text-text-main shadow-sm backdrop-blur-sm">
+                          {groupHeartCount>0 && <><Heart size={13} className="text-error" fill="currentColor"/>{groupHeartCount}</>}
+                          {commentsPerImage[image.id]?.length>0 && <><MessageSquare className="text-info" size={13}/>{commentsPerImage[image.id].length}</>}
                         </span>
                       )}
-                      {!publicMode && (showFileBadge || image.is_selected) && (
+                      {!publicMode && !selection && (showFileBadge || image.is_selected) && (
                         <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
                           {image.is_selected && (
-                            <span className="flex size-6 items-center justify-center rounded-full bg-success text-white" title="Khách chọn">
+                            <span className="flex size-5 items-center justify-center rounded-full bg-bg-card/90 text-success" title="Khách chọn">
                               <CircleCheck size={17} />
                             </span>
                           )}

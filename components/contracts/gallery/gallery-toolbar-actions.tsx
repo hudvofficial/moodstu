@@ -8,9 +8,10 @@ import {
   Plus,
   X,
   Folder,
-  Globe,
+
   Share2,
-  ScanFace,
+  ClipboardCheck,
+  CircleHelp,
   Cloud,
   HardDrive,
   Settings,
@@ -83,6 +84,8 @@ export interface GalleryMoreMenuProps {
   onOpenSettings?: () => void;
   onOpenFilterDrive?: () => void;
   onOpenFilterLocal?: () => void;
+  proofAction?: {label:string;open:()=>void};
+  onGuide?:()=>void;
   onOpenList?: () => void;
   disableFilter?: boolean;
 }
@@ -95,7 +98,7 @@ export function GalleryMoreMenu({
   onOpenSettings,
   onOpenFilterDrive,
   onOpenFilterLocal,
-  onOpenList,
+  onOpenList, proofAction, onGuide,
   disableFilter = false,
 }: GalleryMoreMenuProps) {
   const [open, setOpen] = useState(false);
@@ -117,11 +120,11 @@ export function GalleryMoreMenu({
     <div ref={ref} className="relative ml-auto lg:ml-0">
       <Button 
         unstyled 
-        onClick={() => setOpen((prev) => !prev)} 
+        aria-label="Tác vụ" aria-expanded={open} onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "flex items-center justify-center h-9 w-9 rounded-md font-semibold whitespace-nowrap transition-colors",
+          "flex items-center justify-center h-11 w-11 rounded-md font-semibold whitespace-nowrap transition-colors",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-          "bg-bg-card border border-border shadow-xs", // Mobile styles
+          "bg-transparent hover:bg-bg-hover", // Mobile styles
           "lg:w-auto lg:px-3 lg:gap-1.5 lg:bg-transparent lg:border-0 lg:shadow-none lg:text-caption lg:hover:bg-bg-hover", // Desktop styles
           open && "bg-bg-hover"
         )}
@@ -131,7 +134,7 @@ export function GalleryMoreMenu({
       </Button>
 
       {open && (
-        <div className="card-base absolute right-0 top-full z-30 mt-2 w-56 p-1 shadow-lg border border-border rounded-xl flex flex-col">
+        <div className="card-base absolute right-0 top-full z-30 mt-2 w-56 max-h-[65dvh] overflow-y-auto p-1 shadow-lg border border-border rounded-xl flex flex-col">
           <Button unstyled onClick={() => { if (onOpenShare) onOpenShare(); setOpen(false); }} className="flex h-9 w-full items-center justify-start gap-2.5 px-3 rounded-md text-caption font-medium text-text-main hover:bg-bg-hover transition-colors">
             <Share2 size={14} className="text-text-muted" />
             <span>Chia sẻ album</span>
@@ -162,20 +165,8 @@ export function GalleryMoreMenu({
             <span>Lọc file trên máy tính</span>
           </Button>
 
-          <Button 
-            unstyled 
-            disabled
-            onClick={() => {}} 
-            className="flex h-9 w-full items-center justify-start gap-2.5 px-3 rounded-md text-caption font-medium text-text-main hover:bg-bg-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <ScanFace size={14} className="text-text-muted" />
-            <span>Nhận diện khuôn mặt</span>
-          </Button>
-
-          <Button unstyled onClick={() => setOpen(false)} className="flex h-9 w-full items-center justify-start gap-2.5 px-3 rounded-md text-caption font-medium text-text-main hover:bg-bg-hover transition-colors">
-            <Globe size={14} className="text-text-muted" />
-            <span>Tạo website</span>
-          </Button>
+          {proofAction&&<Button variant="ghost" size="sm" className="justify-start" onClick={()=>{setOpen(false);proofAction.open()}}><ClipboardCheck size={15}/>{proofAction.label}</Button>}
+          {onGuide&&<Button variant="ghost" size="sm" className="justify-start" onClick={()=>{setOpen(false);onGuide()}}><CircleHelp size={15}/>Hướng dẫn</Button>}
           <Button unstyled onClick={() => { if (onOpenList) onOpenList(); setOpen(false); }} className="flex h-9 w-full items-center justify-start gap-2.5 px-3 rounded-md text-caption font-medium text-text-main hover:bg-bg-hover transition-colors">
             <List size={14} className="text-text-muted" />
             <span>Xem danh sách</span>

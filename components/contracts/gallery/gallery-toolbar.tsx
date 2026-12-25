@@ -1,6 +1,10 @@
 ﻿"use client";
 
-import { useMemo, useRef } from "react";
+import {createPortal} from "react-dom";
+import {galleryHandoffState} from "@/app/actions/gallery-proof-staff";
+import {CompactDialog} from "@/components/ui/compact-dialog";
+import {ClipboardCheck} from "lucide-react";
+import { useMemo, useRef,useState,useEffect } from "react";
 import Link from "next/link";
 import {
   Camera,
@@ -167,6 +171,40 @@ export default function GalleryToolbar({desktopTools,mobileTools,
   const toolbarRef = useRef<HTMLDivElement>(null);
   const scrollRef = useScrollContainer();
 
+  const proofButton=useRef<HTMLButtonElement>(null);
+  const [revision,refresh]=useState(0);
+  const [guide,showGuide]=useState(false);
+  const [tip,hint]=useState("");
+  const hold=useRef(0),held=useRef(false);
+  const [summary,setSummary]=useState<{id:string;label:string;urgent:boolean;count:number;setup:boolean}>();
+  useEffect(()=>{
+    if(!activeGalleryId)return;
+    let live=true;
+    let sequence=0;
+    const update=()=>{const request=++sequence;return galleryHandoffState(activeGalleryId).then(r=>{
+      if(live&&request===sequence)setSummary(r.success?{id:activeGalleryId,...r.data}:undefined);
+    }).catch(()=>{if(live&&request===sequence)setSummary(undefined)})};
+    void update();
+    window.addEventListener("focus",update);
+    return ()=>{live=false;window.removeEventListener("focus",update)};
+  },[activeGalleryId,revision,selectedCount]);
+  const state=summary?.id===activeGalleryId?summary:undefined;
+  const openProof=()=>proofButton.current?.click();
+  const proofAction=state?{label:state.label,open:openProof}:undefined;
+  useEffect(()=>{if(!tip)return;const id=setTimeout(()=>hint(""),1900);return()=>clearTimeout(id)},[tip]);
+  useEffect(()=>{
+    toolbarRef.current?.querySelectorAll<HTMLElement>('[data-gallery-tabs] [aria-pressed=true]').forEach(el=>{
+      if(!el.offsetWidth)return;
+      let box=el.parentElement;
+      while(box&&box!==toolbarRef.current){
+        if(box.scrollWidth>box.clientWidth&&getComputedStyle(box).overflowX==="auto"){
+          box.scrollLeft+=el.getBoundingClientRect().left-box.getBoundingClientRect().left-(box.clientWidth-el.offsetWidth)/2;
+          break;
+        }
+        box=box.parentElement;
+      }
+    })
+  },[activeGalleryId,activeAlbumId,fileFilter]);
   // Apply proportional scrolling pattern to GalleryToolbar
   const { isVisible } = useScrollDirection({
     threshold: 80,
@@ -247,8 +285,18 @@ export default function GalleryToolbar({desktopTools,mobileTools,
   );
 
   const hasDesktopFilters = galleries.length > 1 || rawCount > 0 || albums.length > 0;
-  return (
-    <div 
+  return (<>
+    {activeGalleryId&&<ProofPanel key={activeGalleryId} gallery={activeGalleryId} trigger={proofButton} label={state?.label} onChanged={()=>refresh(v=>v+1)}/>}
+    {state?.urgent&&isVisible&&createPortal(<div data-gallery-cta="" className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-between border-t border-border bg-bg-card px-4 pt-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] lg:hidden">
+      <span className="flex items-center gap-2 text-sm"><CircleCheck size={16} className="text-success"/>{state.count} ảnh</span>
+      <Button onClick={openProof}>{state.label}</Button></div>,document.body)}
+    {guide&&<CompactDialog title="Hướng dẫn" close={()=>showGuide(false)}>
+      <h2 className="section-heading">Bộ lọc ảnh</h2>
+      {statsItems.map(({icon:Icon,label,value})=><p key={label} className="my-3 flex items-center gap-3 text-sm capitalize"><Icon size={17}/>{label} · {value}</p>)}
+      <p className="mb-4 text-sm">Nhấn giữ bộ lọc để xem tên. Dấu tích xanh là ảnh khách chọn. Dấu tích kép bật chế độ chọn nhiều ảnh.</p>
+      <Button className="w-full" onClick={()=>showGuide(false)}>Đã hiểu</Button>
+    </CompactDialog>}
+    <div data-admin-v9=""
       ref={toolbarRef}
       className={cn(
         "sticky top-0 z-40 border-b border-border/60 bg-bg-base/95 backdrop-blur-md max-lg:pt-[env(safe-area-inset-top)]",
@@ -262,7 +310,7 @@ export default function GalleryToolbar({desktopTools,mobileTools,
       }}
     >
       <div className="space-y-1 px-3 py-1.5 md:px-6 md:py-2">
-        <div className="flex items-center justify-between gap-3 min-w-0">
+        <div className="flex items-center justify-between gap-1 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             <Link 
               href={`/contracts/${contractId}`} 
@@ -279,14 +327,14 @@ export default function GalleryToolbar({desktopTools,mobileTools,
               <span className="text-body-sm font-semibold truncate block pr-2">{galleryTitle}</span>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden items-center lg:flex">
-              {activeGalleryId&&<ProofPanel key={activeGalleryId} gallery={activeGalleryId}/>}
-              <div ref={desktopTools}/>
+          <div className="flex items-center gap-0 lg:gap-2 shrink-0">
+            <div className="flex items-center lg:hidden">
+              <div ref={mobileTools}/>
+              <GallerySortDropdown value={sortBy} onChange={onSort} />
             </div>
-            <GalleryStatusBadge status={galleryStatus} accessUrl={galleryAccessUrl} />
+            <div className="hidden min-[420px]:block"><GalleryStatusBadge status={galleryStatus} accessUrl={galleryAccessUrl} /></div>
             <div className="lg:hidden">
-              <GalleryMoreMenu
+              <GalleryMoreMenu proofAction={proofAction} onGuide={()=>showGuide(true)}
                 downloadFiles={selectedCount > 0 ? selectedDownloadFiles : allDownloadFiles}
                 fetchDownloadFiles={selectedCount > 0 ? fetchAllSelectedDownloadFiles : fetchAllDownloadFiles}
                 downloadLabel={selectedCount > 0 ? `Tải ${selectedCount} đã chọn` : "Tải tất cả"}
@@ -300,26 +348,34 @@ export default function GalleryToolbar({desktopTools,mobileTools,
           </div>
         </div>
 
-        <div className="flex items-center gap-2 lg:rounded-xl lg:bg-bg-card lg:px-2 lg:py-1 lg:shadow-xs">
-          <div className="mood-gallery-stats flex min-w-0 flex-1 items-center justify-between overflow-x-auto scrollbar-hide">
+        <div className="flex items-center gap-1 rounded-xl bg-bg-card px-1 py-0.5 shadow-xs">
+          <div className="mood-gallery-stats flex min-w-0 flex-1 items-center justify-between lg:justify-start lg:gap-2 overflow-x-auto scrollbar-hide">
             {statsItems.map(({icon:Icon,label,value,active,onClick},i)=>(
               <Button unstyled type="button" key={label} title={label+" · "+value} aria-label={label+" · "+value}
-                aria-pressed={i===0?activeFilter==="all":!!active} onClick={onClick}
-                className="flex min-h-11 min-w-11 items-center justify-center gap-1 border-b-2 border-transparent text-xs tabular-nums text-text-secondary aria-pressed:border-primary aria-pressed:text-primary">
-                <Icon size={17} strokeWidth={1.7}/><span className="capitalize">{label}</span>{Number(value)>=1000?new Intl.NumberFormat("vi-VN",{maximumFractionDigits:1}).format(Number(value)/1000)+"K":value}
+                aria-pressed={i===0?activeFilter==="all":!!active} onPointerDown={()=>{held.current=false;hold.current=window.setTimeout(()=>{held.current=true;hint(label+" · "+value)},480)}}
+                onPointerLeave={()=>clearTimeout(hold.current)} onPointerCancel={()=>clearTimeout(hold.current)} onPointerUp={()=>clearTimeout(hold.current)}
+                onClick={()=>{if(held.current){held.current=false;return}
+                  try{if(window.innerWidth<768&&!localStorage.getItem("mood.gallery.v9.guide")){
+                    hint(label+" · "+value);localStorage.setItem("mood.gallery.v9.guide","1")
+                  }}catch{}
+                  onClick?.()}}
+                className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg text-xs tabular-nums text-text-secondary aria-pressed:bg-bg-sidebar aria-pressed:text-primary">
+                <Icon className={["text-primary","text-warning","text-success","text-error","text-info"][i]} size={16} strokeWidth={1.7}/><span className="capitalize">{label}</span>{Number(value)>=1000?new Intl.NumberFormat("vi-VN",{maximumFractionDigits:1}).format(Number(value)/1000)+"K":value}
               </Button>
             ))}
           </div>
           <div className="hidden lg:flex lg:items-center lg:justify-between lg:gap-3">
 
-            <div className="shrink-0 flex items-center justify-end gap-2 overflow-visible lg:flex">
+            <div className="shrink-0 flex items-center justify-end gap-1 overflow-visible lg:flex">
+              {state&&!state.setup&&<Button size="sm" variant="ghost" onClick={openProof}><ClipboardCheck size={16}/>{state.label}</Button>}
+              <div ref={desktopTools}/>
               <GallerySortDropdown value={sortBy} onChange={onSort} />
               <ViewModeToggle viewMode={viewMode} onChange={onViewMode} />
               <ActionButton onClick={onWatermarkToggle} title={watermarkOn ? "Tắt watermark" : "Bật watermark"}>
                 {watermarkOn ? <EyeOff size={15} /> : <Eye size={15} />}
                 <span>WM</span>
               </ActionButton>
-              <GalleryMoreMenu
+              <GalleryMoreMenu proofAction={proofAction} onGuide={()=>showGuide(true)}
                 downloadFiles={selectedCount > 0 ? selectedDownloadFiles : allDownloadFiles}
                 fetchDownloadFiles={selectedCount > 0 ? fetchAllSelectedDownloadFiles : fetchAllDownloadFiles}
                 downloadLabel={selectedCount > 0 ? `Tải ${selectedCount} đã chọn` : "Tải tất cả"}
@@ -333,7 +389,7 @@ export default function GalleryToolbar({desktopTools,mobileTools,
           </div>
         </div>
 
-        <div className="space-y-2 lg:hidden">
+        <div data-gallery-tabs="" className="space-y-1 lg:hidden">
           {galleries.length > 1 && (
             <GalleryFilterTabs
               tabs={galleryTabs}
@@ -370,17 +426,10 @@ export default function GalleryToolbar({desktopTools,mobileTools,
             />
           )}
 
-          <div className="flex items-center justify-between pt-1">
-            <div className="flex items-center">
-              {activeGalleryId&&<ProofPanel key={activeGalleryId} gallery={activeGalleryId}/>}
-              <div ref={mobileTools}/>
-            </div>
-            <GallerySortDropdown value={sortBy} onChange={onSort} />
-          </div>
         </div>
 
         {hasDesktopFilters && (
-          <div className="hidden rounded-md bg-elevated p-1 shadow-xs lg:flex lg:items-center lg:gap-3 lg:overflow-x-auto lg:scrollbar-hide">
+          <div data-gallery-tabs="" className="hidden lg:flex lg:items-center lg:gap-3 lg:overflow-x-auto lg:scrollbar-hide">
             {galleries.length > 1 && (
               <>
                 <GalleryDesktopFilterGroup
@@ -391,7 +440,7 @@ export default function GalleryToolbar({desktopTools,mobileTools,
                     onSetFileFilter("all");
                   }}
                 />
-                {(rawCount > 0 || albums.length > 0 || activeGalleryId) && <DesktopFilterDivider />}
+                {(rawCount > 0 || albums.length > 0) && <DesktopFilterDivider />}
               </>
             )}
 
@@ -402,7 +451,7 @@ export default function GalleryToolbar({desktopTools,mobileTools,
                   activeTab={fileFilter}
                   onChange={(value) => onSetFileFilter(value as FileFilter)}
                 />
-                {(albums.length > 0 || activeGalleryId) && <DesktopFilterDivider />}
+                {albums.length > 0 && <DesktopFilterDivider />}
               </>
             )}
 
@@ -425,6 +474,7 @@ export default function GalleryToolbar({desktopTools,mobileTools,
           </div>
         )}
       </div>
-    </div>
+      {tip&&<span role="status" className="absolute left-1/2 top-full -translate-x-1/2 rounded-lg bg-text-main px-3 py-2 text-xs text-bg-card">{tip}</span>}
+    </div></>
   );
 }

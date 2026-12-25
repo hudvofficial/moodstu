@@ -1,4 +1,5 @@
 "use client";
+import {useDeviceTier} from "@/hooks/use-mobile";
 import {createPortal} from "react-dom";
 import {useEffect,useState,useRef,type ComponentProps,type PointerEvent} from "react";
 import {SlidersHorizontal,Copy,Columns2,CheckCheck,Moon,Sun,X,Maximize,Minimize} from "lucide-react";
@@ -12,11 +13,12 @@ type Props=ComponentProps<typeof GalleryImageGrid>;
 type Range={start:number;original:Set<string>;add:boolean;pointer:number};
 export function AdminWorkspace({desktopTools,mobileTools,...props}:Props&{desktopTools?:HTMLElement|null;mobileTools?:HTMLElement|null}){
  const {groups}=props;
+ const slot=useDeviceTier()==="desktop"?desktopTools:mobileTools;
  const [ids,mark]=useState(new Set<string>());
  const [bulk,mode]=useState(false);
  const [settings,showSettings]=useState(false);
  useEffect(()=>{if(!settings)return;function dismiss(e:Event){if(!(e.target as Element)?.closest("[data-display-options]"))showSettings(false)}function key(e:KeyboardEvent){if(e.key==="Escape")showSettings(false)}document.addEventListener("pointerdown",dismiss);document.addEventListener("keydown",key);return()=>{document.removeEventListener("pointerdown",dismiss);document.removeEventListener("keydown",key)}},[settings]);
- const [cols,density]=useState(7);
+ const [cols,density]=useState(()=>{try{const n=Number(localStorage.getItem("mood.gallery.columns"));if(n>=4&&n<=10&&Number.isInteger(n))return n}catch{}return 9});
  const [night,theme]=useState(false);
  const [focus,expand]=useState(false);
  const [zoom,scale]=useState(1);
@@ -72,18 +74,17 @@ export function AdminWorkspace({desktopTools,mobileTools,...props}:Props&{deskto
    <Button unstyled className={tool} title="Chọn nhiều ảnh" aria-pressed={bulk} onClick={()=>bulk?exit():mode(true)}><CheckCheck size={18}/></Button>
    <div className="relative" data-display-options="">
     <Button unstyled className={tool} title="Hiển thị" aria-expanded={settings} onClick={()=>showSettings(!settings)}><SlidersHorizontal size={17}/></Button>
-    {settings&&<div className="absolute -left-16 top-full z-40 mt-1 w-48 rounded-xl border border-border bg-bg-card p-2 text-sm shadow-lg lg:left-auto lg:right-0">
+    {settings&&<div className="absolute right-0 top-full z-40 mt-1 w-48 rounded-xl border border-border bg-bg-card p-2 text-sm shadow-lg lg:left-auto lg:right-0">
       <Button unstyled className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 hover:bg-bg-hover" aria-pressed={night} onClick={()=>{theme(!night);showSettings(false)}}>{night?<Sun size={16}/>:<Moon size={16}/>}{night?"Nền sáng":"Nền tối"}</Button>
       <Button unstyled className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 hover:bg-bg-hover" onClick={()=>{expand(true);showSettings(false)}}><Maximize size={16}/>Tập trung</Button>
       <label className="hidden flex-col gap-2 p-2 lg:flex">Tối đa {cols} cột
-        <Input unstyled withBaseStyles={false} aria-label="Số cột tối đa" type="range" min="4" max="10" value={cols} onChange={e=>density(+e.target.value)}/>
+        <Input unstyled withBaseStyles={false} aria-label="Số cột tối đa" type="range" min="4" max="10" value={cols} onChange={e=>{density(+e.target.value);try{localStorage.setItem("mood.gallery.columns",e.target.value)}catch{}}}/>
       </label>
     </div>}
    </div>
  </div>;
- return <section data-admin-v5="" className={(night?"bg-neutral-950 text-white ":"bg-bg-base text-text-primary ")+(focus?"fixed inset-0 z-50 overflow-auto":"pb-24")}>
-   {desktopTools&&createPortal(actions,desktopTools)}
-   {mobileTools&&createPortal(actions,mobileTools)}
+ return <section data-admin-v5="" data-multiselect={bulk||focus?"true":"false"} className={(night?"bg-neutral-950 text-white ":"bg-bg-base text-text-primary ")+(focus?"fixed inset-0 z-50 overflow-auto":"pb-24")}>
+   {slot&&createPortal(actions,slot)}
    {focus&&<Button unstyled className={tool+" fixed right-4 top-4 z-40 bg-bg-card text-text-primary shadow-md"} title="Thoát tập trung" onClick={()=>expand(false)}><Minimize size={18}/></Button>}
    <div style={{touchAction:bulk?"pan-y":"auto"}} onPointerDown={down} onPointerUp={end} onPointerCancel={end}
     onContextMenu={e=>{if(bulk)e.preventDefault()}}

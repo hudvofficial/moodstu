@@ -26,9 +26,8 @@ async function listFiles(folder:string,token:string) {
   return files;
 }
 
-// Explicit operator action. A unique active job prevents two workers writing the same destination.
-export async function prepareProofDrive(batch:string) {
-  return withAuth(async(db,user)=>{
+// Both paths validate the same live receipt. Only prepareProofDrive may create shortcuts.
+async function verifySource(db:Parameters<typeof requireContractWriteAccess>[0],user:string,batch:string){
     await requireContractWriteAccess(db,user);
     const client:SupabaseClient=db;
     const {data:row}=await client.from("gallery_selection_batches").select("gallery_id,receipt,edition,galleries!inner(drive_folder_id,proof_locked)")
@@ -43,6 +42,19 @@ export async function prepareProofDrive(batch:string) {
     if(!hasGoogleScope(auth.granted_scopes,"https://www.googleapis.com/auth/drive"))throw new Error("Thiếu quyền Drive");
     const token=auth.access_token;
     const issues=reconcileProof(proof.items,await listFiles(folder,token),"drive").filter(x=>x.issue);
+    return {client,row,folder,proof,token,issues};
+}
+
+export async function inspectProofDrive(batch:string){
+  return withAuth(async(db,user)=>{
+    const {issues}=await verifySource(db,user,batch);
+    return issues.map(x=>x.item.name+" · "+x.issue);
+  });
+}
+
+export async function prepareProofDrive(batch:string) {
+  return withAuth(async(db,user)=>{
+    const {client,row,folder,proof,token,issues}=await verifySource(db,user,batch);
     if(issues.length)throw new Error(issues.map(x=>x.item.name+" · "+x.issue).join(", "));
     const name="Mood - "+batch;
     const {data:job,error}=await client.from("gallery_filter_jobs").insert({

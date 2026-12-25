@@ -12,10 +12,16 @@ write('entry.tsx',`import {createRoot} from 'react-dom/client';
 import {useState} from 'react';
 import {AdminWorkspace} from '@/components/contracts/gallery/admin-workspace';
 import Viewer from '@/components/contracts/gallery/gallery-lightbox';
+import GalleryToolbar from '@/components/contracts/gallery/gallery-toolbar';
 function Admin(){
+ const [album,change]=useState("inactive");
  const [i,set]=useState(null);
  const [slot,bind]=useState(null);
- return <><Panel gallery="inactive"/><div ref={bind}/><AdminWorkspace desktopTools={slot} groups={photos.map(p=>({images:[p],fileGroup:p.id,displayImage:p}))} onImageClick={set}/>{i!==null&&<Viewer images={photos} initialIdx={i} onClose={()=>set(null)}/>}</>
+ const [mobile,bindMobile]=useState(null);
+ return <><GalleryToolbar galleryTitle="dr-sen-lan" contractId="test" breadcrumbItems={[]} desktopTools={bind} mobileTools={bindMobile}
+ galleries={[{id:'inactive',title:'dr-sen-lan',imageCount:144},{id:'next',title:'Ngày cưới Final',imageCount:294}]} activeGalleryId={album} onSetActiveGalleryId={change} onSetFileFilter={()=>{}}
+ galleryStatus="draft" images={photos} groupedImages={[]} totalImageCount={144} albums={[]} selectedCount={12} starredCount={2} totalHearts={3} commentCount={11} viewMode="grid" activeFilter="all" fileFilter="all" sortBy="manual" rawCount={0} jpgCount={4} selectedDownloadFiles={[]} allDownloadFiles={[]}/>
+ <AdminWorkspace desktopTools={slot} mobileTools={mobile} groups={photos.map(p=>({images:[p],fileGroup:p.id,displayImage:p}))} onImageClick={set}/>{i!==null&&<Viewer images={photos} initialIdx={i} onClose={()=>set(null)}/>}</>
 }
 import Album from '@/components/gallery/public-gallery-client';
 import {photos} from './mock';
@@ -50,9 +56,12 @@ if(cmd.action==='request_change')receipt.requested=true;
 return {proof:receipt||draft}};
 export const guestReview=async(batch,album,cmd)=>({success:true,data:sql?await window.runReview({batch,cmd,role:'guest'}):{phase:'waiting',events:[]}});
 export const staffReview=async(batch,editor,cmd)=>({success:true,data:sql?await window.runReview({batch,cmd,role:editor?'editor':'po'}):{phase:'waiting',events:[]}});
+export const inspectProofDrive=async()=>({success:true,data:[]});
 export const prepareProofDrive=async()=>({success:false});
 let assigned=false,received=false;
+export const galleryHandoffState=async id=>({success:true,data:id==='next'?{label:'Giao hậu kỳ',setup:false,urgent:true,count:1}:{label:'Thiết lập chọn ảnh',setup:true,count:0,urgent:false}});
 export const manageProof=async(id,cmd)=>{
+ if(id==='next')return {success:true,data:{enabled:true,locked:true,receipt:{items:[{id:'p1',name:'A.jpg',drive:'source',thumb:'/photo.svg',notes:[]}],batch:'demo02',edition:1},tasks:[{id:'existing',label:'Editor · 30/12'}]}};
  if(id==='inactive')return {success:true,data:{enabled:false}};
  if(sql){
  const data=await sql(cmd);
@@ -90,7 +99,11 @@ await p.goto('http://localhost/'+(admin?'admin':'')+(secured?'?protected':''));a
 if(admin){
  for(const w of width===391?[320,391,430]:[1440]){
    await p.setViewportSize({width:w,height:820});
-   await p.getByRole('button',{name:'Phiếu hậu kỳ',exact:true}).click();
+   await p.getByRole('button',{name:'Tác vụ',exact:true}).waitFor();
+   await p.screenshot({path:path.join(dir,'toolbar-'+w+'.png')});
+   assert(await p.locator('[data-admin-v9]').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   await p.getByRole('button',{name:'Tác vụ',exact:true}).click();
+   await p.getByRole('button',{name:'Thiết lập chọn ảnh',exact:true}).click();
    const ticket=p.locator('dialog.proof-sheet[open]');
    const enable=ticket.getByRole('button',{name:'Bật chốt ảnh'});
    await enable.waitFor();
@@ -102,6 +115,11 @@ if(admin){
    await ticket.getByRole('button',{name:'Đóng'}).click();
  }
  await p.setViewportSize({width,height:820});
+ await p.getByRole('button',{name:/Ngày cưới Final/}).click();
+ await p.getByRole('button',{name:'Giao hậu kỳ',exact:true}).click();
+ await p.getByText('Đã khớp toàn bộ ảnh trên Drive').waitFor();
+ assert(await p.getByRole('button',{name:'Giao việc',exact:true}).isEnabled());
+ await p.locator('dialog[open]').getByRole('button',{name:'Đóng'}).click();
  const tile=p.locator('[data-admin-index]');
  await tile.first().click();
  await p.getByText('200%',{exact:true}).click();
@@ -114,12 +132,13 @@ if(admin){
  await p.getByText('Tập trung',{exact:true}).click();
  await p.getByTitle('Thoát tập trung').click();
  await p.getByTitle('Chọn nhiều ảnh',{exact:true}).click();
+ if(width<500)assert(!await p.locator('[data-gallery-cta]').isVisible());
  if(width<500){await tile.nth(0).tap();await tile.nth(1).tap()}else{await tile.nth(0).click();await tile.nth(1).click()}
  await p.getByTitle('So sánh hai ảnh').click();
  assert.equal(await p.locator('dialog[open] figure').count(),2);
  await p.keyboard.press('Escape');
  await p.getByTitle('Thoát chọn').click();
- assert.deepEqual(errors,[]);console.log('Admin V5 OK',width);await p.close();continue;
+ assert.deepEqual(errors,[]);console.log('Admin V9 OK',width);await p.close();continue;
 }
 
 const click=s=>p.getByText(s,{exact:true}).first().tap();
@@ -220,7 +239,7 @@ await p.locator('dialog[open]').getByRole('button',{name:'Đóng',exact:true}).t
 await p.getByRole('button',{name:'Phiếu hậu kỳ',exact:true}).first().evaluate(el=>el.click());
 await p.locator('dialog[open] input[type=checkbox]').first().check();
 await p.locator('dialog[open] input[type=checkbox]').last().check();
-await click('Giao · Lan');await p.getByText('Đã giao việc',{exact:true}).waitFor();
+await click('Giao việc');await p.getByText('Đã giao việc',{exact:true}).waitFor();
 await p.locator('dialog[open]').getByRole('button',{name:'Đóng',exact:true}).tap();
 await p.getByRole('button',{name:'Phiếu hậu kỳ',exact:true}).last().evaluate(el=>el.click());
 await p.locator('dialog[open]').getByText('Giữ nụ cười tự nhiên').waitFor();await click('Xác nhận nhận việc');await p.getByText('Đã nhận phiếu',{exact:false}).waitFor();

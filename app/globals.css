@@ -232,3 +232,5 @@ textarea:focus-visible {
 .mood-gallery-stats button { flex-shrink: 0; }
 @container (width < 600px) { .mood-gallery-stats button span { display: none; } }
 @container (width >= 600px) { .mood-gallery-stats button { gap: .375rem; padding-inline: .375rem; font-size: .8125rem; } }
+
+body:has([data-multiselect="true"]) [data-gallery-cta] { display:none; }
