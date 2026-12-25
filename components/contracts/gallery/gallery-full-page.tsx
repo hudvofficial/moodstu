@@ -195,10 +195,7 @@ export default function GalleryFullPage({
         onOpenListModal={() => setIsListModalOpen(true)}
       />
 
-      {activeGalleryId && <div className="mx-3 mt-2 flex items-center justify-between gap-2 md:mx-6">
-        <span className="text-xs text-text-secondary">{selectedCount} ảnh khách chọn</span>
-        <ProofPanel key={activeGalleryId} gallery={activeGalleryId} />
-      </div>}
+      {viewMode==="list" && activeGalleryId && <ProofPanel key={activeGalleryId} gallery={activeGalleryId} />}
       <GalleryFilterModal
         isOpen={isFilterModalOpen}
         onClose={() => setIsFilterModalOpen(false)}
@@ -247,7 +244,7 @@ export default function GalleryFullPage({
           onReorder={reorderEnabled ? handleReorder : undefined}
         />
       ) : (
-        <AdminWorkspace key={JSON.stringify([activeGalleryId,activeAlbumId,activeFilter,fileFilter,sortBy])}
+        <AdminWorkspace ticket={activeGalleryId && <ProofPanel key={activeGalleryId} gallery={activeGalleryId} />} key={JSON.stringify([activeGalleryId,activeAlbumId,activeFilter,fileFilter,sortBy])}
           groups={filteredGroups}
           onImageClick={(idx: number) => setLightboxIdx(idx)}
           reactionCounts={reactionCounts}

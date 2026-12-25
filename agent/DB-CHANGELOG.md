@@ -69,3 +69,8 @@ Trạng thái baseline: DB 149 hàm · 217 policy · 93 bảng · 81 trigger · 
 _(dòng kế tiếp: #25 khoá 4 action gallery + /api/drive-download)_
 
 | 2026-12-25 | Gallery chốt ảnh theo album, mặc định tắt, lưu phiên bản và giao việc, RPC chỉ service_role | DDL transaction, khóa tối đa 2 giây | supabase/migrations/20261225090000_gallery_proofing.sql | mood_20261225_0200.dump | scripts/rollback-gallery-proof.sql trước khi bật. Sau khi sử dụng cần giữ biên nhận và sửa tiến | Chủ dự án duyệt triển khai production sau kiểm tra |
+
+## 2026-12-25 · Gallery V5
+Kế hoạch 20261225120000_gallery_review.sql thêm bảng nhật ký RLS, RPC giới hạn service_role, trigger sau khi giao phiếu ghi nhận danh sách đã kiểm. Không backfill, không sửa quyền album cũ. Thử trên Postgres 17 riêng trước khi áp giao dịch. Rollback ứng dụng về fa9c06f7 giữ nhật ký, tắt trigger nếu cần.
+
+Đã áp giao dịch production sau kiểm thử SQL và trình duyệt PostgreSQL 17. RLS và trigger bật, 0 sự kiện và 0 album bật khi kiểm tra. anon, authenticated và service_role đều không có DML trực tiếp. Trong ba vai trò chỉ service_role được thực thi RPC. Không gửi thông báo hoặc ghi lên Drive.

@@ -1,5 +1,6 @@
 "use client";
 
+import ReviewRound from "@/components/gallery/review-round";
 import { SheetDialog } from "@/components/ui/compact-dialog";
 import { useRef,useState } from "react";
 import { prepareProofDrive } from "@/app/actions/gallery-proof-drive";
@@ -79,8 +80,8 @@ export default function ProofPanel({gallery,task}:{gallery?:string;task?:string}
     finally{setBusy(false);}
   }
   return <>
-    <Button variant="secondary"  onClick={()=>{setStaff(null);setJobs(undefined);setFolder("");setMatches([]);dialog.current?.showModal();void load();}}>
-      {task?"Phiếu hậu kỳ":"Chốt ảnh và giao việc"}
+    <Button variant="secondary" className="shrink-0" onClick={()=>{setStaff(null);setJobs(undefined);setFolder("");setMatches([]);dialog.current?.showModal();void load();}}>
+      Phiếu hậu kỳ
     </Button>
     <SheetDialog ref={dialog} aria-label="Phiếu hậu kỳ" className="space-y-4 p-4">
       <header className="flex items-center justify-between"><strong>Phiếu hậu kỳ</strong>
@@ -102,6 +103,8 @@ export default function ProofPanel({gallery,task}:{gallery?:string;task?:string}
             {folder&&<a className="block underline" href={folder} target="_blank" rel="noreferrer">Xem thư mục Drive đã đối chiếu</a>}
             {matches.map((line,i)=><p key={i} className="text-sm">{line}</p>)}
           </div>}
+          {proof.batch&&<ReviewRound key={proof.batch} proof={proof} archive={staff.requested}/>}
+          {staff.previous?.batch&&<details><summary>Lịch sử bản trước</summary><ReviewRound proof={staff.previous} archive/></details>}
           <Files proof={proof} previous={staff.previous} checked={checked} check={staff.task?undefined:id=>setChecked(ids=>ids.includes(id)?ids.filter(x=>x!==id):[...ids,id])}/>
           {!staff.task&&!staff.requested && <>
             {blocked && <p role="alert">Cần kiểm tra lại nguồn trước khi giao việc.</p>}
@@ -114,7 +117,7 @@ export default function ProofPanel({gallery,task}:{gallery?:string;task?:string}
           <Button variant="secondary"  disabled={!reason.trim()} onClick={()=>load({action:"reopen",batch:proof.batch!,reason})}>Mở lại để khách chọn</Button>
         </>)}
         {jobs?.length===0 && <p>Chưa có bản chốt đang giao cho việc này.</p>}
-        {jobs?.map(j=><div key={j.proof.batch}><Files proof={j.proof}/>
+        {jobs?.map(j=><div key={j.proof.batch}><Files proof={j.proof}/>{j.received&&!j.paused&&<ReviewRound proof={j.proof} editor/>}
           {j.paused?"Tạm dừng để rà yêu cầu đổi ảnh":j.received?"Đã nhận phiếu":<Button variant="secondary"  onClick={()=>load(undefined,j.proof.batch)}>Xác nhận nhận việc</Button>}
         </div>)}
       </fieldset>

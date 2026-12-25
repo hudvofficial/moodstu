@@ -7,6 +7,7 @@ create table gallery_comments(id uuid primary key default gen_random_uuid(),gall
 create table contract_events(id uuid primary key,contract_id uuid,deleted_at timestamptz,event_type text);
 create table work_tasks(id uuid primary key,event_id uuid,contract_id uuid,work_type text,assigned_to uuid,status text);
 create table gallery_filter_jobs(id uuid primary key default gen_random_uuid(),status text);
+create table employees(id uuid primary key,auth_user_id uuid,status text,deleted_at timestamptz);
 -- MIGRATE
 do $$
 declare g uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); z uuid:=gen_random_uuid();
@@ -61,6 +62,31 @@ insert into work_tasks values(t,ev,c,'retouch',gen_random_uuid(),'dang_lam');
 p:=p||jsonb_build_object('batch',q->>'batch','task',t);
 perform gallery_proof(g,'publish',p);
 assert (select task_id=t from gallery_selection_batches);
+declare v jsonb; ed uuid:=gen_random_uuid(); bid uuid:=(q->>'batch')::uuid;
+begin
+ assert not has_function_privilege('authenticated','gallery_review_v5(uuid,text,uuid,jsonb)','EXECUTE');
+ assert not has_table_privilege('anon','gallery_review_log','SELECT');
+ insert into employees(id,auth_user_id,status) select assigned_to,ed,'active' from work_tasks where id=t;
+ assert (select count(*)=1 from gallery_review_log where batch=bid and kind='source');
+ update gallery_selection_batches set acknowledged_at=now() where id=bid;
+ perform gallery_review_v5(bid,'po',a,jsonb_build_object('kind','internal','photo',z,'body','secret'));
+ perform gallery_review_v5(bid,'po',a,jsonb_build_object('kind','technical','photo',z,'body','tech'));
+ begin perform gallery_review_v5(bid,'editor',a,'{"kind":"read"}'); assert false; exception when raise_exception then null; end;
+ v:=gallery_review_v5(bid,'editor',ed,'{"kind":"start","version":0}');
+ assert jsonb_array_length(v->'events')=2 and v::text not like '%secret%';
+ for i in 1..2 loop
+ v:=gallery_review_v5(bid,'editor',ed,jsonb_build_object('kind','proof','body','https://drive.google.com/drive/folders/ABC','version',v->'version'));
+ assert gallery_review_v5(bid,'guest',null,jsonb_build_object('kind','read','access',1,'gallery',g))->>'link' is null;
+ begin perform gallery_review_v5(bid,'po',a,'{"kind":"release","version":0}'); assert false; exception when raise_exception then null; end;
+ v:=gallery_review_v5(bid,'po',a,jsonb_build_object('kind','release','version',v->'version'));
+ begin perform gallery_review_v5(bid,'guest',null,jsonb_build_object('kind','approve','version',v->'version','access',2,'gallery',g)); assert false; exception when raise_exception then null; end;
+ v:=gallery_review_v5(bid,'guest',null,jsonb_build_object('kind',case when i=1 then 'revise' else 'approve' end,'body','edit','version',v->'version','access',1,'gallery',g));
+ assert jsonb_array_length(v->'events')=0;
+ if i=1 then v:=gallery_review_v5(bid,'editor',ed,jsonb_build_object('kind','start','version',v->'version')); end if;
+ end loop;
+ assert v->>'phase'='approve' and v->>'round'='2';
+ raise notice 'PASS V5 assigned editor, note isolation, source audit, guest, stale, two rounds';
+end;
 perform gallery_proof(g,'request_change',p);
 perform gallery_proof(g,'reopen',p||jsonb_build_object('reason','replace'));
 perform gallery_proof(g,'swap',jsonb_build_object('access',1,'revision',(select proof_revision from galleries where id=g),'out',z,'in',a));

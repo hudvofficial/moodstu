@@ -47,6 +47,8 @@ const draft={limit:2,items:(await getPublicSelectedImages()).map(i=>({id:i.id,na
 if(cmd.action==='submit')receipt={...draft,edition:1,batch:"demo01",sent:new Date().toISOString()};
 if(cmd.action==='request_change')receipt.requested=true;
 return {proof:receipt||draft}};
+export const guestReview=async(batch,album,cmd)=>({success:true,data:sql?await window.runReview({batch,cmd,role:'guest'}):{phase:'waiting',events:[]}});
+export const staffReview=async(batch,editor,cmd)=>({success:true,data:sql?await window.runReview({batch,cmd,role:editor?'editor':'po'}):{phase:'waiting',events:[]}});
 export const prepareProofDrive=async()=>({success:false});
 let assigned=false,received=false;
 export const manageProof=async(id,cmd)=>{
@@ -77,7 +79,7 @@ try{
 for(const width of [1440,391,320,390,430,768,1023,-320,-390]){
 const secured=width<0;
 const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:Math.abs(width),height:820}});
-p.setDefaultTimeout(5000);
+p.setDefaultTimeout(database?20000:5000);
 const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
 if(database)await bridge(p,database);
 await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div>'}):r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="400" height="600" fill="#a3abbb"/></svg>'}));
@@ -196,15 +198,32 @@ await p.getByText('Đã gửi studio',{exact:true}).waitFor();
 assert.equal(await p.locator('dialog[open] img').count(),2);
 
 await p.locator('dialog[open]').getByText('Đóng').tap();
-await p.getByText('Chốt ảnh và giao việc',{exact:true}).evaluate(el=>el.click());
+await p.getByText('Phiếu hậu kỳ',{exact:true}).first().evaluate(el=>el.click());
 await p.locator('dialog[open] input[type=checkbox]').first().check();
 await p.locator('dialog[open] input[type=checkbox]').last().check();
 await click('Giao · Lan');await p.getByText('Đã giao việc',{exact:true}).waitFor();
 await p.locator('dialog[open]').getByText('Đóng').tap();
-await p.getByRole('button',{name:'Phiếu hậu kỳ',exact:true}).evaluate(el=>el.click());
+await p.getByRole('button',{name:'Phiếu hậu kỳ',exact:true}).last().evaluate(el=>el.click());
 await p.locator('dialog[open]').getByText('Giữ nụ cười tự nhiên').waitFor();await click('Xác nhận nhận việc');await p.getByText('Đã nhận phiếu',{exact:false}).waitFor();
+if(database&&width===390){
+ await click('Bắt đầu hậu kỳ');
+ await p.getByPlaceholder('Link tệp hoặc thư mục Google Drive').fill('https://drive.google.com/drive/folders/TEST');
+ await click('Gửi PO kiểm tra');
+ await p.getByText('Chờ PO duyệt · Lần 1',{exact:true}).waitFor();
+ await p.locator('dialog[open]').getByText('Đóng').tap();
+ await p.getByRole('button',{name:'Phiếu hậu kỳ',exact:true}).first().evaluate(el=>el.click());
+ p.once('dialog',d=>d.accept());
+ await click('Gửi khách duyệt');
+ await p.getByText('Chờ khách duyệt · Lần 1',{exact:true}).waitFor();
+}
 await p.locator('dialog[open]').getByText('Đóng').tap();
 await click('Biên nhận');
+if(database&&width===390){
+ await p.getByPlaceholder('Nội dung cần chỉnh lại').fill('Chỉnh sáng');
+ await click('Yêu cầu chỉnh sửa');
+ await p.getByPlaceholder('Nội dung cần chỉnh lại').waitFor({state:'detached'});
+ console.log('PASS editor, PO, client revision');
+}
 await click('Yêu cầu đổi ảnh');await p.getByText('Đã yêu cầu studio mở lại danh sách.').waitFor();
 assert.deepEqual(errors,[]);console.log(width,'PASS',database?'PostgreSQL RPC':'fixture');
 } catch(e){console.log(await p.locator('body').innerText());await p.screenshot({path:path.join(dir,'error.png')});throw e}

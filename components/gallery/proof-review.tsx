@@ -1,5 +1,6 @@
 "use client";
 
+import ReviewRound from "./review-round";
 import { SheetDialog } from "@/components/ui/compact-dialog";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -96,6 +97,7 @@ export default function ProofReview({ id, url, token, replacement, close, update
     <div className="client-list space-y-3 px-4 text-sm">
       {proof && <>
         <p className="rounded-xl bg-bg-subtle p-3">{count}/{proof.limit} ảnh · {proof.items.filter(i=>i.notes.length).length} ảnh có lời dặn</p>
+        {proof.batch&&proof.assigned&&!proof.requested&&<ReviewRound key={proof.batch} proof={proof} guest={{id,url,token}}/>}
         {proof.sent && <div className="client-receipt" role="status"><b>{count} ảnh đã được gửi đến studio.</b><span>{new Date(proof.sent).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"numeric"})} · Bản {proof.edition}</span><p>{proof.assigned?"Đã phân công":"Chờ studio kiểm tra"}. Cảm ơn bạn đã chọn những khoảnh khắc yêu thích.</p></div>}
         {!!proof.outside?.length && <p>Ghi chú trên ảnh chưa chọn sẽ không gửi · {proof.outside.join(", ")}</p>}
         {swapping && <p>Ảnh mới sẽ thay đúng một ảnh bên dưới. Lời dặn vẫn gắn với ảnh cũ.</p>}

@@ -7,6 +7,7 @@ $initial=Get-Content (Join-Path $root 'supabase/migrations/20260519090000_galler
 $start=$initial.IndexOf('CREATE TABLE IF NOT EXISTS public.gallery_selection_batches')
 $batch=$initial.Substring($start,$initial.IndexOf('CREATE TABLE IF NOT EXISTS public.gallery_filter_jobs')-$start)
 $migration=Get-Content (Join-Path $root 'supabase/migrations/20261225090000_gallery_proofing.sql') -Raw -Encoding utf8
+$migration+="`n"+(Get-Content (Join-Path $root 'supabase/migrations/20261225120000_gallery_review.sql') -Encoding utf8 -Raw)
 $test=(Get-Content (Join-Path $PSScriptRoot 'gallery-proof.fixture.sql') -Encoding utf8 -Raw).Replace('-- MIGRATE',"$batch`n$migration")
 try {
   docker run --rm -d --network none --name $container -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine

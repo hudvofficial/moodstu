@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState,useRef,type ComponentProps,type PointerEvent} from "react";
-import {Copy,Columns2,CheckCheck,Moon,Sun,X,Maximize,Minimize} from "lucide-react";
+import {SlidersHorizontal,Copy,Columns2,CheckCheck,Moon,Sun,X,Maximize,Minimize} from "lucide-react";
 import {Input} from "@/components/ui/input";
 import {Button} from "@/components/ui/button";
 import {toast} from "sonner";
@@ -9,10 +9,11 @@ import {getResponsiveThumbnailUrl} from "./gallery-helpers";
 
 type Props=ComponentProps<typeof GalleryImageGrid>;
 type Range={start:number;original:Set<string>;add:boolean;pointer:number};
-export function AdminWorkspace(props:Props){
+export function AdminWorkspace({ticket,...props}:Props&{ticket?:React.ReactNode}){
  const {groups}=props;
  const [ids,mark]=useState(new Set<string>());
  const [bulk,mode]=useState(false);
+ const [settings,showSettings]=useState(false);
  const [cols,density]=useState(7);
  const [night,theme]=useState(false);
  const [focus,expand]=useState(false);
@@ -66,10 +67,12 @@ export function AdminWorkspace(props:Props){
  }
  const tool="inline-flex size-11 items-center justify-center rounded-full hover:bg-primary/10 aria-pressed:bg-primary/15";
  return <section data-admin-v5="" className={(night?"bg-neutral-950 text-white ":"bg-bg-base text-text-primary ")+(focus?"fixed inset-0 z-50 overflow-auto":"pb-24")}>
-   <div className={"flex items-center justify-end gap-1 px-3 md:px-6 "+(focus?"sticky top-0 z-40 bg-inherit":"")}>
-     <label className="mr-auto hidden items-center gap-3 text-xs lg:flex">Tối đa {cols} cột
+   <div className={"flex items-center gap-0 px-2 md:px-6 "+(focus?"sticky top-0 z-40 bg-inherit":"relative")}>
+     <div className="mr-auto">{ticket}</div>
+     <Button unstyled className="hidden size-11 items-center justify-center rounded-full hover:bg-primary/10 lg:inline-flex" title="Hiển thị" aria-expanded={settings} onClick={()=>showSettings(!settings)}><SlidersHorizontal size={17}/></Button>
+     {settings&&<label className="absolute right-5 top-full z-30 hidden items-center gap-3 rounded-xl border border-border bg-bg-card p-3 text-xs text-text-primary shadow-lg lg:flex">Tối đa {cols} cột
        <Input unstyled withBaseStyles={false} aria-label="Số cột tối đa" type="range" min="4" max="10" value={cols} onChange={e=>density(+e.target.value)}/>
-     </label>
+     </label>}
      <Button unstyled className={tool} title="Nền tối" aria-pressed={night} onClick={()=>theme(!night)}>{night?<Sun size={18}/>:<Moon size={18}/>}</Button>
      <Button unstyled className={tool} title="Tập trung" aria-pressed={focus} onClick={()=>expand(!focus)}>{focus?<Minimize size={18}/>:<Maximize size={18}/>}</Button>
      <Button unstyled className={tool} title="Chọn nhiều ảnh" aria-pressed={bulk} onClick={()=>bulk?exit():mode(true)}><CheckCheck size={19}/></Button>
