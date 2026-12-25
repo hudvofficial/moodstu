@@ -14,6 +14,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
+import ProofPanel from "./proof-panel";
 import { type StatItem } from "@/components/ui/stats-bar";
 import GallerySortDropdown, { type SortOption } from "./gallery-sort-dropdown";
 import type { GalleryAlbum } from "@/app/actions/gallery-album-actions";
@@ -68,6 +69,8 @@ function GalleryStatusBadge({ status, accessUrl }: { status: string; accessUrl?:
 }
 
 interface GalleryToolbarProps {
+  desktopTools: (el:HTMLDivElement|null)=>void;
+  mobileTools: (el:HTMLDivElement|null)=>void;
   contractId: string;
   galleryTitle: string;
   breadcrumbItems?: Array<{ label: string; href?: string }>;
@@ -113,7 +116,7 @@ interface GalleryToolbarProps {
   onOpenListModal?: () => void;
 }
 
-export default function GalleryToolbar({
+export default function GalleryToolbar({desktopTools,mobileTools,
   contractId,
   galleryTitle,
   breadcrumbItems,
@@ -277,6 +280,10 @@ export default function GalleryToolbar({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden items-center lg:flex">
+              {activeGalleryId&&<ProofPanel key={activeGalleryId} gallery={activeGalleryId}/>}
+              <div ref={desktopTools}/>
+            </div>
             <GalleryStatusBadge status={galleryStatus} accessUrl={galleryAccessUrl} />
             <div className="lg:hidden">
               <GalleryMoreMenu
@@ -364,7 +371,10 @@ export default function GalleryToolbar({
           )}
 
           <div className="flex items-center justify-between pt-1">
-            <span className="text-caption text-text-muted font-medium ml-1">{totalImageCount || images.length} mục</span>
+            <div className="flex items-center">
+              {activeGalleryId&&<ProofPanel key={activeGalleryId} gallery={activeGalleryId}/>}
+              <div ref={mobileTools}/>
+            </div>
             <GallerySortDropdown value={sortBy} onChange={onSort} />
           </div>
         </div>

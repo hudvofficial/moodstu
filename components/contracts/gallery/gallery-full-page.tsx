@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import {AdminWorkspace} from "./admin-workspace"; // Using CSS Grid version (works better)
 import GalleryImageList from "./gallery-image-list";
 import GalleryLightbox from "./gallery-lightbox";
-import ProofPanel from "./proof-panel";
+
 import GalleryToolbar from "./gallery-toolbar";
 import GalleryFilterModal from "./gallery-filter-modal";
 import { GalleryListModal } from "./gallery-list-modal";
@@ -74,6 +74,8 @@ export default function GalleryFullPage({
     return () => setHeaderSlots({});
   }, [setHeaderSlots, contractId]);
 
+  const [desktopTools,setDesktopTools]=useState<HTMLDivElement|null>(null);
+  const [mobileTools,setMobileTools]=useState<HTMLDivElement|null>(null);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [isListModalOpen, setIsListModalOpen] = useState(false);
@@ -145,7 +147,7 @@ export default function GalleryFullPage({
   return (
     <div className="min-h-screen bg-bg-base">
       {/* Sticky header block */}
-      <GalleryToolbar
+      <GalleryToolbar desktopTools={setDesktopTools} mobileTools={setMobileTools}
         contractId={contractId}
         galleryTitle={galleryTitle}
         breadcrumbItems={[
@@ -195,7 +197,6 @@ export default function GalleryFullPage({
         onOpenListModal={() => setIsListModalOpen(true)}
       />
 
-      {viewMode==="list" && activeGalleryId && <div className="mx-3 mt-2 rounded-xl bg-bg-card px-1 shadow-xs md:mx-6"><ProofPanel key={activeGalleryId} gallery={activeGalleryId} /></div>}
       <GalleryFilterModal
         isOpen={isFilterModalOpen}
         onClose={() => setIsFilterModalOpen(false)}
@@ -244,7 +245,7 @@ export default function GalleryFullPage({
           onReorder={reorderEnabled ? handleReorder : undefined}
         />
       ) : (
-        <AdminWorkspace ticket={activeGalleryId && <ProofPanel key={activeGalleryId} gallery={activeGalleryId} />} key={JSON.stringify([activeGalleryId,activeAlbumId,activeFilter,fileFilter,sortBy])}
+        <AdminWorkspace desktopTools={desktopTools} mobileTools={mobileTools} key={JSON.stringify([activeGalleryId,activeAlbumId,activeFilter,fileFilter,sortBy])}
           groups={filteredGroups}
           onImageClick={(idx: number) => setLightboxIdx(idx)}
           reactionCounts={reactionCounts}

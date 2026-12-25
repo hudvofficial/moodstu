@@ -82,8 +82,8 @@ export default function ProofPanel({gallery,task}:{gallery?:string;task?:string}
   }
   const compact=!!gallery && (!staff?.enabled || !proof || !staff.locked);
   return <>
-    <Button unstyled className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10" onClick={()=>{setStaff(null);setJobs(undefined);setFolder("");setMatches([]);dialog.current?.showModal();void load();}}>
-      <ClipboardCheck size={18} strokeWidth={1.75}/>Phiếu hậu kỳ
+    <Button unstyled aria-label="Phiếu hậu kỳ" title="Phiếu hậu kỳ" className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10" onClick={()=>{setStaff(null);setJobs(undefined);setFolder("");setMatches([]);dialog.current?.showModal();void load();}}>
+      <ClipboardCheck size={18} strokeWidth={1.75}/><span className="hidden sm:inline">Phiếu hậu kỳ</span>
     </Button>
     <SheetDialog ref={dialog} aria-label="Phiếu hậu kỳ" className="proof-sheet" data-compact={compact}>
       <header className="flex shrink-0 items-center justify-between gap-2 px-5 pt-3 pb-1">

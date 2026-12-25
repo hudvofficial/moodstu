@@ -14,7 +14,8 @@ import {AdminWorkspace} from '@/components/contracts/gallery/admin-workspace';
 import Viewer from '@/components/contracts/gallery/gallery-lightbox';
 function Admin(){
  const [i,set]=useState(null);
- return <><AdminWorkspace ticket={<Panel gallery="inactive"/>} groups={photos.map(p=>({images:[p],fileGroup:p.id,displayImage:p}))} onImageClick={set}/>{i!==null&&<Viewer images={photos} initialIdx={i} onClose={()=>set(null)}/>}</>
+ const [slot,bind]=useState(null);
+ return <><Panel gallery="inactive"/><div ref={bind}/><AdminWorkspace desktopTools={slot} groups={photos.map(p=>({images:[p],fileGroup:p.id,displayImage:p}))} onImageClick={set}/>{i!==null&&<Viewer images={photos} initialIdx={i} onClose={()=>set(null)}/>}</>
 }
 import Album from '@/components/gallery/public-gallery-client';
 import {photos} from './mock';
@@ -109,6 +110,9 @@ if(admin){
  assert(await layer.evaluate(el=>el.parentElement.style.transform.includes('scale(')));
  await p.getByText('Fit',{exact:true}).click();
  await p.keyboard.press('Escape');
+ await p.getByTitle('Hiển thị',{exact:true}).click();
+ await p.getByText('Tập trung',{exact:true}).click();
+ await p.getByTitle('Thoát tập trung').click();
  await p.getByTitle('Chọn nhiều ảnh',{exact:true}).click();
  if(width<500){await tile.nth(0).tap();await tile.nth(1).tap()}else{await tile.nth(0).click();await tile.nth(1).click()}
  await p.getByTitle('So sánh hai ảnh').click();
@@ -213,7 +217,7 @@ await p.getByText('Đã gửi studio',{exact:true}).waitFor();
 assert.equal(await p.locator('dialog[open] img').count(),2);
 
 await p.locator('dialog[open]').getByRole('button',{name:'Đóng',exact:true}).tap();
-await p.getByText('Phiếu hậu kỳ',{exact:true}).first().evaluate(el=>el.click());
+await p.getByRole('button',{name:'Phiếu hậu kỳ',exact:true}).first().evaluate(el=>el.click());
 await p.locator('dialog[open] input[type=checkbox]').first().check();
 await p.locator('dialog[open] input[type=checkbox]').last().check();
 await click('Giao · Lan');await p.getByText('Đã giao việc',{exact:true}).waitFor();
