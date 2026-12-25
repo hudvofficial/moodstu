@@ -1,5 +1,6 @@
 "use client";
 
+import ProofPanel from "../gallery/proof-panel";
 import React from "react";
 import { UserPlus, X, AlertTriangle, Loader2, Clock, Copy, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -186,6 +187,7 @@ export function TaskListPanel({
               {mode === "assigned" ? workTypeLabel : "Chưa giao"}
             </span>
           </div>
+          {!isVendor && ["retouch","hau_ky_anh"].includes(task.work_type || "") && <ProofPanel task={task.id} />}
           <div className="flex items-center gap-2 mt-0.5">
             <div className="flex flex-col items-end">
               {task.cost > 0 && <span className="mr-3 text-text-primary text-caption text-error font-semibold">{formatCurrency(task.cost)}</span>}

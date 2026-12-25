@@ -13,7 +13,7 @@ import {
   MAX_NOTE_LENGTH,
 } from "@/types/gallery";
 
-import { IMAGE_COLS, applyPublicImageFilter, requirePublicGalleryAccess, requirePublicGalleryImageAccess, updateGalleryImageSelection, fetchGalleryImageCount } from "./gallery-core";
+import { PUBLIC_IMAGE_COLS as IMAGE_COLS, applyPublicImageFilter, requirePublicGalleryAccess, requirePublicGalleryImageAccess, updateGalleryImageSelection, fetchGalleryImageCount } from "./gallery-core";
 
 export async function toggleImageSelection(
   imageId: string,

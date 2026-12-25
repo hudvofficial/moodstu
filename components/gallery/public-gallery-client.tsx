@@ -1,15 +1,19 @@
 "use client";
-/* eslint-disable */
+import { Button } from "@/components/ui/button";
 
+import ComparePhotos from "./compare-photos";
+import { customerProof } from "@/app/actions/gallery-proof-actions";
+import ProofReview from "./proof-review";
+import { TabsFilter } from "@/components/ui/tabs-filter";
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
-import useSWR, { mutate } from "swr";
+import useSWR from "swr";
 import { toast } from "sonner";
 import useSWRInfinite from "swr/infinite";
 import { Camera, CircleCheck, Image as ImageIcon, Heart, Download, MessageSquare } from "lucide-react";
 import type { GalleryImage } from "@/types/gallery";
 import { getPublicGalleryImagesPaginated, getPublicGalleryStats, getPublicGalleryWithAccess } from "@/app/actions/gallery-public-actions";
 import { getPublicSelectedImages, getPublicSelectedImagesFull, toggleImageSelection } from "@/app/actions/gallery-selection-actions";
-import { getClientReactions, getGalleryComments, getPublicNotedImages, getReactionCounts, toggleReaction, upsertComment, type ReactionCounts } from "@/app/actions/gallery-reaction-actions";
+import { getLikedPhotos, getClientReactions, getGalleryComments, getPublicNotedImages, getReactionCounts, toggleReaction, upsertComment, type ReactionCounts } from "@/app/actions/gallery-reaction-actions";
 import { groupByFileGroup } from "@/components/contracts/gallery/gallery-helpers";
 import GalleryImageGrid from "@/components/contracts/gallery/gallery-image-grid-index";
 import ImageViewer from "./image-viewer";
@@ -24,6 +28,9 @@ import { useNetworkQuality } from "@/hooks/use-network-quality";
 
 
 interface Gallery {
+  proofing_enabled?: boolean;
+  proof_locked?: boolean;
+  proof_revision?: number;
   id: string;
   title: string | null;
   access_url?: string | null;
@@ -32,6 +39,7 @@ interface Gallery {
   capability?: "select" | "view" | "download";
   status: string | null;
   selection_deadline: string | null;
+  selection_limit?: number | null;
   imageCount?: number;
   selectedCount?: number;
   hasMoreImages?: boolean;
@@ -53,7 +61,7 @@ export default function PublicGalleryClient({
   const STORAGE_KEY_PREFIX = "gallery_access_";
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [togglingIds, setTogglingIds] = useState<Set<string>>(new Set());
-  const [activeGroup, setActiveGroup] = useState<"all" | "selected" | "noted">("all");
+  const [activeGroup, setActiveGroup] = useState<"all" | "liked" | "selected" | "noted">("all");
   // T-20260825-noted-tab: chỉ fetch danh sách ảnh có ghi chú khi khách vào tab GHI CHÚ lần đầu (lazy)
   const [notedTabTouched, setNotedTabTouched] = useState(false);
   // T-20260825-selected-tab: cùng cơ chế lazy cho tab ĐÃ CHỌN
@@ -61,6 +69,20 @@ export default function PublicGalleryClient({
   const [heartAccessToken, setHeartAccessToken] = useState(gallery.accessToken || "");
   const [showSelectPasswordModal, setShowSelectPasswordModal] = useState(false);
   const [pendingSelectImageId, setPendingSelectImageId] = useState<string | null>(null);
+  const revision=useRef(gallery.proof_revision ?? 0);
+  const [syncError,setSyncError]=useState("");
+  const [failedNote,setFailedNote]=useState<{image:string;note:string;author:string}|null>(null);
+  const [pendingNotes,setPendingNotes]=useState(0);
+  useEffect(()=>{
+    if(!pendingNotes && !togglingIds.size && !syncError) return;
+    const warn=(event:BeforeUnloadEvent)=>{event.preventDefault(); event.returnValue=true;};
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[pendingNotes,togglingIds,syncError]);
+  const [locked,setLocked] = useState(!!gallery.proof_locked);
+  const [reviewing,setReviewing] = useState(false);
+  const [replacement,setReplacement] = useState<string>();
+  const [pendingReview,setPendingReview] = useState(false);
   const isViewOnly = mode === "view";
   const accessUrl = gallery.access_url || "";
   const accessToken = heartAccessToken;
@@ -98,8 +120,8 @@ export default function PublicGalleryClient({
     { fallbackData: {} }
   );
 
-  const { data: commentsPerImage = {} } = useSWR(
-    gallery.id && accessUrl && accessToken ? `gallery-comments-${gallery.id}` : null,
+  const { data: commentsPerImage = {}, mutate: refreshComments } = useSWR(
+    gallery.id && accessUrl && accessToken ? ["gallery-comments",gallery.id,accessUrl,clientCapability] : null,
     () => getGalleryComments(gallery.id, accessUrl, accessToken),
     { fallbackData: {} },
   );
@@ -171,7 +193,7 @@ export default function PublicGalleryClient({
   // (đo prod: tab ĐÃ CHỌN hiện 40/70). Key null tới khi khách vào tab → không tốn request nếu không dùng.
   // isLoading (SWR 2.4): true trong lần fetch đầu kể cả khi có fallbackData → dùng để không chớp "Chưa có ảnh nào".
   const { data: notedImages = [], isLoading: notedLoading, mutate: mutateNotedImages } = useSWR<GalleryImage[]>(
-    gallery.id && accessUrl && accessToken && notedTabTouched ? `gallery-noted-${gallery.id}` : null,
+    gallery.id && accessUrl && accessToken && notedTabTouched ? ["gallery-noted",gallery.id,accessUrl,clientCapability] : null,
     () => getPublicNotedImages(gallery.id, accessUrl, accessToken),
     { fallbackData: [] },
   );
@@ -262,15 +284,72 @@ export default function PublicGalleryClient({
 
   // ─── Filtered + visible images ──────────────
   // Tab ĐÃ CHỌN: danh sách server, lọc lại theo is_selected để bỏ chọn (vá lạc quan) → tile biến mất ngay như hành vi cũ
+  const {data:likedPhotos=[],isLoading:likesLoading,error:likesError,mutate:refreshLikes}=useSWR<GalleryImage[]>(
+    activeGroup==="liked" && clientId && accessToken ? ["liked-photos",gallery.id,accessUrl,clientId,clientCapability] : null,
+    ()=>getLikedPhotos(gallery.id,accessUrl,accessToken,clientId!)
+  );
   const filteredImages = useMemo(
     () => activeGroup === "selected" ? selectedImagesFull.filter((i) => i.is_selected)
+      : activeGroup === "liked" ? likedPhotos
       : activeGroup === "noted" ? notedImages
       : images,
-    [images, selectedImagesFull, notedImages, activeGroup],
+    [images, selectedImagesFull, notedImages, activeGroup, likedPhotos],
   );
 
   const groups = useMemo(() => groupByFileGroup(filteredImages), [filteredImages]);
   const displayImages = useMemo(() => groups.map((g) => g.displayImage), [groups]);
+
+  // Store navigation only. Draft contents and permissions always come from the server.
+  const resumeKey = "gallery-position:" + gallery.id + ":" + mode;
+  const resume = useRef<{group:string;y:number}|null>(null);
+  useEffect(() => {
+    if (!gallery.proofing_enabled || locked || !accessToken) return;
+    const cancel = () => { resume.current = null; };
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(resumeKey) || "null");
+      if (!saved || Date.now() - saved.at > 86400000 || !Number.isFinite(saved.y)) return;
+      resume.current = saved;
+      const frame = requestAnimationFrame(() => {
+        if (!resume.current) return;
+        if (saved.group === "selected") showSelectedTab();
+        else if (saved.group === "noted") showNotedTab();
+        else if (saved.group === "liked") setActiveGroup("liked");
+        else if (saved.group === "all") {
+          setActiveGroup("all");
+          if (Number.isInteger(saved.pages) && saved.pages > 1) void setSize(Math.min(saved.pages, 25));
+        }
+      });
+      window.addEventListener("pointerdown", cancel);
+      window.addEventListener("wheel", cancel);
+      return () => {
+        cancelAnimationFrame(frame);
+        window.removeEventListener("pointerdown", cancel);
+        window.removeEventListener("wheel", cancel);
+      };
+    } catch { /* Private browsing may block session storage. */ }
+  }, [resumeKey, gallery.proofing_enabled, locked, accessToken, setSize, showSelectedTab, showNotedTab]);
+
+  useEffect(() => {
+    if (!gallery.proofing_enabled || locked || !accessToken) return;
+    const save = () => {
+      try {
+        sessionStorage.setItem(resumeKey, JSON.stringify({
+          group: activeGroup, pages: pagesData?.length, y: window.scrollY, at: Date.now(),
+        }));
+      } catch { /* The server draft remains available. */ }
+    };
+    window.addEventListener("pagehide", save);
+    const frame = requestAnimationFrame(() => {
+      const pos = resume.current;
+      if (!pos || pos.group !== activeGroup || !displayImages.length) return;
+      window.scrollTo(0, pos.y);
+      if (window.scrollY >= pos.y - 1) resume.current = null;
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [activeGroup, displayImages.length, pagesData, resumeKey, gallery.proofing_enabled, locked, accessToken]);
 
   // T-20260825-noted-tab: xoá ghi chú trong tab GHI CHÚ → ảnh rời tập → viewerIndex có thể vượt tập.
   // Kẹp lúc render (không setState trong effect): lùi về ảnh cuối; tập rỗng thì coi như đã đóng.
@@ -281,7 +360,7 @@ export default function PublicGalleryClient({
   // ─── Toggle star (selection) ──────────────────
   const handleToggleStar = useCallback(
     async (imageId: string, _currentSelected?: boolean, tokenOverride?: string) => {
-      if (isViewOnly) return;
+      if (isViewOnly || togglingIds.size) return;
       // Chọn ảnh = input hậu kỳ/in ấn — album có mật khẩu thì CHỈ dâu rể (có pass admin cấp) mới chọn được.
       // tokenOverride: dùng ngay select-token vừa nhận sau khi nhập pass (state chưa kịp flush).
       if (!tokenOverride && gallery.needsPassword && clientCapability === "view") {
@@ -290,9 +369,15 @@ export default function PublicGalleryClient({
         return;
       }
       // T-20260825-noted-tab: ảnh trong tab GHI CHÚ có thể nằm NGOÀI trang đã tải → tra thêm danh sách noted
-      const img = images.find((i) => i.id === imageId) ?? notedImages.find((i) => i.id === imageId) ?? selectedImagesFull.find((i) => i.id === imageId);
+      const img = likedPhotos.find(i=>i.id===imageId) ?? images.find((i) => i.id === imageId) ?? notedImages.find((i) => i.id === imageId) ?? selectedImagesFull.find((i) => i.id === imageId);
       if (!img) return;
 
+      if (gallery.proofing_enabled && (locked || (!img.is_selected && gallery.selection_limit && selectedCount >= gallery.selection_limit))) {
+        setViewerIndex(null);
+        setReplacement(locked ? undefined : imageId);
+        setReviewing(true);
+        return;
+      }
       const newSelected = !img.is_selected;
       
       // Update array optimistically
@@ -319,14 +404,22 @@ export default function PublicGalleryClient({
       const optimisticSelectedCount = newSelected ? selectedCount + 1 : Math.max(0, selectedCount - 1);
       mutateStats((prev) => ({ imageCount: totalImageCount, ...prev, selectedCount: optimisticSelectedCount }), false);
 
-      const res = await toggleImageSelection(
+      const res = gallery.proofing_enabled ? await customerProof(gallery.id,accessUrl,tokenOverride || accessToken,
+        {action:"select",image:imageId,selected:newSelected,revision:revision.current}).then(result=>{
+          if(!result.proof)return {success:false as const,error:result.error};
+          revision.current=result.proof.revision;
+          return {success:true as const,newSelectedCount:result.proof.count ?? optimisticSelectedCount};
+        }).catch(()=>({success:false as const,error:"Mất kết nối. Cần kiểm tra lại lựa chọn."})) : await toggleImageSelection(
         imageId,
         newSelected,
         accessUrl,
         tokenOverride || accessToken,
-      );
+      ).catch(() => ({success: false as const, error: "Mất kết nối. Vui lòng kiểm tra lại lựa chọn."}));
       
       if (!res.success) {
+        if(gallery.proofing_enabled)setSyncError(res.error || "Chưa lưu được ảnh");
+        toast.error(res.error || "Chưa lưu được ảnh");
+        void mutateStats();
         // Rollback on error
         mutatePages((currentPages) => {
           if (!currentPages) return currentPages;
@@ -345,15 +438,19 @@ export default function PublicGalleryClient({
         ), false);
         mutateStats((prev) => ({ imageCount: totalImageCount, ...prev, selectedCount: selectedCount }), false);
       } else if (res.newSelectedCount !== undefined) {
+        if(newSelected && !tokenOverride && gallery.selection_limit && res.newSelectedCount===gallery.selection_limit){
+          toast.success("Đã chọn đủ ảnh. Xem lại để gửi studio.",{id:"gallery-quota"});
+        }
         // Sync with exact server count
         mutateStats((prev) => ({ imageCount: totalImageCount, ...prev, selectedCount: res.newSelectedCount }), false);
+        void refreshLikes();
         void mutateSelectedImages();
         void mutateSelectedImagesFull(); // ảnh vừa chọn ở tab khác sẽ có mặt khi quay lại tab ĐÃ CHỌN; key null → no-op
       }
       
       setTogglingIds((prev) => { const next = new Set(prev); next.delete(imageId); return next; });
     },
-    [accessToken, accessUrl, images, notedImages, selectedImagesFull, isViewOnly, selectedCount, totalImageCount, mutateStats, mutateSelectedImages, mutateNotedImages, mutateSelectedImagesFull, gallery.needsPassword, clientCapability],
+    [gallery.id, mutatePages, likedPhotos, refreshLikes, gallery.proofing_enabled, gallery.selection_limit, locked, togglingIds, accessToken, accessUrl, images, notedImages, selectedImagesFull, isViewOnly, selectedCount, totalImageCount, mutateStats, mutateSelectedImages, mutateNotedImages, mutateSelectedImagesFull, gallery.needsPassword, clientCapability],
   );
 
 
@@ -395,10 +492,12 @@ export default function PublicGalleryClient({
         return;
       }
 
+      if(!hadHeart && !Object.values(clientReactions).some(r=>r.heart))toast.success("Đã lưu vào Đã thích",{id:"gallery-liked"});
+      void refreshLikes();
       mutateClientReactions();
       mutateReactionCounts();
     },
-    [accessUrl, clientId, clientReactions, gallery.id, mutateClientReactions, mutateReactionCounts, reactionCounts],
+    [refreshLikes, accessUrl, clientId, clientReactions, gallery.id, mutateClientReactions, mutateReactionCounts, reactionCounts],
   );
 
   const handleToggleReaction = useCallback(
@@ -419,91 +518,93 @@ export default function PublicGalleryClient({
         return false;
       }
       if (!clientId) return false;
-      const result = await upsertComment(imageId, gallery.id, note, authorName, clientId, accessUrl, accessToken);
+      setPendingNotes(n=>n+1);
+      const result = await (gallery.proofing_enabled
+        ? customerProof(gallery.id,accessUrl,accessToken,{action:"note",image:imageId,client:clientId,content:note,author:authorName,revision:revision.current}).then(res=>{
+          if(!res.proof) return {success:false as const,error:res.error};
+          revision.current=res.proof.revision;
+          return {success:true as const};
+        })
+        : upsertComment(imageId, gallery.id, note, authorName, clientId, accessUrl, accessToken)).catch(()=>({success:false as const,error:"Chưa lưu được lời dặn."})).finally(()=>setPendingNotes(n=>n-1));
       if (!result.success) {
+        if(gallery.proofing_enabled){
+          setFailedNote({image:imageId,note,author:authorName});
+          setSyncError(result.error || "Chưa lưu được lời dặn.");
+        }
         // Báo khách lý do lưu thất bại (vd deadline gate "Album đã hết hạn chọn ảnh.") — viewer chỉ rollback im lặng.
         // id cố định: debounce của viewer retry khi fail → toast replace thay vì stack. (Cứu từ worktree trusting-dijkstra, T-20260723-worktree-salvage-prune)
         toast.error(result.error || "Không thể lưu ghi chú", { id: "gallery-save-note-error" });
         return false;
       }
-      await mutate(`gallery-comments-${gallery.id}`);
+      if(failedNote?.image===imageId){setFailedNote(null);setSyncError("");}
+      await refreshComments();
       void mutateNotedImages(); // ảnh vào/ra tab GHI CHÚ; key null (chưa vào tab) → no-op
       return true;
     },
-    [accessToken, accessUrl, clientId, gallery.id, gallery.needsPassword, clientCapability, mutateNotedImages],
+    [failedNote, gallery.proofing_enabled, accessToken, accessUrl, clientId, gallery.id, gallery.needsPassword, clientCapability, mutateNotedImages, refreshComments],
   );
 
   // ═════════════════════════════════════════
+  function openReview() {
+    if(syncError || pendingNotes || togglingIds.size) return;
+    if (!gallery.proofing_enabled) { showSelectedTab(); window.scrollTo(0,0); return; }
+    if (gallery.needsPassword && clientCapability === "view") {
+      setPendingReview(true);
+      setShowSelectPasswordModal(true);
+      return;
+    }
+    setReviewing(true);
+  }
   // GALLERY VIEW
   // ═════════════════════════════════════════
   return (
-    <div className="min-h-screen pb-20" style={{ background: "var(--color-bg-base)" }}>
+    <div id="mood-client" className="min-h-screen pb-32" style={{ background: "var(--color-bg-base)" }}>
       {/* ── Sticky Header + Stats + Tabs ── */}
       <div className="sticky top-0 z-30 bg-bg-base/95 backdrop-blur-md">
         {/* Top Row: Title & Stats */}
-        <div className="w-full max-w-[1600px] mx-auto flex items-center justify-between px-4 py-3">
+        {isViewOnly ? (<div className="w-full max-w-[1600px] mx-auto flex items-center justify-between px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
             <Camera size={18} className="shrink-0 text-primary opacity-70" />
-            <h1 className="text-base font-semibold tracking-tight truncate max-w-[200px] md:max-w-[400px] text-text-primary">
+            <h1 className="text-sm sm:text-base font-semibold tracking-tight truncate max-w-[200px] md:max-w-[400px] text-text-primary">
               {gallery.title || "Album ảnh"}
             </h1>
           </div>
           {/* T-20260825: thêm chip 💬 số ảnh có ghi chú (khách hay quên đã note bao nhiêu tấm).
               4 chip @375 ≈ 164px → gap-3 trên mobile + shrink-0 ở đây + min-w-0 ở khối tiêu đề
               để tiêu đề dài bị cắt "…" đúng chỗ thay vì đẩy chip tràn ngang. */}
-          <div className="flex shrink-0 items-center gap-3 md:gap-4 text-sm font-medium text-text-secondary">
+          <div className="flex shrink-0 items-center gap-2 md:gap-4 text-sm font-medium text-text-secondary">
             <span className="flex items-center gap-1.5"><ImageIcon size={14} className="opacity-60" /> {totalImageCount}</span>
             {/* Số ĐÃ CHỌN — cùng ngôn ngữ nút ✓ trên tile (✓ xanh = chọn, ❤️ đỏ = tim); link view-only vẫn xem được tiến độ chọn */}
-            <span className="flex items-center gap-1.5 text-[#34c759]"><CircleCheck size={14} className="fill-[#34c759] text-white" /> {selectedCount}</span>
-            <span className="flex items-center gap-1.5 text-[#ff3b30]"><Heart size={14} className="fill-[#ff3b30]" /> {totalLikes}</span>
+            <span className="flex items-center gap-1.5 text-success"><CircleCheck size={14} className="fill-success text-white" /> {selectedCount}</span>
+            <span className="flex items-center gap-1.5 text-error"><Heart size={14} className="fill-error" /> {totalLikes}</span>
             {/* 💬 = cùng icon + màu primary với chip trên tile và chip thanh đáy.
                 T-20260825-noted-tab: chế độ chọn → nút lọc (bấm = tab GHI CHÚ, bấm lại = TẤT CẢ);
                 px-2 -mx-2 để bề rộng không đổi so với M1 (đã đo @375). View-only giữ span tĩnh. */}
             {isViewOnly ? (
               <span className="flex items-center gap-1.5 text-primary" title="Ảnh có ghi chú" aria-label="Ảnh có ghi chú"><MessageSquare size={14} /> {notedImageCount}</span>
             ) : (
-              <button
+              <Button variant="ghost"
                 type="button"
                 onClick={() => (activeGroup === "noted" ? setActiveGroup("all") : showNotedTab())}
                 className={`flex items-center gap-1.5 rounded-full px-2 -mx-2 py-0.5 text-primary transition-colors ${activeGroup === "noted" ? "bg-primary/10" : "hover:bg-primary/5"}`}
                 title={activeGroup === "noted" ? "Bỏ lọc ghi chú" : "Xem ảnh có ghi chú"}
                 aria-label="Ảnh có ghi chú"
                 aria-pressed={activeGroup === "noted"}
-              ><MessageSquare size={14} /> {notedImageCount}</button>
+              ><MessageSquare size={14} /> {notedImageCount}</Button>
             )}
           </div>
-        </div>
-        
-        {/* Bottom Row: Tabs */}
-        {!isViewOnly && (
-          <div className="w-full max-w-[1600px] mx-auto px-4 flex items-center gap-6 text-sm font-medium">
-            <button
-              onClick={() => setActiveGroup("all")}
-              className={`py-3 relative transition-colors ${activeGroup === "all" ? "text-primary" : "text-text-muted hover:text-text-primary"}`}
-            >
-              TẤT CẢ
-              {activeGroup === "all" && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-t-full" />}
-            </button>
-            <button
-              onClick={showSelectedTab}
-              className={`py-3 relative transition-colors flex items-center gap-1.5 ${activeGroup === "selected" ? "text-[#ff3b30]" : "text-text-muted hover:text-text-primary"}`}
-            >
-              ĐÃ CHỌN
-              {activeGroup === "selected" && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#ff3b30] rounded-t-full" />}
-            </button>
-            <button
-              onClick={showNotedTab}
-              className={`py-3 relative transition-colors flex items-center gap-1.5 ${activeGroup === "noted" ? "text-primary" : "text-text-muted hover:text-text-primary"}`}
-            >
-              GHI CHÚ
-              {activeGroup === "noted" && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-t-full" />}
-            </button>
-          </div>
-        )}
+        </div>) : <div className="client-title"><h1>{gallery.title || "Album ảnh"}</h1><span>{totalImageCount} ảnh</span></div>}
+{!isViewOnly && <TabsFilter variant="pills" size="compact"
+          className="client-tabs"
+          tabs={[{value:"all",label:"Tất cả"},{value:"liked",label:"Đã thích"},{value:"selected",label:"Đã chọn"},{value:"noted",label:"Ghi chú"}]}
+          activeTab={activeGroup} onChange={group=>{
+            if(group==="selected") showSelectedTab();
+            else if(group==="noted") showNotedTab();
+            else setActiveGroup(group==="liked"?"liked":"all");
+          }}/>}
       </div>
-
-
-
+      {!isViewOnly && gallery.selection_deadline && !locked && <p className="text-center text-caption text-text-secondary">Hạn chọn · {gallery.selection_deadline.slice(0,10).split("-").reverse().join("/")}</p>}
+      {activeGroup === "liked" && <ComparePhotos images={displayImages} view={setViewerIndex} />}
       {/* ── Photo Grid ── */}
       <div className="w-full max-w-[1600px] mx-auto pb-10">
         {/* T-20260825-noted-tab: lần đầu vào tab GHI CHÚ, SWR đang fetch mà groups=[] → grid sẽ hiện
@@ -517,11 +618,13 @@ export default function PublicGalleryClient({
             </div>
           </div>
         ) : (
+        activeGroup==="liked" && !likedPhotos.length ?
+          <div className="px-4 py-10 text-center text-sm">{likesLoading?"Đang tải ảnh yêu thích…":likesError?"Chưa tải được ảnh. Mở lại album để thử lại.":"Thả tim để xem lại ảnh tại đây trên thiết bị này."}</div> :
         <GalleryImageGrid
           groups={groups}
           onImageClick={(idx: number) => setViewerIndex(idx)}
           reactionCounts={reactionCounts}
-          onToggleStar={isViewOnly ? undefined : (id: string, sel: boolean) => handleToggleStar(id, sel)}
+          onToggleStar={isViewOnly || locked ? undefined : (id: string, sel: boolean) => handleToggleStar(id, sel)}
           onToggleReaction={isViewOnly ? undefined : handleToggleReaction}
           reactedImageIds={reactedImageIds}
           onLoadMore={activeGroup !== "all" ? undefined : loadMoreServerImages}
@@ -544,46 +647,71 @@ export default function PublicGalleryClient({
           onToggleStar={(id: string) => handleToggleStar(id)}
           onToggleReaction={handleToggleReaction}
           isReacted={Boolean(reactedImageIds.has(displayImages[clampedViewerIndex]?.id))}
-          onSaveNote={handleSaveNote}
+          passwordOpen={showSelectPasswordModal}
+          requiresPassword={!!gallery.needsPassword && clientCapability==="view"}
+          requestPassword={()=>setShowSelectPasswordModal(true)}
+          onSaveNote={locked ? undefined : handleSaveNote}
           accessUrl={accessUrl}
           clientIdentifier={clientId || ""}
-          mode={mode}
+          mode={locked ? "view" : mode}
           accessToken={accessToken}
-          totalImagesCount={activeGroup === "all" ? totalImageCount : activeGroup === "selected" ? selectedCount : notedImageCount}
+          totalImagesCount={activeGroup === "all" ? totalImageCount : activeGroup === "liked" ? displayImages.length : activeGroup === "selected" ? selectedCount : notedImageCount}
         />
       )}
 
+      {syncError && <div role="alert" className="fixed inset-x-2 bottom-28 z-50 mx-auto max-w-md rounded-xl bg-bg-base p-4 text-sm shadow-lg">
+        {syncError}
+        {failedNote && <div>
+          <p className="max-h-16 overflow-y-auto break-words">{failedNote.note}</p>
+          <Button variant="ghost" className="min-h-11 px-2 text-primary" disabled={!!pendingNotes} onClick={()=>handleSaveNote(failedNote.image,failedNote.note,failedNote.author)}>Thử lưu lời dặn</Button>
+        </div>}
+        <Button variant="ghost" className="min-h-11 font-semibold text-primary" onClick={()=>window.location.reload()}>Tải lại từ studio</Button>
+      </div>}
       {/* ── Bottom bar ── */}
       {!isViewOnly && (
         <SelectionSummary
           selectedCount={selectedCount}
-          totalCount={totalImageCount}
+          totalCount={gallery.selection_limit ?? null}
           selectedImages={selectedImages}
           accessToken={accessToken}
           notedCount={notedCount}
+          review={gallery.proofing_enabled ? openReview : undefined} locked={locked} busy={togglingIds.size > 0 || pendingNotes>0}
         />
       )}
 
-      <HeartPasswordModal
+      {reviewing && <ProofReview id={gallery.id} token={accessToken} url={accessUrl} replacement={replacement}
+        updated={value=>{
+          revision.current=value;
+          void mutateStats(); void mutatePages(); void refreshComments();
+          void mutateSelectedImages(); void mutateSelectedImagesFull(); void mutateNotedImages(); void refreshLikes();
+        }}
+        close={sent=>{ if(sent)setLocked(true); setReplacement(undefined); setReviewing(false); }} />}
+      {showSelectPasswordModal && <HeartPasswordModal
         isOpen={showSelectPasswordModal}
         galleryId={gallery.id}
         accessUrl={accessUrl}
         galleryTitle={gallery.title}
         onClose={() => {
           setShowSelectPasswordModal(false);
+          setPendingReview(false);
           setPendingSelectImageId(null);
         }}
         onUnlocked={async (unlockedGallery) => {
           const nextToken = unlockedGallery.accessToken || "";
           setHeartAccessToken(nextToken);
+          if(pendingReview && nextToken){setPendingReview(false);setReviewing(true);}
           if (pendingSelectImageId && nextToken) {
             // Retry lượt CHỌN đang chờ bằng select-token vừa nhận (state chưa kịp flush → truyền thẳng)
             const targetImageId = pendingSelectImageId;
             setPendingSelectImageId(null);
             await handleToggleStar(targetImageId, undefined, nextToken);
+            if(viewerIndex===null && !locked && !reviewing && !gallery.proof_locked && (!gallery.selection_limit || selectedCount < gallery.selection_limit)){
+              const idx=displayImages.findIndex(photo=>photo.id===targetImageId);
+              if(idx>=0)setViewerIndex(idx);
+            }
           }
         }}
-      />
+      />}
     </div>
   );
 }

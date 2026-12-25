@@ -139,3 +139,27 @@
     width: min(36rem, calc(100vw - 3rem));
   }
 }
+
+/* Photo guidance uses a viewport anchor measured on the active icon. */
+.gallery-guide {
+  position: fixed; inset: auto 0 var(--bottom); margin: 0 auto;
+  width: min(22rem, 92vw); padding: 0; overflow: visible; background: transparent;
+}
+.gallery-guide::backdrop { background: rgb(0 0 0 / 50%); }
+.gallery-guide > section { background: var(--color-bg-card); max-height: calc(100dvh - var(--bottom) - 8px); overflow: auto; }
+.gallery-guide::after, .gallery-guide > span {
+  position: fixed; left: var(--anchor); transform: translateX(-50%); background: var(--color-bg-card);
+}
+.gallery-guide::after { content: ""; bottom: calc(var(--bottom) - 9px); width: 20px; height: 10px; clip-path: polygon(0 0,100% 0,50% 100%); }
+.gallery-guide > span { bottom: calc(var(--bottom) - 65px); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--color-text-primary); box-shadow: var(--shadow-sm); }
+
+/* Reuse modal-card sizing and radii without overriding the native closed state. */
+dialog.mood-sheet:not([open]) { display: none; }
+dialog.mood-sheet[open] {
+  position: fixed; inset: auto 0 0; margin: 0 auto; display: block;
+  max-width: 32rem; overflow-y: auto; overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (min-width: 640px) {
+  dialog.mood-sheet[open] { inset: 0; margin: auto; }
+}

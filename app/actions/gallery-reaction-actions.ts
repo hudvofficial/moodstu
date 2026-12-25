@@ -6,7 +6,7 @@ import type { Database } from "@/types/database.types";
 import { createAdminClient } from "@/lib/supabase/server";
 import { isValidUUID, type GalleryImage } from "@/types/gallery";
 import type { GalleryCommentSummary } from "./gallery-composite-actions";
-import { IMAGE_COLS, applyPublicImageFilter, requirePublicGalleryAccess, requirePublicGalleryImageAccess, selectAllRows } from "./gallery-core";
+import { PUBLIC_IMAGE_COLS as IMAGE_COLS, applyPublicImageFilter, requirePublicGalleryAccess, requirePublicGalleryImageAccess, selectAllRows } from "./gallery-core";
 
 // ═══════════════════════════════════════════
 // Gallery Reaction & Comment Server Actions
@@ -134,6 +134,23 @@ export async function getReactionCounts(galleryId: string): Promise<ReactionCoun
 }
 
 /** Check which images the current client has reacted to */
+export async function getLikedPhotos(galleryId: string, url: string, token: string, client: string): Promise<GalleryImage[]> {
+  if (!client || client.length > 100) return [];
+  const db = await createAdminClient();
+  try {
+    await requirePublicGalleryAccess(db, url, token, galleryId, "view");
+  } catch {
+    await requirePublicGalleryAccess(db, url, token, galleryId, "select");
+  }
+  const liked = await selectAllRows<GalleryImage & {gallery_reactions: unknown}>((from,to) =>
+    applyPublicImageFilter(db.from("gallery_images")
+      .select(IMAGE_COLS + ",width,height,blur_hash,blur_data_url,gallery_reactions!inner(image_id)")
+      .eq("gallery_id",galleryId).eq("gallery_reactions.gallery_id",galleryId)
+      .eq("gallery_reactions.client_identifier",client).eq("gallery_reactions.reaction_type","heart"))
+      .order("sort_order").order("id").range(from,to));
+  return liked.map(({gallery_reactions: _join,...image})=>image);
+}
+
 export async function getClientReactions(galleryId: string, clientIdentifier: string) {
   try {
     const supabase: SupabaseClient<Database> = await createAdminClient();
@@ -171,12 +188,10 @@ export async function getGalleryComments(
   try {
     if (!accessUrl?.trim() || !accessToken?.trim()) return {};
     const supabase: SupabaseClient<Database> = await createAdminClient();
-    // Đọc ghi chú = mức "view" (ai có link đều đọc được — client_note vốn đã nằm trong
-    // payload ảnh IMAGE_COLS cho mọi người có link). NHƯNG album KHÔNG mật khẩu cấp thẳng
-    // select-token, mà so capability là EXACT → gate "view" trần sẽ từ chối chính nó.
-    // Chấp nhận CẢ HAI như toggleReaction: view-token (album có pass) lẫn token đầy đủ.
+    // Album thí điểm chỉ cho người có quyền chọn đọc lời dặn.
     try {
-      await requirePublicGalleryAccess(supabase, accessUrl.trim(), accessToken.trim(), galleryId, "view");
+      const access = await requirePublicGalleryAccess(supabase, accessUrl.trim(), accessToken.trim(), galleryId, "view");
+      if (access.gallery.proofing_enabled) return {};
     } catch {
       await requirePublicGalleryAccess(supabase, accessUrl.trim(), accessToken.trim(), galleryId);
     }
@@ -217,7 +232,8 @@ export async function getPublicNotedImages(
     if (!accessUrl?.trim() || !accessToken?.trim()) return [];
     const supabase: SupabaseClient<Database> = await createAdminClient();
     try {
-      await requirePublicGalleryAccess(supabase, accessUrl.trim(), accessToken.trim(), galleryId, "view");
+      const access = await requirePublicGalleryAccess(supabase, accessUrl.trim(), accessToken.trim(), galleryId, "view");
+      if (access.gallery.proofing_enabled) return [];
     } catch {
       await requirePublicGalleryAccess(supabase, accessUrl.trim(), accessToken.trim(), galleryId);
     }
@@ -257,7 +273,8 @@ export async function getComments(imageId: string, accessUrl?: string, accessTok
       const supabase: SupabaseClient<Database> = await createAdminClient();
       // Chấp nhận view-token (album có pass) LẪN token đầy đủ (album không pass) — xem toggleReaction.
       try {
-        await requirePublicGalleryImageAccess(supabase, accessUrl.trim(), accessToken.trim(), imageId, "view");
+        const access = await requirePublicGalleryImageAccess(supabase, accessUrl.trim(), accessToken.trim(), imageId, "view");
+        if (access.gallery.proofing_enabled) return [];
       } catch {
         await requirePublicGalleryImageAccess(supabase, accessUrl.trim(), accessToken.trim(), imageId);
       }
@@ -289,9 +306,11 @@ export async function upsertComment(imageId: string, galleryId: string, content:
     // Ghi chú = chỉ dẫn hậu kỳ/in ấn → CÙNG gate với chọn ảnh (mật khẩu Mood cấp).
     // Giữ đúng hành vi updateClientNote cũ; KHÔNG được nới xuống "view".
     const { gallery } = await requirePublicGalleryImageAccess(supabase, accessUrl.trim(), accessToken.trim(), imageId, "select", { enforceDeadline: true });
+    if(gallery.id!==galleryId) return { success: false as const, error: "Ảnh không thuộc album." };
     // Xoá trắng ô = xoá ghi chú của chính mình.
     if (!trimmed) {
-      await supabase.from("gallery_comments").delete().eq("image_id", imageId).eq("client_identifier", clientIdentifier);
+      const { error } = await supabase.from("gallery_comments").delete().eq("image_id", imageId).eq("client_identifier", clientIdentifier);
+      if(error) return { success: false as const, error: error.message };
       return { success: true as const, data: null };
     }
     const author = (authorName || "").trim().slice(0, 50) || "Khách";
@@ -326,6 +345,8 @@ export async function deleteComment(commentId: string, clientIdentifier: string,
 export async function getCommentCountsPerImage(galleryId: string): Promise<Record<string, number>> {
   try {
     const supabase: SupabaseClient<Database> = await createAdminClient();
+    const { data: album } = await supabase.from("galleries").select("*").eq("id",galleryId).maybeSingle();
+    if (!album || ("proofing_enabled" in album && album.proofing_enabled)) return {};
 
     const { data, error } = await supabase
       .from("gallery_comments")

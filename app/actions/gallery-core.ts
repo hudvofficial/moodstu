@@ -15,8 +15,9 @@ import {
 } from "@/lib/gallery-access";
 import { fetchSharedGalleryByAccessUrl } from "./gallery-actions";
 
-export const IMAGE_COLS =
-  "id, gallery_id, image_url, thumbnail_url, sort_order, is_selected, is_starred, client_note, drive_file_id, file_name, file_group, selected_at, starred_at, created_at";
+export const PUBLIC_IMAGE_COLS =
+  "id, gallery_id, image_url, thumbnail_url, sort_order, is_selected, is_starred, drive_file_id, file_name, file_group, selected_at, starred_at, created_at";
+export const IMAGE_COLS = `${PUBLIC_IMAGE_COLS}, client_note` as const;
 
 export const RAW_EXTENSION_VALUES = ["arw", "cr2", "cr3", "nef", "raf", "dng", "rw2", "orf", "pef"];
 
@@ -42,6 +43,9 @@ export interface GallerySettingsPayload {
 }
 
 export type PublicGalleryRow = {
+  proofing_enabled?: boolean;
+  proof_locked?: boolean;
+  proof_revision?: number;
   id: string;
   contract_id?: string | null;
   title: string | null;
@@ -109,7 +113,7 @@ export function galleryHasPassword(gallery: PublicGalleryRow) {
 
 export function isSelectionClosed(deadline: string | null | undefined) {
   if (!deadline) return false;
-  return deadline < new Date().toISOString().slice(0, 10);
+  return deadline.slice(0,10) < new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Ho_Chi_Minh"}).format(new Date());
 }
 
 export function getGalleryPublicSlug(gallery: PublicGalleryRow) {
@@ -520,7 +524,7 @@ export async function fetchPublicGalleryImagesPage(
 
   let query = supabase
     .from("gallery_images")
-    .select(IMAGE_COLS, { count: "exact" })
+    .select(PUBLIC_IMAGE_COLS, { count: "exact" })
     .eq("gallery_id", galleryId);
 
   query = applyPublicImageFilter(query);
@@ -550,7 +554,7 @@ export async function fetchAllGalleryImages(
    
   supabase: SupabaseClient<Database>,
   galleryId: string,
-  columns = IMAGE_COLS,
+  columns: string = IMAGE_COLS,
 ) {
    
   const all: any[] = [];

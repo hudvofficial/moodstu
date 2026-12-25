@@ -246,7 +246,7 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
   return (
     <div
       className="fixed inset-0 z-(--z-modal) flex items-center justify-center"
-      style={{ background: "rgba(0,0,0,0.9)" }}
+      style={{ background: "var(--gallery-lightbox)" }}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -305,8 +305,8 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-caption font-semibold transition-all"
                 style={{
                   borderRadius: "var(--radius-md)",
-                  background: isCover ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.1)",
-                  color: isCover ? "white" : "rgba(255,255,255,0.85)",
+                  background: isCover ? "var(--gallery-control-active)" : "var(--gallery-control)",
+                  color: isCover ? "white" : "var(--gallery-label)",
                   cursor: isCover ? "default" : "pointer",
                 }}
                 aria-label="Đặt ảnh bìa"
@@ -328,8 +328,8 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
                 width: "var(--icon-container-sm)",
                 height: "var(--icon-container-sm)",
                 borderRadius: "var(--radius-md)",
-                background: "rgba(255,255,255,0.10)",
-                color: "rgba(255,255,255,0.85)",
+                background: "var(--gallery-control)",
+                color: "var(--gallery-label)",
               }}
               aria-label="Đóng"
               title="Đóng"
@@ -356,8 +356,8 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
             width: "var(--icon-container-sm)",
             height: "var(--icon-container-sm)",
             borderRadius: "var(--radius-md)",
-            background: "rgba(255,255,255,0.10)",
-            color: "rgba(255,255,255,0.85)",
+            background: "var(--gallery-control)",
+            color: "var(--gallery-label)",
           }}
         >
           <ChevronLeft size={22} />
@@ -378,8 +378,8 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
             width: "var(--icon-container-sm)",
             height: "var(--icon-container-sm)",
             borderRadius: "var(--radius-md)",
-            background: "rgba(255,255,255,0.10)",
-            color: "rgba(255,255,255,0.85)",
+            background: "var(--gallery-control)",
+            color: "var(--gallery-label)",
           }}
         >
           <ChevronRight size={22} />
@@ -407,7 +407,7 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
 
       {imageComments.length > 0 && (
         <div
-          className="absolute bottom-20 left-1/2 z-20 w-[min(420px,90vw)] -translate-x-1/2 rounded-lg bg-bg-elevated/95 p-3 text-text-primary shadow-xl backdrop-blur"
+          className="absolute bottom-20 left-1/2 z-20 w-[min(420px,90vw)] -translate-x-1/2 rounded-lg bg-elevated/95 p-3 text-text-primary shadow-xl backdrop-blur"
           onClick={(event) => event.stopPropagation()}
         >
           <h2 className="mb-2 text-sm font-semibold">Ghi chú của khách</h2>
@@ -447,8 +447,8 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
             className="inline-flex items-center gap-2 px-3 py-2"
             style={{
               borderRadius: "var(--radius-md)",
-              background: "rgba(255,255,255,0.10)",
-              color: "rgba(255,255,255,0.90)",
+              background: "var(--gallery-control)",
+              color: "var(--gallery-label)",
             }}
             aria-label="Tải xuống"
             title="Tải xuống"

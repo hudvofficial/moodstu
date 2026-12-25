@@ -1,3 +1,4 @@
+import { Camera } from "lucide-react";
 import { getPublicGallery } from "@/app/actions/gallery-public-actions";
 import type { Metadata } from "next";
 import GalleryPageClient from "@/components/gallery/gallery-page-client";
@@ -77,19 +78,19 @@ export default async function GalleryPage({ params, searchParams }: PageProps) {
     return (
       <div
         className="min-h-screen flex items-center justify-center"
-        style={{ background: "var(--color-bg-main, #faf8f5)" }}
+        style={{ background: "var(--color-bg-base)" }}
       >
         <div className="text-center px-6">
-          <div className="text-6xl mb-4" style={{ opacity: 0.3 }}>{"📷"}</div>
+          <Camera aria-hidden="true" size={44} className="mx-auto mb-4 text-text-muted" />
           <h1
             className="text-xl font-bold mb-2"
-            style={{ color: "var(--color-text-primary, #2c2c2c)" }}
+            style={{ color: "var(--color-text-primary)" }}
           >
             Album chưa sẵn sàng
           </h1>
           <p
             className="text-sm"
-            style={{ color: "var(--color-text-muted, #999)" }}
+            style={{ color: "var(--color-text-secondary)" }}
           >
             Album này chưa được chia sẻ hoặc không tồn tại.
           </p>

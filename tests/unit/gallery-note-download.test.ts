@@ -1,10 +1,7 @@
 /**
  * @fileoverview Unit tests: Gallery Note save + iOS Download fallback
  *
- * § 1 — updateClientNote() server action — Supabase mock
- *         - save success / save empty (clear) / note >500 chars truncate
- *         - invalid UUID / access denied / DB error
- *         - admin path (withAuth)
+ * § 1 — upsertComment() server action, hạn và khóa bản chốt
  * § 2 — navigator.share + window.open fallback
  * § 3 — iOS device detection logic (mirror từ image-viewer + selection-summary)
  * § 4 — Note char counter / MAX_NOTE_LENGTH constraint
@@ -37,207 +34,56 @@ jest.mock("@/lib/auth_utils", () => ({
 
 // ─── Imports (sau khi mocks đã đăng ký) ───────────────────────────────────────
 
-import { updateClientNote } from "@/app/actions/gallery-selection-actions";
+import { upsertComment } from "@/app/actions/gallery-reaction-actions";
 import { createAdminClient } from "@/lib/supabase/server";
 import { requirePublicGalleryImageAccess } from "@/app/actions/gallery-core";
-import { withAuth } from "@/lib/auth_utils";
-
-// ─── Test fixtures ─────────────────────────────────────────────────────────────
-
-/** UUID hợp lệ để dùng trong test */
-const VALID_UUID = "a1b2c3d4-e5f6-4a7b-8c9d-e0f1a2b3c4d5";
-const ACCESS_URL = "gallery-test-access-url";
-const ACCESS_TOKEN = "mock-gallery-access-token";
-
-type DbResult =
-  | { data: null; error: null }
-  | { data: null; error: { message: string } };
-
-/**
- * Build mock Supabase client hỗ trợ chain:
- *   supabase.from("gallery_images").update({...}).eq("id", uuid)
- */
-function buildSupabaseMock(result: DbResult = { data: null, error: null }) {
-  const eq = jest.fn().mockResolvedValue(result);
-  const update = jest.fn().mockReturnValue({ eq });
-  const from = jest.fn().mockReturnValue({ update });
-  return {
-    client: { from } as any,
-    mocks: { from, update, eq },
-  };
-}
-
-// ═══════════════════════════════════════════
-// § 1  updateClientNote()
-// ═══════════════════════════════════════════
-
-describe("updateClientNote()", () => {
-  beforeEach(() => {
+describe("upsertComment",()=>{
+  const write = (note="lời dặn", client="device", token="token", gallery="album") =>
+    upsertComment("photo",gallery,note,"Lan",client,"link",token);
+  const single = jest.fn();
+  const upsert = jest.fn(()=>({select:()=>({single})}));
+  const remove = jest.fn();
+  const from = jest.fn(()=>({upsert,delete:()=>({eq:()=>({eq:remove})})}));
+  beforeEach(()=>{
     jest.clearAllMocks();
+    jest.mocked(createAdminClient).mockResolvedValue({from} as never);
+    jest.mocked(requirePublicGalleryImageAccess).mockResolvedValue({gallery:{id:"album"}} as never);
+    single.mockReturnValue({data:{id:"comment"},error:null});
+    remove.mockReturnValue({error:null});
   });
-
-  // ── Public token path (accessUrl + accessToken) ────────────────────────────
-
-  describe("public token path (accessUrl + accessToken)", () => {
-    it("lưu note thành công → success: true + update được gọi đúng", async () => {
-      const { client, mocks } = buildSupabaseMock();
-      (createAdminClient as jest.Mock).mockResolvedValue(client);
-      (requirePublicGalleryImageAccess as jest.Mock).mockResolvedValue({
-        gallery: { id: "gal-1" },
-        image: { id: VALID_UUID },
-      });
-
-      const result = await updateClientNote(
-        VALID_UUID,
-        "Ảnh rất đẹp!",
-        ACCESS_URL,
-        ACCESS_TOKEN,
-      );
-
-      expect(result.success).toBe(true);
-      expect(mocks.from).toHaveBeenCalledWith("gallery_images");
-      expect(mocks.update).toHaveBeenCalledWith(
-        expect.objectContaining({ client_note: "Ảnh rất đẹp!" }),
-      );
-      expect(mocks.eq).toHaveBeenCalledWith("id", VALID_UUID);
-    });
-
-    it("lưu note rỗng ('') → client_note = null (xóa note)", async () => {
-      const { client, mocks } = buildSupabaseMock();
-      (createAdminClient as jest.Mock).mockResolvedValue(client);
-      (requirePublicGalleryImageAccess as jest.Mock).mockResolvedValue({
-        gallery: { id: "gal-1" },
-        image: { id: VALID_UUID },
-      });
-
-      const result = await updateClientNote(VALID_UUID, "", ACCESS_URL, ACCESS_TOKEN);
-
-      expect(result.success).toBe(true);
-      // Rỗng → sanitizedNote = null
-      expect(mocks.update).toHaveBeenCalledWith(
-        expect.objectContaining({ client_note: null }),
-      );
-    });
-
-    it("note dài hơn MAX_NOTE_LENGTH → tự động truncate về 500, vẫn success", async () => {
-      const tooLong = "X".repeat(MAX_NOTE_LENGTH + 100); // 600 chars
-      const { client, mocks } = buildSupabaseMock();
-      (createAdminClient as jest.Mock).mockResolvedValue(client);
-      (requirePublicGalleryImageAccess as jest.Mock).mockResolvedValue({
-        gallery: { id: "gal-1" },
-        image: { id: VALID_UUID },
-      });
-
-      const result = await updateClientNote(VALID_UUID, tooLong, ACCESS_URL, ACCESS_TOKEN);
-
-      expect(result.success).toBe(true);
-      const calls = mocks.update.mock.calls as [{ client_note: string }][];
-      const payload = calls[0]?.[0];
-      expect(payload?.client_note).toHaveLength(MAX_NOTE_LENGTH);
-      expect(payload?.client_note).toBe("X".repeat(MAX_NOTE_LENGTH));
-    });
-
-    it("note đúng MAX_NOTE_LENGTH (500 chars) → KHÔNG bị truncate", async () => {
-      const exactNote = "Y".repeat(MAX_NOTE_LENGTH);
-      const { client, mocks } = buildSupabaseMock();
-      (createAdminClient as jest.Mock).mockResolvedValue(client);
-      (requirePublicGalleryImageAccess as jest.Mock).mockResolvedValue({
-        gallery: { id: "gal-1" },
-        image: { id: VALID_UUID },
-      });
-
-      await updateClientNote(VALID_UUID, exactNote, ACCESS_URL, ACCESS_TOKEN);
-
-      const calls = mocks.update.mock.calls as [{ client_note: string }][];
-      const payload = calls[0]?.[0];
-      expect(payload?.client_note).toHaveLength(MAX_NOTE_LENGTH);
-    });
-
-    it("imageId không hợp lệ (không phải UUID) → success: false, error kèm thông báo", async () => {
-      const result = await updateClientNote(
-        "not-a-valid-uuid",
-        "note text",
-        ACCESS_URL,
-        ACCESS_TOKEN,
-      );
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error).toMatch(/ID ảnh không hợp lệ/i);
-      }
-    });
-
-    it("imageId rỗng ('') → success: false", async () => {
-      const result = await updateClientNote("", "note text", ACCESS_URL, ACCESS_TOKEN);
-      expect(result.success).toBe(false);
-    });
-
-    it("requirePublicGalleryImageAccess throw (token hết hạn) → success: false", async () => {
-      (createAdminClient as jest.Mock).mockResolvedValue(buildSupabaseMock().client);
-      (requirePublicGalleryImageAccess as jest.Mock).mockRejectedValue(
-        new Error("Phien truy cap gallery khong hop le hoac da het han."),
-      );
-
-      const result = await updateClientNote(VALID_UUID, "note", ACCESS_URL, "expired-token");
-
-      expect(result.success).toBe(false);
-    });
-
-    it("Supabase update lỗi → success: false", async () => {
-      const { client } = buildSupabaseMock({
-        data: null,
-        error: { message: "DB connection refused" },
-      });
-      (createAdminClient as jest.Mock).mockResolvedValue(client);
-      (requirePublicGalleryImageAccess as jest.Mock).mockResolvedValue({
-        gallery: { id: "gal-1" },
-        image: { id: VALID_UUID },
-      });
-
-      const result = await updateClientNote(VALID_UUID, "note", ACCESS_URL, ACCESS_TOKEN);
-
-      expect(result.success).toBe(false);
-    });
+  it("lưu lời dặn theo ảnh và thiết bị",async()=>{
+    expect((await write("  giữ tóc  ")).success).toBe(true);
+    expect(from).toHaveBeenCalledWith("gallery_comments");
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({image_id:"photo",gallery_id:"album",content:"giữ tóc",client_identifier:"device"}),{onConflict:"image_id,client_identifier"});
+    expect(requirePublicGalleryImageAccess).toHaveBeenCalledWith(expect.anything(),"link","token","photo","select",{enforceDeadline:true});
   });
-
-  // ── Admin path (withAuth) ──────────────────────────────────────────────────
-
-  describe("admin path (không có accessUrl / accessToken)", () => {
-    it("gọi withAuth và lưu note thành công", async () => {
-      const { client, mocks } = buildSupabaseMock();
-      (withAuth as jest.Mock).mockImplementation(
-        async (cb: (s: any, u: string) => Promise<null>) => {
-          const data = await cb(client, "admin-user-1");
-          return { success: true as const, data };
-        },
-      );
-
-      const result = await updateClientNote(VALID_UUID, "Admin ghi chú");
-
-      expect(result.success).toBe(true);
-      expect(withAuth).toHaveBeenCalledTimes(1);
-      expect(mocks.from).toHaveBeenCalledWith("gallery_images");
-      expect(mocks.update).toHaveBeenCalledWith(
-        expect.objectContaining({ client_note: "Admin ghi chú" }),
-      );
-    });
-
-    it("withAuth trả về failure → propagate lỗi nguyên vẹn", async () => {
-      (withAuth as jest.Mock).mockResolvedValue({
-        success: false as const,
-        error: "Khong co quyen truy cap.",
-      });
-
-      const result = await updateClientNote(VALID_UUID, "some note");
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error).toContain("Khong co quyen truy cap");
-      }
-    });
+  it("xóa đúng ghi chú khi nhập trắng",async()=>{
+    expect((await write("  ")).success).toBe(true);
+    expect(remove).toHaveBeenCalledWith("client_identifier","device");
+  });
+  it("không báo xóa thành công khi đã khóa",async()=>{
+    remove.mockReturnValueOnce({error:{message:"locked"}});
+    expect((await write("")).success).toBe(false);
+  });
+  it("chấp nhận đúng 500 ký tự",async()=>expect((await write("a".repeat(500))).success).toBe(true));
+  it("từ chối quá 500 ký tự",async()=>expect((await write("a".repeat(501))).success).toBe(false));
+  it("thiếu người ghi",async()=>expect((await write("a","")).success).toBe(false));
+  it("thiếu quyền chọn",async()=>expect((await write("a","client","")).success).toBe(false));
+  it("khác album",async()=>expect((await write("a","client","token","other")).success).toBe(false));
+  it("phản hồi lỗi lưu",async()=>{
+    single.mockReturnValueOnce({error:{message:"locked"}});
+    expect(await write()).toMatchObject({success:false,error:"locked"});
+  });
+  it("hết hạn không ghi",async()=>{
+    const log=jest.spyOn(console,"error").mockImplementation(()=>{});
+    try{
+      jest.mocked(requirePublicGalleryImageAccess).mockRejectedValueOnce(new Error("expired"));
+      expect((await write()).success).toBe(false);
+      expect(from).not.toHaveBeenCalled();
+    } finally {log.mockRestore();}
   });
 });
 
-// ═══════════════════════════════════════════
 // § 2  navigator.share + window.open fallback
 // ═══════════════════════════════════════════
 

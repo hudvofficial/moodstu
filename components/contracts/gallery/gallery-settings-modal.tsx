@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useEffectEvent } from "react";
 import { UnifiedModal } from "@/components/ui/unified-modal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -36,9 +36,7 @@ export function GallerySettingsModal({ isOpen, onClose, gallery, onSave }: Galle
 
   // Sync settings state when the modal opens or the gallery changes. Depend
   // only on `gallery?.id` (primitive) to avoid resetting on every realtime update.
-  useEffect(() => {
-    if (!isOpen) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync form từ prop khi mở modal là use case hợp lệ (cùng pattern image-viewer)
+  const readSettings = useEffectEvent(() => {
     setTitle(gallery.title || "");
     setCustomSlug(gallery.custom_slug || "");
     setClientName(gallery.client_name || "");
@@ -51,6 +49,9 @@ export function GallerySettingsModal({ isOpen, onClose, gallery, onSave }: Galle
     setPassword(""); // reset password input on open
     setHasSelectionLimit(!!gallery.selection_limit && gallery.selection_limit > 0);
     setSelectionLimit(gallery.selection_limit || 0);
+  });
+  useEffect(() => {
+    if (isOpen) readSettings();
   }, [isOpen, gallery?.id]);
 
   const handleCopyDriveLink = () => {
@@ -138,7 +139,7 @@ export function GallerySettingsModal({ isOpen, onClose, gallery, onSave }: Galle
             Tên miền album <span className="text-text-muted cursor-help" title="Tên miền rút gọn để gửi cho khách (VD: dam-cuoi-minh-thuy)">?</span>
           </label>
         <div className="flex items-center w-full border border-border rounded-md focus-within:ring-1 focus-within:ring-primary focus-within:border-primary overflow-hidden transition-shadow">
-          <div className="px-3 py-[9px] bg-bg-muted border-r border-border text-sm text-text-muted whitespace-nowrap h-full">
+          <div className="px-3 py-[9px] bg-bg-subtle border-r border-border text-sm text-text-muted whitespace-nowrap h-full">
             mood.vn/albums/
           </div>
           <Input 

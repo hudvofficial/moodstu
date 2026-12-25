@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { proofQueue } from "@/app/actions/gallery-proof-staff";
 import {
   Phone,
   MapPin,
@@ -237,15 +239,27 @@ export function DrawerContent({
 function AlbumStatusCard({ contractId }: { contractId: string }) {
   const { data: galleries = [] } = useGalleriesQuery(contractId);
 
+  const queue = useQuery({
+    queryKey:["galleries","proofs",contractId],
+    enabled:galleries.length>0,
+    queryFn:async()=>{
+      const result=await proofQueue(contractId);
+      if(!result.success) throw new Error(result.error);
+      return result.data;
+    },
+    refetchInterval:30_000,
+    staleTime:10_000,
+  });
   if (!galleries.length) return null;
 
   const totalImages = galleries.reduce((sum: number, g: { imageCount?: number }) => sum + (g.imageCount || 0), 0);
   const totalSelected = galleries.reduce((sum: number, g: { selectedCount?: number }) => sum + (g.selectedCount || 0), 0);
   const totalHearts = galleries.reduce((sum: number, g: { heartCount?: number }) => sum + (g.heartCount || 0), 0);
 
-  if (totalImages === 0) return null;
+  if (totalImages === 0 && !queue.data?.length) return null;
 
   return (
+    <>
     <Link
       href={`/contracts/${contractId}/gallery`}
       className="card-base flex items-center gap-3 p-4 transition-colors hover:bg-bg-hover/40 group"
@@ -271,6 +285,14 @@ function AlbumStatusCard({ contractId }: { contractId: string }) {
       </div>
       <ChevronRight className="h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5" />
     </Link>
+    {queue.isError && <p role="alert">Chưa tải được trạng thái chốt ảnh</p>}
+    {queue.data?.map(row=><Link key={row.id}
+      href={`/contracts/${contractId}/gallery?galleryId=${row.id}`}
+      className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-xl bg-bg-subtle p-3 text-sm">
+      <span>{row.name} {row.edition>0 && "· Bản "+row.edition+" · "+row.selected+"/"+row.limit}</span>
+      <strong className="text-primary">{row.status}</strong>
+    </Link>)}
+    </>
   );
 }
 

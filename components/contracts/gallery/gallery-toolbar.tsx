@@ -263,7 +263,7 @@ export default function GalleryToolbar({
       style={{
         transform: 'translateY(var(--header-translate-y, 0px))',
         transition: 'var(--header-transition, transform 0.3s ease)',
-        boxShadow: `0 2px 8px -2px rgba(0, 0, 0, calc(0.06 * var(--header-shadow-opacity, 1)))`,
+        boxShadow: `var(--gallery-toolbar-shadow)`,
       }}
     >
       <div className="space-y-2.5 px-3 py-3 md:px-6 md:py-4">

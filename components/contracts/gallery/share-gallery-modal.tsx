@@ -157,7 +157,6 @@ export function ShareGalleryModalContent({
     if (hasExistingShare || Boolean(localAccessUrl)) {
       // Share-prepare effect: this setState short-circuits the async share API
       // call; it is a load-skip, not a synchronous cascading render.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsPreparing(false);
       return;
     }
@@ -357,7 +356,7 @@ export function ShareGalleryModalContent({
           >
             <div
               className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all duration-200"
-              style={{ left: pwdEnabled ? "22px" : "2px", boxShadow: "0 1px 3px var(--color-black-10)" }}
+              style={{ left: pwdEnabled ? "22px" : "2px", boxShadow: "var(--shadow-sm)" }}
             />
           </Button>
         </div>

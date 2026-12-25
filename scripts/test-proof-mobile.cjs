@@ -1,0 +1,149 @@
+// Isolated browser harness. Compile the actual components with local substitutes for server actions.
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
+const webpack=require('webpack'),{chromium}=require('playwright');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mood-proof-')),root=process.cwd();
+const bridge=require("./proof-browser-db.cjs");
+const database=process.argv[2];
+if(database&&!/^mood-proof-[a-f0-9]{32}$/.test(database)) throw Error('Only the isolated test container is allowed');
+const write=(name,s)=>fs.writeFileSync(path.join(dir,name),s);
+write('loader.cjs',`const ts=require(${JSON.stringify(require.resolve("typescript"))});
+module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText}`);
+write('entry.tsx',`import {createRoot} from 'react-dom/client';
+import Album from '@/components/gallery/public-gallery-client';
+import {photos} from './mock';
+import Panel from '@/components/contracts/gallery/proof-panel';
+createRoot(document.getElementById("root")).render(<><Album gallery={{id:"demo",title:"Ảnh gia đình",needsPassword:!!location.search,accessToken:location.search?btoa(JSON.stringify({capability:"view"})):"mock",access_url:"test",capability:"select",status:"shared",selection_limit:2,proofing_enabled:true,imageCount:4,gallery_images:photos}}/><Panel gallery="demo"/><Panel task="task"/></>);`);
+write('mock.ts',`export const photos=[1,2,3,4].map(i=>({id:'p'+i,file_name:'Family-'+i+'.jpg',file_group:'a'+i,thumbnail_url:'/photo.svg',image_url:'/photo.svg',width:400,height:600,is_selected:false}));
+const hearts=JSON.parse(sessionStorage.getItem("fixture-hearts")||"{}"),notes={};let receipt;
+const sql=window.runProof;
+
+export const getPublicGalleryStats=async()=>({selectedCount:photos.filter(x=>x.is_selected).length,imageCount:4});
+export const getPublicGalleryImagesPaginated=async()=>({success:true,data:{images:photos.map(x=>({...x})),hasMore:false}});
+export const getClientReactions=async()=>({...hearts}),getReactionCounts=async()=>({}),getGalleryComments=async()=>({}),getComments=async id=>notes[id]?[{id:"note",content:notes[id],is_mine:true}]:[];
+export const getPublicSelectedImages=async()=>photos.filter(i=>i.is_selected),getPublicSelectedImagesFull=getPublicSelectedImages;
+export const getLikedPhotos=async()=>photos.filter(x=>hearts[x.id]?.heart);
+export const toggleReaction=async(id)=>{hearts[id]={heart:!hearts[id]?.heart};sessionStorage.setItem("fixture-hearts",JSON.stringify(hearts));return {success:true}};
+export const toggleImageSelection=async(id,select)=>{photos.find(x=>x.id===id).is_selected=select;return {success:true,newSelectedCount:(await getPublicGalleryStats()).selectedCount}};
+export const customerProof=async(id,url,token,cmd)=>{
+if(sql){
+ const proof=await sql({...cmd,image:cmd.image?.startsWith("p")?cmd.image:undefined,rawImage:cmd.image});
+ if(cmd.action==='select')await toggleImageSelection(cmd.image,cmd.selected);
+ if(cmd.action==='note')notes[cmd.image]=cmd.content;
+ return {proof};
+}
+if(cmd.action==='note'){notes[cmd.image]=cmd.content;return {proof:{revision:cmd.revision+1}}}
+if(cmd.action==='select'){
+ const result=await toggleImageSelection(cmd.image,cmd.selected);
+ return {proof:{count:result.newSelectedCount,revision:cmd.revision+1}};
+}
+const draft={limit:2,items:(await getPublicSelectedImages()).map(i=>({id:i.id,name:i.file_name,notes:notes[i.id]?[notes[i.id]]:[],thumb:'/photo.svg'}))};
+if(cmd.action==='submit')receipt={...draft,edition:1,batch:"demo01",sent:new Date().toISOString()};
+if(cmd.action==='request_change')receipt.requested=true;
+return {proof:receipt||draft}};
+export const prepareProofDrive=async()=>({success:false});
+let assigned=false,received=false;
+export const manageProof=async(id,cmd)=>{
+ if(sql){
+ const data=await sql(cmd);
+ return {success:true,data:{enabled:true,locked:data.locked,receipt:data.batch?.receipt,task:data.batch?.task_id,tasks:[{id:'task',label:'Lan'}]}};
+ }
+ if(cmd.action==='publish')assigned=true;
+ return {success:true,data:{enabled:true,locked:true,receipt,task:assigned?'task':null,tasks:[{id:'task',label:'Lan'}]}};
+};
+export const editorProof=async(task,ack)=>{
+ if(sql){
+ const b=(await sql({action:'editor',ack})).batch;
+ return {success:true,data:b?.task_id?[{proof:b.receipt,received:!!b.acknowledged_at}]:[]};
+ }
+ if(ack)received=true;
+ return {success:true,data:assigned?[{proof:receipt,received}]:[]};
+};
+export const getPublicGalleryWithAccess=async()=>({success:false}),verifyGalleryPassword=async(_,pass)=>pass==="test-pass"?{success:true,data:{accessToken:btoa(JSON.stringify({capability:"select"}))}}:{success:false,error:"Mật khẩu không đúng."},getPublicNotedImages=async()=>[],upsertComment=async()=>({success:true});`);
+(async()=>{
+const css=await require('postcss')([require('@tailwindcss/postcss')()]).process(fs.readFileSync('app/globals.css','utf8'),{from:path.resolve('app/globals.css')});
+await new Promise((resolve,reject)=>webpack({mode:'development',devtool:false,entry:path.join(dir,'entry.tsx'),output:{publicPath:'/',path:dir,filename:'app.js'},
+resolve:{alias:{'@':root},extensions:['.tsx','.ts','.js','.mjs'],modules:[path.join(root,'node_modules'),'node_modules']},
+module:{rules:[{test:/\.tsx?$/,loader:path.join(dir,'loader.cjs')}]},
+plugins:[new webpack.DefinePlugin({'process.env':'{}'}),new webpack.NormalModuleReplacementPlugin(/^@\/app\/actions\//,path.join(dir,'mock.ts'))]},(e,stats)=>e||stats.hasErrors()?reject(e||Error(stats.toString({all:false,errors:true}))):resolve()));
+const browser=await chromium.launch();
+try{
+for(const width of [320,390,430,768,1023,-320,-390]){
+const secured=width<0;
+const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:Math.abs(width),height:820}});
+p.setDefaultTimeout(5000);
+const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
+if(database)await bridge(p,database);
+await p.route('**/*',r=>r.request().resourceType()==='document'?r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div>'}):r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="400" height="600" fill="#a3abbb"/></svg>'}));
+await p.goto('http://localhost/'+(secured?'?protected':''));await p.addStyleTag({content:css.css});await p.addScriptTag({path:path.join(dir,'app.js')});
+const click=s=>p.getByText(s,{exact:true}).first().tap();
+try {
+await p.getByText("Đã thích",{exact:true}).waitFor();
+if(secured){
+ await p.locator('[title="Yêu thích"]').first().tap()
+ assert.equal(await p.locator('.client-auth').count(),0)
+ await p.locator('[title="Chọn hậu kỳ"]').first().tap()
+ const field=p.locator('.client-auth input')
+ await field.fill('wrong')
+ await p.getByLabel('Hiện mật khẩu').tap()
+ assert.equal(await field.getAttribute('type'),'text')
+ await click('Xác nhận')
+ await p.getByText('Mật khẩu không đúng.').waitFor()
+ assert.equal(await p.locator('[title="Bỏ chọn"]').count(),0)
+ assert.ok((await p.locator('dialog[open]').boundingBox()).width<=301)
+ await p.screenshot({path:path.join(dir,Math.abs(width)+'-pass.png')})
+ await field.fill('test-pass')
+ await click('Xác nhận')
+ await p.getByText('Đã chọn 1/2 ảnh').waitFor()
+ await click('Bỏ qua')
+ assert.deepEqual(errors,[])
+ console.log(Math.abs(width),'PASS password and resume')
+ await p.close()
+ continue
+}
+await p.screenshot({path:path.join(dir,width+'-open.png')});
+
+await p.locator('[title="Yêu thích"]').nth(0).tap();
+await p.locator('[title="Yêu thích"]').last().tap();
+await click('Đã thích');
+await p.getByText('So sánh hai ảnh').waitFor();
+await p.reload();await p.addStyleTag({content:css.css});await p.addScriptTag({path:path.join(dir,'app.js')});
+await click('So sánh hai ảnh');
+await p.locator('dialog[open] img').first().tap();await p.locator('dialog[open] img').last().tap();
+await p.getByText(/B · Family/).tap();await p.locator('dialog[open]').getByText('Đóng').tap();
+await click('Tất cả');
+await p.locator('[title="Chọn hậu kỳ"]').first().tap();
+await p.getByText('Đã chọn 1/2 ảnh').waitFor();
+await p.locator('[title="Chọn hậu kỳ"]').last().tap();
+await p.getByText('Đã chọn 2/2 ảnh').waitFor();
+await p.locator('[title="Bỏ chọn"]').first().locator('..').tap();
+await click('Bỏ qua');await p.getByLabel('Thêm ghi chú').tap();
+await p.getByPlaceholder('Vd: Minh Anh').fill('Lan');
+await p.getByLabel('Nội dung ghi chú').fill('Giữ nụ cười tự nhiên');
+await click('Lưu ghi chú');
+await p.getByLabel('Nội dung ghi chú').waitFor({state:'hidden'});
+await p.keyboard.press('Escape');
+await click('Xem lại');await p.locator('dialog[open]').getByText('Giữ nụ cười tự nhiên').waitFor();await p.locator('dialog[open]').getByText('Ghi chú',{exact:true}).first().tap();
+await p.locator('dialog[open] input').fill("Lan");
+await p.getByLabel("Lời dặn cho editor").fill("Giữ nụ cười tự nhiên của bé");
+await click("Lưu lời dặn");
+await p.locator('dialog[open]').getByText('Giữ nụ cười tự nhiên của bé',{exact:true}).waitFor();
+await click('Chốt và gửi 2 ảnh');await click('Xác nhận gửi studio');
+await p.getByText('Đã gửi studio',{exact:true}).waitFor();
+assert.equal(await p.locator('dialog[open] img').count(),2);
+
+await p.locator('dialog[open]').getByText('Đóng').tap();
+await p.getByText('Chốt ảnh và giao việc',{exact:true}).evaluate(el=>el.click());
+await p.locator('dialog[open] input[type=checkbox]').first().check();
+await p.locator('dialog[open] input[type=checkbox]').last().check();
+await click('Giao · Lan');await p.getByText('Đã giao việc',{exact:true}).waitFor();
+await p.locator('dialog[open]').getByText('Đóng').tap();
+await p.getByRole('button',{name:'Phiếu hậu kỳ',exact:true}).evaluate(el=>el.click());
+await p.locator('dialog[open]').getByText('Giữ nụ cười tự nhiên').waitFor();await click('Xác nhận nhận việc');await p.getByText('Đã nhận phiếu',{exact:false}).waitFor();
+await p.locator('dialog[open]').getByText('Đóng').tap();
+await click('Biên nhận');
+await click('Yêu cầu đổi ảnh');await p.getByText('Đã yêu cầu studio mở lại danh sách.').waitFor();
+assert.deepEqual(errors,[]);console.log(width,'PASS',database?'PostgreSQL RPC':'fixture');
+} catch(e){console.log(await p.locator('body').innerText());await p.screenshot({path:path.join(dir,'error.png')});throw e}
+await p.close();
+}}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>console.log(dir));

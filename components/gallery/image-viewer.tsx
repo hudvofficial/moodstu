@@ -1,8 +1,9 @@
 "use client";
+import SelectionGuide, { GuideHelp, guideSeen } from "./selection-guide";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import useSWR from "swr";
-import { ChevronLeft, ChevronRight, Download, Heart, X, CircleCheck, Printer, MessageSquare } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Heart, X, CircleCheck, MessageSquare } from "lucide-react";
 import type { GalleryImage } from "@/types/gallery";
 import { MAX_NOTE_LENGTH } from "@/types/gallery";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import { getResponsiveThumbnailUrl } from "@/components/contracts/gallery/galler
 // ═══════════════════════════════════════════
 
 interface ImageViewerProps {
+  requiresPassword?:boolean; requestPassword?:()=>void; passwordOpen?:boolean;
   images: GalleryImage[];
   currentIndex: number;
   onClose: () => void;
@@ -83,6 +85,7 @@ function detectIOS(): boolean {
 }
 
 export default function ImageViewer({
+  requiresPassword=false,requestPassword,passwordOpen=false,
   images,
   currentIndex,
   onClose,
@@ -102,6 +105,20 @@ export default function ImageViewer({
   const [longPressActive, setLongPressActive] = useState(false);
 
   // ── Note panel state ──────────────────────────────────────────────────────
+  const failedNote = useRef<{id:string;text:string}|null>(null);
+  const bar=useRef<HTMLDivElement>(null);
+  const [guide,setGuide]=useState(false);
+  const pendingNote=useRef(false);
+  useEffect(()=>{
+    if(passwordOpen || accessToken==="admin" || mode==="view")return;
+    if(requiresPassword){ pendingNote.current=false;return }
+    if(!clientIdentifier)return;
+    const frame=requestAnimationFrame(()=>{
+      if(!guideSeen(clientIdentifier))setGuide(true);
+      else if(pendingNote.current){pendingNote.current=false;setNoteOpen(true)}
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[clientIdentifier,accessToken,mode,requiresPassword,passwordOpen]);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState<string>("");
   const [savingNote, setSavingNote] = useState(false);
@@ -118,7 +135,7 @@ export default function ImageViewer({
   const currentIdx = currentIndex;
   const setCurrentIdx = onIndexChange;
   const img = images[currentIdx];
-  const commentsKey = img?.id ? `gallery-comments-${img.id}` : null;
+  const commentsKey = img?.id ? ["gallery-comments",img.id,accessUrl,accessToken,clientIdentifier] : null;
   const { data: comments = [], mutate: mutateComments } = useSWR<GalleryComment[]>(
     commentsKey,
     () => img ? getComments(img.id, accessUrl, accessToken, clientIdentifier) : Promise.resolve([]),
@@ -217,10 +234,10 @@ export default function ImageViewer({
   const showDownloadButton = Boolean(img?.drive_file_id && (accessToken === "admin" || clientCapability !== "view"));
 
   useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
+    const galleryScroll=window.scrollY;const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevOverflow;window.scrollTo(0,galleryScroll);
     };
   }, []);
 
@@ -249,6 +266,7 @@ export default function ImageViewer({
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if(document.querySelector("dialog[open]"))return;
       if (e.key === "Escape") {
         if (noteOpen) {
           setNoteOpen(false);
@@ -267,7 +285,6 @@ export default function ImageViewer({
   // ── Sync noteText khi user chuyển ảnh ─────────────────────────────────────
   useEffect(() => {
     if (!img) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setNoteText("");
       setCurrentNote(null);
       editingImageIdRef.current = null;
@@ -282,12 +299,13 @@ export default function ImageViewer({
   }, [img, ownComment?.content]);
 
   useEffect(() => {
-    if (!ownComment?.content || noteText || currentNote) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!ownComment?.content || noteText || currentNote || failedNote.current?.id===img?.id) return;
     setNoteText(ownComment.content);
     setCurrentNote(ownComment.content);
-  }, [currentNote, noteText, ownComment?.content]);
+  }, [currentNote, noteText, ownComment?.content, img?.id]);
 
+
+  const savingRef = useRef(false);
   const saveNote = useCallback(async (editingId: string, nextNote: string) => {
     const authorName = (editingName ? nameInput : clientName).trim();
     if (!authorName) {
@@ -295,7 +313,10 @@ export default function ImageViewer({
       return false;
     }
 
-    localStorage.setItem("mood_client_name", authorName);
+    if(savingRef.current) return false;
+    savingRef.current=true;
+    try {
+    try { localStorage.setItem("mood_client_name", authorName); } catch { /* Private browsing */ }
     setClientName(authorName);
     setNameInput(authorName);
     setEditingName(false);
@@ -319,20 +340,23 @@ export default function ImageViewer({
 
     const saved = await onSaveNote?.(editingId, nextNote, authorName);
     if (!saved) {
+      failedNote.current={id:editingId,text:nextNote};
       await mutateComments(previousComments, false);
       return false;
     }
+    failedNote.current=null;
     await mutateComments();
     return true;
+    } finally { savingRef.current=false; }
   }, [clientName, comments, editingName, mutateComments, nameInput, onSaveNote, ownComment]);
 
   // ── Auto-save note với debounce 800ms ─────────────────────────────────────
   useEffect(() => {
-    if (!onSaveNote) return;
+    if (!onSaveNote || !noteOpen || savingNote) return;
     const editingId = editingImageIdRef.current;
     if (!editingId) return;
     const initialNote = ownComment?.content || "";
-    if (noteText === initialNote) return;
+    if (noteText === initialNote || (failedNote.current?.id===editingId && failedNote.current.text===noteText)) return;
 
     const timer = setTimeout(() => {
       if (!editingImageIdRef.current) return;
@@ -358,7 +382,7 @@ export default function ImageViewer({
         debounceTimerRef.current = null;
       }
     };
-  }, [noteText, onSaveNote, ownComment?.content, saveNote]);
+  }, [noteText, onSaveNote, ownComment?.content, saveNote, noteOpen, savingNote]);
 
   // Cleanup final khi unmount: clear timer & reset editing ref
   useEffect(() => {
@@ -520,9 +544,9 @@ export default function ImageViewer({
     width: 38,
     height: 38,
     borderRadius: "50%",
-    background: "rgba(255,255,255,0.92)",
-    color: "rgba(45,45,45,0.72)",
-    boxShadow: "0 2px 8px rgba(0,0,0,0.18)",
+    background: "var(--gallery-chip)",
+    color: "var(--gallery-ink)",
+    boxShadow: "var(--gallery-shadow)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -533,7 +557,7 @@ export default function ImageViewer({
 
   const handleSaveNoteNow = (event: React.MouseEvent) => {
     event.stopPropagation();
-    if (!onSaveNote) { setNoteOpen(false); return; }
+    if (!onSaveNote || noteText === (ownComment?.content || "")) { setNoteOpen(false); return; }
     if (debounceTimerRef.current) { clearTimeout(debounceTimerRef.current); debounceTimerRef.current = null; }
     const editingId = editingImageIdRef.current ?? img.id;
     setSavingNote(true);
@@ -552,7 +576,7 @@ export default function ImageViewer({
       className="fixed inset-0 z-(--z-modal) flex items-center justify-center"
       // Đen đặc (không phải 0.9) — có lớp ambient blur rồi thì để trang sau xuyên 10%
       // chỉ làm nền đục + lộ chữ grid phía sau.
-      style={{ background: "#000" }}
+      style={{ background: "var(--gallery-canvas)" }}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -609,8 +633,8 @@ export default function ImageViewer({
                 width: "var(--icon-container-sm)",
                 height: "var(--icon-container-sm)",
                 borderRadius: "var(--radius-md)",
-                background: "rgba(255,255,255,0.10)",
-                color: "rgba(255,255,255,0.85)",
+                background: "var(--gallery-control)",
+                color: "var(--gallery-label)",
               }}
               aria-label="Đóng"
               title="Đóng"
@@ -637,8 +661,8 @@ export default function ImageViewer({
             width: "var(--icon-container-sm)",
             height: "var(--icon-container-sm)",
             borderRadius: "var(--radius-md)",
-            background: "rgba(255,255,255,0.10)",
-            color: "rgba(255,255,255,0.85)",
+            background: "var(--gallery-control)",
+            color: "var(--gallery-label)",
           }}
         >
           <ChevronLeft size={22} />
@@ -659,8 +683,8 @@ export default function ImageViewer({
             width: "var(--icon-container-sm)",
             height: "var(--icon-container-sm)",
             borderRadius: "var(--radius-md)",
-            background: "rgba(255,255,255,0.10)",
-            color: "rgba(255,255,255,0.85)",
+            background: "var(--gallery-control)",
+            color: "var(--gallery-label)",
           }}
         >
           <ChevronRight size={22} />
@@ -729,8 +753,8 @@ export default function ImageViewer({
         <div
           className="pointer-events-none absolute bottom-20 left-1/2 z-30 -translate-x-1/2 px-3 py-1.5 text-xs font-medium"
           style={{
-            background: "rgba(0,0,0,0.55)",
-            color: "rgba(255,255,255,0.92)",
+            background: "var(--gallery-scrim)",
+            color: "var(--gallery-chip)",
             borderRadius: "9999px",
           }}
         >
@@ -740,32 +764,18 @@ export default function ImageViewer({
 
       {noteOpen && onSaveNote && !isViewOnly && (
         <div
-          className="absolute bottom-24 left-1/2 z-30 w-[min(320px,90vw)] -translate-x-1/2 p-4 shadow-2xl"
-          style={{
-            background: "rgba(255,248,220,0.97)",
-            borderRadius: "var(--radius-xl, 16px)",
-            color: "rgba(30, 25, 15, 0.92)",
-          }}
+          className="client-note absolute bottom-24 left-1/2 z-30 w-[min(320px,90vw)] -translate-x-1/2 max-h-[75dvh] overflow-auto rounded-lg bg-bg-card p-4 text-text-primary shadow-lg"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold">Ghi chú cho ảnh</h2>
-            <Button unstyled
+            <h2 className="text-sm font-semibold">Ghi chú ảnh</h2>
+            <Button variant="icon"
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 setNoteOpen(false);
               }}
-              className="inline-flex items-center justify-center"
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: "50%",
-                background: "rgba(0,0,0,0.06)",
-                color: "rgba(30,25,15,0.75)",
-                border: "none",
-                cursor: "pointer",
-              }}
+              className="min-h-11 min-w-11"
               aria-label="Đóng ghi chú"
               title="Đóng"
             >
@@ -784,25 +794,18 @@ export default function ImageViewer({
               className="mb-3"
             />
           ) : (
-            <p className="mb-3 text-tiny text-text-muted">Ghi chú của {clientName} · <Button unstyled type="button" className="underline" onClick={() => setEditingName(true)}>Đổi tên</Button></p>
+            <p className="mb-3 text-tiny text-text-muted">Người gửi · {clientName} · <Button unstyled type="button" className="underline" onClick={() => setEditingName(true)}>Đổi tên</Button></p>
           )}
           <Textarea
             unstyled
+            disabled={savingNote}
             value={noteText}
             onChange={(e) => setNoteText(e.target.value.slice(0, MAX_NOTE_LENGTH))}
             onClick={(e) => e.stopPropagation()}
-            placeholder="Nhập ghi chú..."
+            placeholder="Nhập ghi chú…"
             maxLength={MAX_NOTE_LENGTH}
-            rows={4}
-            className="w-full resize-none rounded-md text-base outline-none"
-            style={{
-              fontSize: "16px",
-              lineHeight: 1.5,
-              background: "rgba(255,255,255,0.65)",
-              border: "1px solid rgba(120, 90, 30, 0.18)",
-              color: "rgba(30,25,15,0.92)",
-              padding: "10px 12px",
-            }}
+            rows={2} onInput={e=>{const el=e.currentTarget; el.style.height="auto"; el.style.height=Math.min(150,el.scrollHeight+2)+"px"}}
+            className="w-full resize-none text-base"
             aria-label="Nội dung ghi chú"
           />
           {otherComments.length > 0 && (
@@ -823,35 +826,21 @@ export default function ImageViewer({
             </span>
           </div>
           <div className="mt-4 flex justify-end gap-2">
-            <Button unstyled
+            <Button variant="ghost"
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 setNoteOpen(false);
               }}
-              className="px-3 py-2 text-sm font-semibold"
-              style={{
-                borderRadius: "var(--radius-md)",
-                background: "transparent",
-                color: "rgba(30,25,15,0.68)",
-                border: "1px solid rgba(30,25,15,0.14)",
-                cursor: "pointer",
-              }}
+
             >
               Huỷ
             </Button>
-            <Button unstyled
+            <Button variant="primary"
               type="button"
+              disabled={savingNote}
               onClick={handleSaveNoteNow}
-              className="px-3 py-2 text-sm font-semibold"
-              style={{
-                borderRadius: "var(--radius-md)",
-                background: "#fbbf24",
-                color: "rgba(30,25,15,0.95)",
-                border: "1px solid rgba(180, 83, 9, 0.18)",
-                cursor: "pointer",
-                boxShadow: "0 8px 18px rgba(251,191,36,0.28)",
-              }}
+
             >
               Lưu ghi chú
             </Button>
@@ -866,7 +855,7 @@ export default function ImageViewer({
         style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-center gap-2.5">
+        <div ref={bar} className="flex items-center justify-center gap-2.5 [&>button]:relative [&>button]:after:absolute [&>button]:after:-inset-[3px] [&>button]:after:rounded-full">
             {!isViewOnly && (
               <>
                 {/* CircleCheck — chọn ảnh (is_selected) */}
@@ -875,15 +864,15 @@ export default function ImageViewer({
                   onClick={(e) => { e.stopPropagation(); onToggleStar(img.id); }}
                   style={{
                     ...actionButtonStyle,
-                    background: img.is_selected ? "rgba(34,197,94,0.28)" : actionButtonStyle.background,
-                    color: img.is_selected ? "#22c55e" : actionButtonStyle.color,
-                    boxShadow: img.is_selected ? "0 0 14px rgba(34,197,94,0.35)" : undefined,
+                    background: img.is_selected ? "var(--gallery-selected-tint)" : actionButtonStyle.background,
+                    color: img.is_selected ? "var(--gallery-selected)" : actionButtonStyle.color,
+                    boxShadow: img.is_selected ? "var(--gallery-selected-glow)" : undefined,
                   }}
                   aria-label={img.is_selected ? "Bỏ chọn ảnh" : "Chọn ảnh"}
                   title={img.is_selected ? "Bỏ chọn ảnh" : "Chọn ảnh"}
                 >
                   {/* fill xanh + stroke trắng: tick ✓ trắng nổi trong chấm xanh (stroke mặc định ăn theo color xanh → tick tàng hình) */}
-                  <CircleCheck size={20} fill={img.is_selected ? "#22c55e" : "none"} stroke={img.is_selected ? "#ffffff" : "currentColor"} />
+                  <CircleCheck size={20} fill={img.is_selected ? "var(--gallery-selected)" : "none"} stroke={img.is_selected ? "var(--color-text-inverse)" : "currentColor"} />
                 </Button>
 
                 {/* Heart — reaction độc lập (isReacted) */}
@@ -895,9 +884,9 @@ export default function ImageViewer({
                   }}
                   style={{
                     ...actionButtonStyle,
-                    background: isReacted ? "rgba(255,59,48,0.22)" : actionButtonStyle.background,
-                    color: isReacted ? "#ff3b30" : actionButtonStyle.color,
-                    boxShadow: isReacted ? "0 0 14px rgba(255,59,48,0.35)" : undefined,
+                    background: isReacted ? "var(--gallery-heart-tint)" : actionButtonStyle.background,
+                    color: isReacted ? "var(--gallery-heart)" : actionButtonStyle.color,
+                    boxShadow: isReacted ? "var(--gallery-heart-glow)" : undefined,
                     opacity: onToggleReaction ? 1 : 0.4,
                     cursor: onToggleReaction ? "pointer" : "default",
                   }}
@@ -905,33 +894,23 @@ export default function ImageViewer({
                   title={isReacted ? "Bỏ yêu thích" : "Yêu thích"}
                   aria-disabled={!onToggleReaction}
                 >
-                  <Heart size={20} className={isReacted ? "fill-error text-error" : ""} />
+                  <Heart size={20} fill={isReacted ? "currentColor" : "none"} />
                 </Button>
               </>
             )}
-            <Button unstyled
-              type="button"
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                ...actionButtonStyle,
-                opacity: 0.5,
-              }}
-              aria-label="In ảnh"
-              title="In ảnh"
-            >
-              <Printer size={20} />
-            </Button>
+
             {!isViewOnly && (
               <Button unstyled
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if(requiresPassword){pendingNote.current=true;requestPassword?.();return}
                   if (onSaveNote) setNoteOpen(true);
                 }}
                 style={{
                   ...actionButtonStyle,
-                  background: noteIsActive ? "rgba(251,191,36,0.20)" : actionButtonStyle.background,
-                  color: noteIsActive ? "#fbbf24" : actionButtonStyle.color,
+                  background: noteIsActive ? "var(--gallery-note-tint)" : actionButtonStyle.background,
+                  color: noteIsActive ? "var(--gallery-note)" : actionButtonStyle.color,
                   cursor: onSaveNote ? "pointer" : "default",
                   opacity: onSaveNote ? 1 : 0.3,
                 }}
@@ -942,7 +921,7 @@ export default function ImageViewer({
                 <MessageSquare size={20} />
               </Button>
             )}
-            <Button unstyled
+            {showDownloadButton && <Button unstyled
               type="button"
               onClick={showDownloadButton ? handleDownload : (e) => e.stopPropagation()}
               style={{
@@ -955,7 +934,10 @@ export default function ImageViewer({
               aria-disabled={!showDownloadButton}
             >
               <Download size={20} />
-            </Button>
+            </Button>}
+            {!isViewOnly && accessToken!=="admin" && <GuideHelp open={()=>setGuide(true)}/>}
+            {guide && !isViewOnly && <SelectionGuide bar={bar} client={clientIdentifier} restricted={requiresPassword}
+              onFinish={()=>{setGuide(false);if(pendingNote.current&&!requiresPassword){pendingNote.current=false;setNoteOpen(true)}}}/>}
         </div>
       </div>
       </div>{/* đóng wrapper relative của ảnh + chip */}

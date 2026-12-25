@@ -38,3 +38,30 @@
   --gallery-admin-skeleton-highlight: rgba(139, 94, 60, 0.16);
   --gallery-admin-watermark: rgba(255, 255, 255, 0.28);
 }
+
+/* Photo viewer and thumbnail overlays, including selected states on dark media. */
+:root {
+  --gallery-toolbar-shadow: 0 2px 8px -2px rgba(0,0,0,calc(0.06 * var(--header-shadow-opacity, 1)));
+  --gallery-lightbox: rgba(0,0,0,0.9);
+  --gallery-control-active: rgba(255,255,255,0.2);
+  --gallery-chip: rgba(255,255,255,0.92);
+  --gallery-ink: rgba(45,45,45,0.72);
+  --gallery-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  --gallery-canvas: #000;
+  --gallery-control: rgba(255,255,255,0.10);
+  --gallery-label: rgba(255,255,255,0.85);
+  --gallery-scrim: rgba(0,0,0,0.55);
+  --gallery-selected: #34c759;
+  --gallery-heart: #ff3b30;
+  --gallery-note: #fbbf24;
+  --gallery-selected-tint: rgba(34,197,94,0.28);
+  --gallery-heart-tint: rgba(255,59,48,0.22);
+  --gallery-note-tint: rgba(251,191,36,0.20);
+  --gallery-selected-glow: 0 0 14px rgba(34,197,94,0.35);
+  --gallery-heart-glow: 0 0 14px rgba(255,59,48,0.35);
+  --gallery-selected-bg: #216049;
+  --gallery-tile-bg: rgba(0,0,0,0.64);
+  --gallery-tile-tint: rgba(0,0,0,0.28);
+  --gallery-tile-shadow: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+  --gallery-caption: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.55) 50%, rgba(0,0,0,0.7) 100%);
+}

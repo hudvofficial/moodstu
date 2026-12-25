@@ -1,0 +1,73 @@
+create role anon; create role authenticated; create role service_role;
+create table contracts(id uuid primary key,deleted_at timestamptz,cancelled_at timestamptz,status text default 'active');
+create table gallery_share_links(id uuid primary key,gallery_id uuid,capability text,status text,access_version integer,expires_at timestamptz);
+create table galleries(id uuid primary key,folder_type text,contract_id uuid, selection_limit int,selection_deadline date,status text default 'shared',access_version int default 1,password_hash text default 'test',password text);
+create table gallery_images(id uuid primary key,gallery_id uuid, is_selected boolean default false, selected_at timestamptz,file_name text,drive_file_id text,thumbnail_url text,image_url text,sort_order int);
+create table gallery_comments(id uuid primary key default gen_random_uuid(),gallery_id uuid,image_id uuid,content text,author_name text,client_identifier text,updated_at timestamptz,unique(image_id,client_identifier),created_at timestamptz default now());
+create table contract_events(id uuid primary key,contract_id uuid,deleted_at timestamptz,event_type text);
+create table work_tasks(id uuid primary key,event_id uuid,contract_id uuid,work_type text,assigned_to uuid,status text);
+create table gallery_filter_jobs(id uuid primary key default gen_random_uuid(),status text);
+-- MIGRATE
+do $$
+declare g uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); z uuid:=gen_random_uuid();
+t uuid:=gen_random_uuid(); ev uuid:=gen_random_uuid(); p jsonb:=jsonb_build_object('access',1,'actor',gen_random_uuid(),'request',gen_random_uuid());
+r jsonb; q jsonb;
+begin
+assert not has_function_privilege('anon','gallery_proof(uuid,text,jsonb)','EXECUTE');
+insert into contracts(id) values(c);
+insert into galleries(id,contract_id,selection_limit) values(g,c,1);
+insert into gallery_images(id,gallery_id,file_name) values(a,g,'a.jpg'),(z,g,'b.jpg');
+perform gallery_proof(g,'enable',p);
+insert into gallery_share_links values(t,g,'select','active',1,now()-interval '1 minute');
+begin
+perform gallery_proof(g,'review',p||jsonb_build_object('link',t,'linkVersion',1));
+assert false;
+exception when raise_exception then null; end;
+perform gallery_proof(g,'select',p||jsonb_build_object('image',a,'selected',true,'revision',0));
+begin
+perform gallery_proof(g,'select',p||jsonb_build_object('image',a,'selected',false,'revision',0));
+assert false;
+exception when raise_exception then null; end;
+perform gallery_proof(g,'note',p||jsonb_build_object('image',a,'revision',1,'client','client','author','test','content','keep'));
+assert (select content='keep' from gallery_comments where image_id=a);
+begin
+update gallery_images set is_selected=true where id=z;
+assert false;
+exception when raise_exception then null; end;
+begin
+perform gallery_proof(g,'swap',jsonb_build_object('access',1,'revision',(select proof_revision from galleries where id=g),'out',a,'in',gen_random_uuid()));
+assert false;
+exception when raise_exception then null; end;
+assert (select is_selected from gallery_images where id=a);
+perform gallery_proof(g,'swap',jsonb_build_object('access',1,'revision',(select proof_revision from galleries where id=g),'out',a,'in',z));
+r:=gallery_proof(g,'review',p);
+insert into gallery_comments(gallery_id,image_id,content) values(g,z,'one'),(g,z,'two'),(g,a,'outside');
+begin
+perform gallery_proof(g,'submit',p||jsonb_build_object('draft',r));
+assert false;
+exception when raise_exception then null; end;
+r:=gallery_proof(g,'review',p);
+assert jsonb_array_length(r->'outside')=1;
+q:=gallery_proof(g,'submit',p||jsonb_build_object('draft',r));
+assert jsonb_array_length(q#>'{items,0,notes}')=2;
+assert q->>'batch'=gallery_proof(g,'submit',p||jsonb_build_object('draft',r))->>'batch';
+assert (select count(*) from gallery_selection_batches)=1;
+begin
+update gallery_images set is_selected=false where id=z;
+assert false;
+exception when raise_exception then null; end;
+insert into contract_events values(ev,c,null,'hau_ky');
+insert into work_tasks values(t,ev,c,'retouch',gen_random_uuid(),'dang_lam');
+p:=p||jsonb_build_object('batch',q->>'batch','task',t);
+perform gallery_proof(g,'publish',p);
+assert (select task_id=t from gallery_selection_batches);
+perform gallery_proof(g,'request_change',p);
+perform gallery_proof(g,'reopen',p||jsonb_build_object('reason','replace'));
+perform gallery_proof(g,'swap',jsonb_build_object('access',1,'revision',(select proof_revision from galleries where id=g),'out',z,'in',a));
+q:=gallery_proof(g,'submit',p||jsonb_build_object('request',gen_random_uuid(),'draft',gallery_proof(g,'review',p)));
+assert q->>'edition'='2';
+assert gallery_proof(g,'submit',p)->>'edition'='1';
+delete from gallery_images where id=z;
+assert (select receipt#>>'{items,0,name}'='b.jpg' from gallery_selection_batches where edition=1);
+raise notice 'PASS permissions, quota, atomic swap, stale draft, comments, retry, lock, task, revision, history';
+end $$;

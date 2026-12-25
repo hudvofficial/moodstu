@@ -150,14 +150,13 @@ export default function DownloadManager({
   if (variant === "icon") {
     return (
       <Button
-        unstyled
+        variant="icon"
         onClick={(event) => {
           event.stopPropagation();
           startDownload();
         }}
         disabled={isDisabled}
-        className={cn("btn-icon", className)}
-        style={{ width: 28, height: 28 }}
+        className={className}
         title={`Tải file`}
       >
         {state.active ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
@@ -168,11 +167,10 @@ export default function DownloadManager({
   if (variant === "button") {
     return (
       <Button
-        unstyled
+        variant="ghost"
         onClick={startDownload}
         disabled={isDisabled}
-        className={cn("btn-ghost", className)}
-        style={{ padding: "6px 12px", fontSize: "var(--font-size-caption)" }}
+        className={className}
       >
         {state.active ? (
           <>
@@ -193,11 +191,10 @@ export default function DownloadManager({
     <div>
       {!state.active && state.completed === 0 && (
         <Button
-          unstyled
+          variant="primary"
           onClick={startDownload}
           disabled={isDisabled}
-          className={cn("btn-primary w-full", className)}
-          style={{ justifyContent: "center" }}
+          className={cn("w-full", className)}
         >
           <Download size={16} />
           <span>{label || `Tải xuống`}</span>
@@ -205,17 +202,17 @@ export default function DownloadManager({
       )}
 
       {state.active && (
-        <div className="space-y-2 rounded-lg p-3" style={{ background: "var(--color-bg-secondary)" }}>
+        <div className="space-y-2 rounded-lg p-3" style={{ background: "var(--color-bg-subtle)" }}>
           <div className="flex items-center justify-between">
             <span className="text-body-sm font-medium text-text-primary">
               Đang tải {state.completed + 1}/{state.total}...
             </span>
-            <Button unstyled onClick={handleCancel} className="btn-icon" style={{ width: 24, height: 24 }}>
+            <Button variant="icon" aria-label="Hủy tải" onClick={handleCancel}>
               <X size={14} />
             </Button>
           </div>
           <p className="truncate text-caption text-text-muted">{state.currentFile}</p>
-          <div className="h-1.5 w-full rounded-full" style={{ background: "var(--color-bg-tertiary)" }}>
+          <div className="h-1.5 w-full rounded-full" style={{ background: "var(--color-border)" }}>
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{
@@ -228,15 +225,15 @@ export default function DownloadManager({
       )}
 
       {!state.active && state.completed > 0 && (
-        <div className="flex items-center gap-2 rounded-lg p-2" style={{ background: "var(--color-bg-secondary)" }}>
+        <div className="flex items-center gap-2 rounded-lg p-2" style={{ background: "var(--color-bg-subtle)" }}>
           {state.failed.length === 0 ? (
             <>
-              <CheckCircle size={16} className="text-green-500" />
+              <CheckCircle size={16} className="text-success" />
               <span className="text-caption text-text-primary">Đã tải {state.completed} ảnh</span>
             </>
           ) : (
             <>
-              <AlertCircle size={16} className="text-amber-500" />
+              <AlertCircle size={16} className="text-warning" />
               <span className="text-caption text-text-primary">
                 Tải {state.completed - state.failed.length}/{state.total} ảnh (lỗi {state.failed.length})
               </span>

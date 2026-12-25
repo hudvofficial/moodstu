@@ -44,6 +44,9 @@ export type GalleryFilterJobStatus =
   | "cancelled";
 
 export interface Gallery {
+  proofing_enabled?: boolean;
+  proof_locked?: boolean;
+  proof_revision?: number;
   id: string;
   contract_id: string;
   title: string | null;

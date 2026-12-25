@@ -4,6 +4,7 @@
 @source not "../tasks";
 @source not "../.brain";
 @import "./design-system.css";
+@import "./styles/gallery-client.css";
 
 /* ═══════════════════════════════════════════
    Mood Studio V2 — Earth-Tone Design System

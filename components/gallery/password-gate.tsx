@@ -1,5 +1,6 @@
 "use client";
-/* eslint-disable react/forbid-elements */
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 import { useEffect, useState } from "react";
 import { Eye, EyeOff, Lock } from "lucide-react";
@@ -121,7 +122,7 @@ export default function PasswordGate({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="relative">
-            <input
+            <Input unstyled
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => {
@@ -139,19 +140,19 @@ export default function PasswordGate({
                   : "inset 0 0 0 1px var(--color-gallery-border)",
               }}
             />
-            <button
+            <Button unstyled
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               style={{ color: "var(--color-gallery-text-dim)" }}
             >
               {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
+            </Button>
           </div>
 
           {error && <p className="text-xs text-center text-error">{error}</p>}
 
-          <button
+          <Button unstyled
             type="submit"
             disabled={loading}
             className={`w-full py-3 rounded-xl font-semibold text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${loading ? "opacity-70" : ""}`}
@@ -161,7 +162,7 @@ export default function PasswordGate({
             }}
           >
             {loading ? "Đang kiểm tra..." : "Vào xem"}
-          </button>
+          </Button>
         </form>
 
         <p

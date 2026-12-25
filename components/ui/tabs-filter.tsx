@@ -45,6 +45,7 @@ export function TabsFilter({
           <div
             key={tab.value}
             role="button"
+            aria-pressed={isActive}
             tabIndex={0}
             onClick={() => onChange(tab.value)}
             onKeyDown={(e) => {

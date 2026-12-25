@@ -106,7 +106,7 @@ export default function GalleryImageGrid({
                 const overlayChipStyle = {
                   backgroundColor: "var(--gallery-admin-overlay-chip)",
                   color: "var(--color-text-primary)",
-                  boxShadow: "0 6px 18px rgba(32, 24, 18, 0.08)",
+                  boxShadow: "var(--shadow-sm)",
                   backdropFilter: "blur(10px)",
                   WebkitBackdropFilter: "blur(10px)",
                 };
@@ -180,21 +180,15 @@ export default function GalleryImageGrid({
                             event.stopPropagation();
                             onToggleStar(image.id, !!image.is_selected);
                           }}
-                          className={`absolute left-2 bottom-2 z-20 flex h-8 w-8 items-center justify-center rounded-full transition-all duration-200 ${image.is_selected ? "opacity-100" : "opacity-90"}`}
-                          style={{ background: "rgba(0,0,0,0.28)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
-                          title={image.is_selected ? "Bỏ chọn" : "Chọn ảnh"}
+                          className="photo-action select-photo" aria-label={image.is_selected?"Bỏ chọn":"Chọn hậu kỳ"}
+                          title={image.is_selected ? "Bỏ chọn" : "Chọn hậu kỳ"}
+                          aria-pressed={!!image.is_selected}
                         >
-                          <CircleCheck
-                            size={20}
-                            fill={image.is_selected ? "#34c759" : "none"}
-                            stroke="white"
-                            strokeWidth={2}
-                            style={{ transition: "fill 0.3s, stroke 0.3s", filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.3))" }}
-                          />
+                          <span className="photo-disc"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12l4 4L19 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
                         </Button>
                       ) : image.is_selected ? (
                         <div className="absolute left-2 bottom-2 z-20 flex h-8 w-8 items-center justify-center rounded-full">
-                          <CircleCheck size={20} fill="#34c759" stroke="white" strokeWidth={2} />
+                          <CircleCheck size={20} fill="var(--gallery-selected)" stroke="white" strokeWidth={2} />
                         </div>
                       ) : null)}
 
@@ -209,22 +203,11 @@ export default function GalleryImageGrid({
                             }
                             onToggleStar?.(image.id, !!image.is_starred);
                           }}
-                          className={`absolute ${publicMode ? 'right-2 bottom-2' : 'left-2 top-2'} z-20 flex h-8 w-8 items-center justify-center rounded-full transition-all duration-200 ${
-                            publicMode
-                              ? (isClientReacted ? "opacity-100" : "opacity-90")
-                              : (image.is_starred ? "opacity-100" : "opacity-0 group-hover:opacity-100")
-                          }`}
-                          style={publicMode ? { background: "rgba(0,0,0,0.28)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" } : overlayChipStyle}
+                          className={publicMode ? "photo-action like-photo" : "absolute left-2 top-2 h-8 w-8 z-20 flex items-center justify-center rounded-full transition-all "+(image.is_starred?"opacity-100":"opacity-0 group-hover:opacity-100")} style={publicMode ? undefined : overlayChipStyle} aria-pressed={publicMode ? isClientReacted : !!image.is_starred}
                           title={publicMode ? (isClientReacted ? "Bỏ yêu thích" : "Yêu thích") : (image.is_starred ? "Bỏ đề xuất" : "Đánh dấu đề xuất")}
                         >
                           {publicMode ? (
-                            <Heart
-                              size={20}
-                              fill={isClientReacted ? "#ff3b30" : "none"}
-                              stroke={isClientReacted ? "#ff3b30" : "white"}
-                              strokeWidth={2}
-                              style={{ transition: "fill 0.3s, stroke 0.3s", filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.3))" }}
-                            />
+                            <span className="photo-disc"><Heart size={16} strokeWidth={1.8} fill={isClientReacted?"currentColor":"none"}/></span>
                           ) : (
                             <Star size={16} className={image.is_starred ? "fill-warning text-warning" : "text-text-muted"} />
                           )}
@@ -235,7 +218,7 @@ export default function GalleryImageGrid({
                           style={publicMode ? {} : overlayChipStyle}
                         >
                           {publicMode ? (
-                            <Heart size={20} fill="#ff3b30" stroke="#ff3b30" strokeWidth={2} />
+                            <Heart size={20} fill="var(--gallery-heart)" stroke="var(--gallery-heart)" strokeWidth={2} />
                           ) : (
                             <Star size={16} className="fill-warning text-warning" />
                           )}
@@ -289,7 +272,7 @@ export default function GalleryImageGrid({
                         <div
                           className="pointer-events-none absolute bottom-0 right-12 left-0 z-20 px-3 pb-2 pt-6"
                           style={{
-                            background: "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.55) 50%, rgba(0,0,0,0.7) 100%)",
+                            background: "var(--gallery-caption)",
                           }}
                           title={commentsPerImage[image.id]?.[0]?.content}
                         >

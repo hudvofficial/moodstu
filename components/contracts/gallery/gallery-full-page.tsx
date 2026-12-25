@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import GalleryImageGrid from "./gallery-image-grid"; // Using CSS Grid version (works better)
 import GalleryImageList from "./gallery-image-list";
 import GalleryLightbox from "./gallery-lightbox";
+import ProofPanel from "./proof-panel";
 import GalleryToolbar from "./gallery-toolbar";
 import GalleryFilterModal from "./gallery-filter-modal";
 import { GalleryListModal } from "./gallery-list-modal";
@@ -194,6 +195,7 @@ export default function GalleryFullPage({
         onOpenListModal={() => setIsListModalOpen(true)}
       />
 
+      {activeGalleryId && <ProofPanel key={activeGalleryId} gallery={activeGalleryId} />}
       <GalleryFilterModal
         isOpen={isFilterModalOpen}
         onClose={() => setIsFilterModalOpen(false)}

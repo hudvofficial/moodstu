@@ -1,0 +1,130 @@
+#mood-client {
+ --client-curve:20px; --client-radius:12px; --client-touch:48px;
+ --client-shadow:0 6px 28px rgb(59 39 21 / .10),0 1px 4px rgb(59 39 21 / .05);
+ --client-tint:color-mix(in srgb,var(--color-bg-card) 91%,transparent);
+ --client-muted:color-mix(in srgb,var(--color-text-primary) 70%,white);
+ --client-glass:rgb(35 28 23 / .18);
+ --client-focus:color-mix(in srgb,var(--color-primary) 48%,white);
+ --gallery-admin-tile-radius:14px; --gallery-admin-masonry-gap:10px;
+}
+#mood-client .btn {font-weight:500; border-radius:var(--client-radius);box-shadow:none;min-height:44px}
+#mood-client .btn-primary {height:var(--client-touch);font-size:15px}
+#mood-client .btn-primary:disabled {background:var(--color-bg-hover);color:var(--color-text-secondary);opacity:1}
+#mood-client .client-title {display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+#mood-client .client-title {padding-top:6px;padding-bottom:4px;gap:12px}
+#mood-client .client-title h1 {font:500 24px/1.3 Inter,sans-serif;letter-spacing:-.85px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#mood-client .client-title span {font-size:13px;color:var(--client-muted);flex:none}
+#mood-client .client-tabs {display:flex;gap:2px;justify-content:space-between;padding:0 14px 10px}
+#mood-client .client-tabs [role=button]{min-height:44px;display:grid;place-items:center;padding:0 4px;color:var(--client-muted);font-size:clamp(12px,3.5vw,14px);font-weight:450;border:none;background:none;position:relative;box-shadow:none}
+#mood-client .client-tabs [aria-pressed=true]{font-weight:550;color:var(--color-primary)}
+#mood-client .client-tabs [aria-pressed=true]:after{content:"";position:absolute;bottom:2px;left:5px;right:5px;height:2px;background:currentColor;border-radius:2px}
+#mood-client .photo-action {position:absolute;top:0;z-index:20;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;background:transparent;color:white;touch-action:manipulation}
+#mood-client .select-photo{left:0}#mood-client .like-photo{right:0}
+#mood-client .photo-disc{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--client-glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .18s,transform .18s,box-shadow .18s;box-shadow:0 1px 5px rgb(0 0 0 / .09)}
+#mood-client .select-photo .photo-disc{border:1.6px solid rgb(255 255 255 / .94)}
+#mood-client .select-photo svg{opacity:0;transition:opacity .18s}
+#mood-client .select-photo[aria-pressed=true] .photo-disc{background:var(--gallery-selected);border-color:white}
+#mood-client .select-photo[aria-pressed=true] svg{opacity:1}
+#mood-client .like-photo[aria-pressed=true] .photo-disc{color:var(--gallery-heart);background:var(--client-tint)}
+#mood-client .photo-action:active .photo-disc{transform:scale(.9)}
+#mood-client dialog::backdrop{background:rgb(27 21 17 / .38);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#mood-client dialog:not(.gallery-guide,.mood-sheet):has(form),#mood-client .client-note,#mood-client .gallery-guide section {border-radius:var(--client-curve);padding:22px;box-shadow:var(--client-shadow)}
+#mood-client dialog:has(.client-auth){width:min(352px,calc(100vw - 36px))}
+#mood-client .client-auth {display:grid;gap:14px}
+#mood-client .client-auth h2,#mood-client .gallery-guide h2,#mood-client .client-note h2,#mood-client [data-client-review] h2 {font-weight:500;font-size:18px;letter-spacing:-.4px}
+#mood-client .client-auth h2{text-align:center;margin:5px 0 7px}
+#mood-client .client-auth .icon-btn,#mood-client .client-note .icon-btn {border:none;box-shadow:none;min-width:44px;min-height:44px;background:transparent;color:var(--client-muted)}
+#mood-client .client-dismiss {position:absolute;right:6px;top:6px}
+#mood-client :is(.client-auth,.client-note,.client-list) :is(input,textarea){background:var(--color-bg-input);font-size:16px;border:1px solid transparent;box-shadow:none;border-radius:var(--client-radius);min-height:var(--client-touch);padding-left:14px}
+#mood-client :is(.client-auth,.client-note,.client-list) :is(input,textarea):focus{outline:none;border-color:var(--client-focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--color-primary) 6%,transparent)}
+#mood-client .client-auth input::placeholder{color:var(--client-muted);font-size:14px;font-weight:400}
+#mood-client .gallery-guide section p{font-weight:400;color:var(--client-muted);line-height:1.5}
+#mood-client .gallery-guide section p:first-child{font-size:11px;letter-spacing:1px;font-weight:550;color:var(--color-primary)}
+#mood-client .client-bar {position:fixed;z-index:40;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;max-width:550px;margin:auto;padding:11px 12px;border-radius:var(--client-curve);background:var(--client-tint);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:var(--client-shadow);border:1px solid var(--color-bg-card)}
+#mood-client .client-bar p {font-weight:500}
+#mood-client .client-bar p+p {font-size:11px;font-weight:400;color:var(--client-muted)}
+#mood-client .client-bar .btn {padding:0 18px;height:44px;font-size:14px}
+#mood-client .client-meter {display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:conic-gradient(var(--color-primary) var(--progress),var(--color-border-light) 0);color:var(--color-primary)}
+#mood-client .client-meter svg{background:var(--color-bg-card);width:27px;height:27px;border-radius:50%;padding:5px}
+#mood-client [data-client-review]{border-radius:var(--client-curve) var(--client-curve) 0 0;box-shadow:var(--client-shadow)}
+#mood-client .client-list strong{font-weight:500}
+#mood-client .client-list .btn-ghost{padding:0 10px}
+#mood-client .client-list img{border-radius:var(--client-radius)}
+#mood-client [data-client-review] footer{padding:16px 18px 20px}
+@media(max-width:360px){#mood-client .client-bar .btn{padding:0 12px}#mood-client .client-bar p{font-size:12px}#mood-client .client-bar p+p{font-size:10px}#mood-client .client-note{padding:16px}}
+@media(prefers-reduced-motion:reduce){#mood-client .photo-disc,#mood-client .photo-disc svg{transition:none}}
+
+#mood-client .gallery-guide::backdrop {backdrop-filter:none;-webkit-backdrop-filter:none;background:rgb(15 13 11 / .46)}
+#mood-client [data-sonner-toaster],#mood-client [data-sonner-toast],#mood-client [data-sonner-toast] *{pointer-events:none!important}
+#mood-client [data-sonner-toast]{border:0;border-radius:var(--client-radius);font-family:Inter,sans-serif;background:var(--client-tint);box-shadow:var(--client-shadow);color:var(--color-text-primary);padding:12px 16px}
+#mood-client .btn.btn-primary{font-weight:500}
+#mood-client button[aria-label="Hướng dẫn chọn ảnh"]{width:38px;height:38px;min-height:38px;min-width:38px;border-radius:50%;background:var(--gallery-chip);color:var(--color-primary)}
+#mood-client .client-receipt{display:grid;gap:6px;color:var(--client-muted);line-height:1.5}
+#mood-client .client-receipt b {font-weight:550;color:var(--gallery-selected-bg)}
+#mood-client .client-receipt span,#mood-client .client-receipt small{font-size:12px}
+#mood-client .client-list:has(.client-receipt)>p:first-child{display:none}
+#mood-client .client-bar .btn:disabled{color:var(--client-muted)}
+#mood-client .photo-action:focus-visible{outline:2px solid white;outline-offset:-4px;border-radius:50%}
+#mood-client .photo-action{scroll-margin-block:12px}
+
+#mood-client [title="Có ghi chú"]{top:auto;bottom:8px;left:auto;right:8px;pointer-events:none;width:24px;height:24px}
+#mood-client{--client-curve:22px;--client-touch:44px;--client-shadow:0 4px 18px rgb(52 33 14 / .07),0 1px 3px rgb(52 33 14 / .045);--mini: min(300px,calc(100vw - 40px));--compact:min(320px,calc(100vw - 32px))}
+#mood-client dialog::backdrop{background:rgb(29 20 13 / .21);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+#mood-client dialog:has(.client-auth){width:var(--mini);padding:23px 20px 19px;max-height:calc(100dvh - 24px);overflow:auto}
+#mood-client .client-auth {gap:15px}
+#mood-client .client-auth h2,#mood-client .client-note h2,#mood-client .gallery-guide h2,#mood-client [data-client-review] h2{font-size:16px;font-weight:500;line-height:1.35;letter-spacing:-.3px}
+#mood-client .client-auth h2{margin:1px 0 3px}
+#mood-client .client-auth .client-dismiss{right:3px;top:3px;color:var(--client-muted)}
+#mood-client .client-auth .icon-btn svg{width:16px;height:16px}
+#mood-client .client-auth input{height:44px;padding-right:42px;background:var(--color-bg-base);border-color:color-mix(in srgb,var(--color-border) 60%,transparent)}
+#mood-client .client-auth input::placeholder{font-size:13px}
+#mood-client .btn.btn-primary{font-size:14px;font-weight:500}
+#mood-client .client-auth button[type=submit]{justify-self:center;justify-content:center;display:flex;align-items:center;gap:8px;width:132px;height:44px;padding:0 12px;border-radius:14px}
+#mood-client .client-auth [role=alert]{text-align:center;font-size:13px}
+#mood-client .client-title h1{font-size:22px;letter-spacing:-.65px}
+#mood-client .photo-disc{box-shadow:0 1px 3px rgb(0 0 0 / .06);background-color:rgb(32 23 18 / .19)}
+#mood-client .select-photo[aria-pressed=true] .photo-disc{background:var(--gallery-selected)}
+#mood-client .like-photo[aria-pressed=true] .photo-disc{background:var(--client-tint)}
+#mood-client .select-photo:not([aria-pressed=true]) .photo-disc{box-shadow:0 0 0 1px rgb(0 0 0 / .1),inset 0 0 0 1px rgb(0 0 0 / .08)}
+#mood-client [role=button]:has(>.select-photo[aria-pressed=true]){outline:1.5px solid var(--gallery-selected);outline-offset:-1.5px}
+#mood-client .client-bar{padding:7px 9px 7px 13px;border-radius:19px;transition:width .2s,background .2s}
+#mood-client .client-bar[data-empty=true] {width:fit-content;left:0;right:0;padding:8px 16px;bottom:calc(16px + env(safe-area-inset-bottom));border-radius:30px}
+#mood-client .client-bar[data-empty=true] .btn,#mood-client .client-bar[data-empty=true] p+p{display:none}
+#mood-client .client-bar[data-empty=true] .client-meter{width:18px;height:18px;background:transparent;border:1.5px solid var(--client-muted)}
+#mood-client .client-bar[data-empty=true] .client-meter svg{display:none}
+#mood-client .client-bar p{font-size:13px}
+#mood-client .client-bar .btn{font-size:13px}
+#mood-client .client-bar[data-full=false] .btn-primary{background:var(--color-bg-hover);color:var(--color-primary)}
+#mood-client .client-meter{width:26px;height:26px}
+#mood-client .client-meter svg{width:23px;height:23px;padding:4px}
+#mood-client .gallery-guide{width:var(--mini)}
+#mood-client .gallery-guide::backdrop{background:rgb(18 13 10 / .29)}
+#mood-client .gallery-guide section{padding:18px 18px 14px}
+#mood-client .gallery-guide section p{font-size:13px;line-height:1.5}
+#mood-client .gallery-guide section p:first-child{font-size:10px}
+#mood-client .gallery-guide section .btn{font-size:13px;min-height:44px;padding:0 14px}
+#mood-client .client-note{width:var(--compact);padding:16px 19px;max-height:calc(100dvh - 122px);overflow:auto}
+#mood-client .client-note>div:first-child{margin-bottom:5px}
+#mood-client .client-note textarea{min-height:78px;max-height:150px;field-sizing:content;overflow:auto;line-height:1.4}
+#mood-client .client-note textarea::placeholder{font-size:13px}
+#mood-client .client-note .btn{font-size:13px;padding:0 14px}
+#mood-client .client-note .mt-4{margin-top:4px}
+#mood-client [data-client-review]{max-height:85dvh}
+#mood-client [data-client-review] header{padding:10px 18px}
+#mood-client [data-client-review] footer{padding:12px 18px 18px}
+#mood-client [data-client-review=receipt] header h2{max-width:225px;font-size:18px}
+#mood-client .client-receipt{padding:4px 2px 10px}
+#mood-client .client-receipt b{font-weight:500}
+#mood-client [data-client-review=receipt] footer button{background:var(--color-bg-input);color:var(--color-primary)}
+@media(prefers-reduced-motion:no-preference){
+ #mood-client .gallery-guide section,#mood-client .client-note,#mood-client dialog:has(.client-auth){animation:client-in .19s ease-out}
+ #mood-client .gallery-guide>span,#mood-client .gallery-guide::after{transition:left .19s ease}
+ @keyframes client-in{from{opacity:0;scale:.98}to{opacity:1;scale:1}}
+}
+
+#mood-client:has(.client-note) [data-sonner-toaster]{visibility:hidden}
+#mood-client:has([role=dialog]:not(dialog)) [data-sonner-toaster]{bottom:calc(18px + env(safe-area-inset-bottom))!important}
+#mood-client [data-client-review=receipt] header h2{max-width:240px;text-wrap:balance}
+#mood-client .client-note textarea{overflow-y:auto}
+@media(max-width:355px){#mood-client .client-bar .btn{padding:0 10px;font-size:12px}#mood-client .client-bar .client-meter{display:none}}
+#mood-client .client-bar[data-full=true] .btn-primary{font-weight:500}

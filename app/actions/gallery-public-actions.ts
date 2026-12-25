@@ -49,6 +49,10 @@ export async function getPublicGallery(accessUrl: string) {
         title: data.og_title || data.title,
         status: data.status,
         selection_deadline: data.selection_deadline,
+        selection_limit: data.selection_limit ?? null,
+        proofing_enabled: data.proofing_enabled,
+        proof_locked: data.proof_locked,
+        proof_revision: data.proof_revision,
         access_url: getGalleryPublicSlug(data),
         capability: getGalleryCapability(data),
         // Album có mật khẩu: vẫn cấp VIEW-token miễn phí (xem + thả tim tự do — nghiệp vụ chốt 15/07).

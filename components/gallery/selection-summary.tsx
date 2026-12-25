@@ -1,8 +1,8 @@
 "use client";
-/* eslint-disable react/forbid-elements */
+import { Button } from "@/components/ui/button";
 
 import { useState } from "react";
-import { Star, Download, Loader2, MessageSquare } from "lucide-react";
+import { CircleCheck, Download, Loader2, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { detectPlatform } from "@/lib/detect-platform";
 
@@ -23,8 +23,11 @@ interface BatchImage {
 }
 
 interface SelectionSummaryProps {
+  review?: () => void;
+  locked?: boolean;
+  busy?: boolean;
   selectedCount: number;
-  totalCount: number;
+  totalCount: number | null;
   selectedImages?: SelectedImage[];
   accessToken?: string;
   /** Số ảnh đã chọn CÓ ghi chú — tính từ bảng gallery_comments ở trang cha.
@@ -38,10 +41,11 @@ export default function SelectionSummary({
   selectedImages = [],
   accessToken = "admin",
   notedCount = 0,
+  review, locked, busy,
 }: SelectionSummaryProps) {
   const [downloading, setDownloading] = useState(false);
 
-  if (selectedCount === 0) return null;
+  if (selectedCount === 0 && !locked && !review) return null;
 
   const downloadableImages = selectedImages.filter((i) => i.drive_file_id);
 
@@ -195,17 +199,15 @@ export default function SelectionSummary({
 
   return (
     <div
-      className="fixed bottom-0 left-0 right-0 z-40 px-4 py-3 bg-bg-base/95 backdrop-blur-md shadow-md"
+      className="client-bar" data-empty={!!review && !selectedCount && !locked} data-full={!!totalCount && selectedCount>=totalCount}
     >
-      <div className="max-w-5xl mx-auto flex items-center justify-between">
+      <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Star size={16} className="text-warning fill-warning" />
-          <span className="text-sm font-semibold text-text-primary">
-            Đã chọn {selectedCount} ảnh
-          </span>
-          <span className="text-xs text-text-muted">
-            / {totalCount}
-          </span>
+          <span className="client-meter" style={{"--progress":(locked?1:selectedCount/(totalCount||1))*360+"deg"} as React.CSSProperties}><CircleCheck size={17}/></span>
+          <div>
+            <p className="text-sm font-semibold text-text-primary">Đã chọn {selectedCount}{totalCount ? "/"+totalCount : ""} ảnh</p>
+            {review && <p className="text-xs text-text-secondary">{locked ? "Đã gửi studio" : busy ? "Đang lưu…" : "Đã lưu nháp"}</p>}
+          </div>
           {notedCount > 0 && (
             <span className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
               <MessageSquare size={12} />
@@ -214,12 +216,15 @@ export default function SelectionSummary({
           )}
         </div>
 
+        {review && <Button disabled={busy || (!locked && !selectedCount)} onClick={review} className="px-3">
+          {locked ? "Biên nhận" : busy ? "Đang lưu…" : "Xem lại"}
+        </Button>}
         {/* Batch download button */}
         {downloadableImages.length > 0 && (
-          <button
+          <Button
             onClick={handleBatchDownload}
             disabled={downloading}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-200 bg-primary text-text-inverse disabled:opacity-70"
+            variant="secondary" className="px-2"
           >
             {downloading ? (
               <Loader2 size={14} className="animate-spin" />
@@ -227,7 +232,7 @@ export default function SelectionSummary({
               <Download size={14} />
             )}
             <span>{downloading ? "Đang tải..." : `Tải ${downloadableImages.length} ảnh`}</span>
-          </button>
+          </Button>
         )}
       </div>
     </div>
