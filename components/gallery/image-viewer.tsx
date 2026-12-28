@@ -153,7 +153,10 @@ function ViewerPhoto({ sources, alt, placeholder, layer, pressed, showNotice }: 
       <div
         role={failed ? "alert" : "status"}
         className="pointer-events-none absolute bottom-20 left-1/2 z-30 w-max max-w-[90vw] -translate-x-1/2 rounded-xl px-3 py-2 text-center text-xs font-medium"
-        style={{ background: "var(--gallery-scrim)", color: "var(--gallery-chip)" }}
+        style={{
+          background: "var(--gallery-scrim)", color: "var(--gallery-chip)",
+          marginBottom: "env(safe-area-inset-bottom)",
+        }}
       >
         {failed ? (
           <>
