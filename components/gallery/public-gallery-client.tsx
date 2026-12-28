@@ -564,7 +564,16 @@ export default function PublicGalleryClient({
   // GALLERY VIEW
   // ═════════════════════════════════════════
   return (
-    <div id="mood-client" className="min-h-screen pb-32" style={{ background: "var(--color-bg-base)" }}>
+    <div
+      id="mood-client" className="min-h-screen pb-32" style={{ background: "var(--color-bg-base)" }}
+      onContextMenu={event => {
+        // Cả ảnh lưới và bản xem đều có thể nhỏ hơn bản gốc.
+        const target = event.target;
+        if (target instanceof HTMLImageElement && !target.hasAttribute("data-gallery-original")) {
+          event.preventDefault();
+        }
+      }}
+    >
       {/* ── Sticky Header + Stats + Tabs ── */}
       <div className="sticky top-0 z-30 bg-bg-base/95 backdrop-blur-md">
         {/* Top Row: Title & Stats */}

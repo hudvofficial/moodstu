@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { CircleCheck, Download, Loader2, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
+import { downloadSingleImage } from "@/lib/gallery-download";
 import { detectPlatform } from "@/lib/detect-platform";
 
 // ═══════════════════════════════════════════
@@ -54,7 +55,6 @@ export default function SelectionSummary({
     if (downloadableImages.length === 0) return;
 
     const platform = detectPlatform();
-    const isIOS = platform === "ios-safari" || platform === "ios-webview";
     const isMobile = platform !== "desktop";
 
     // MOBILE + nhiều ảnh: KHÔNG zip. JSZip nạp ảnh gốc (15,5MB/ảnh) vào RAM →
@@ -128,69 +128,11 @@ export default function SelectionSummary({
         setDownloading(false);
       }
     } else {
-      // ─── Single file download ─────────────────────────────────────────
       const img = downloadableImages[0];
-      const url = `/api/gallery-download/${accessToken}/${img.id}`;
-      const fileName = img.file_name || "photo.jpg";
-
-      if (isIOS) {
-        // PHẢI mở tab TRƯỚC khi await: iOS Safari huỷ user-gesture sau await → popup bị chặn.
-        // Giống image-viewer.tsx:326. KHÔNG đảo thứ tự 2 dòng này.
-        const tab = window.open("", "_blank");
-        const toastId = toast.loading("Đang chuẩn bị ảnh...");
-        try {
-          const response = await fetch(url);
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const data = await response.json();
-          if (!data.url) throw new Error("No direct URL returned");
-          if (!tab) throw new Error("Popup bị chặn");
-          tab.location.href = data.url;
-          toast.info('Nhấn giữ ảnh → chọn "Lưu hình ảnh"', {
-            id: toastId,
-            duration: 5000,
-          });
-        } catch (error) {
-          console.error("[selection-download][ios] Error:", error);
-          tab?.close();
-          toast.error("Không chuẩn bị được ảnh tải xuống. Vui lòng thử lại.", { id: toastId });
-        } finally {
-          setDownloading(false);
-        }
-        return;
-      }
-
-      // Non-iOS: dùng blob download để tránh popup bị chặn
-      const toastId = toast.loading(`Đang tải ${fileName}...`);
       try {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-        const data = await response.json();
-        if (!data.url) throw new Error("No direct URL returned");
-
-        const directResponse = await fetch(data.url);
-        if (!directResponse.ok) throw new Error(`Drive HTTP ${directResponse.status}`);
-
-        const blob = await directResponse.blob();
-        const objectUrl = URL.createObjectURL(blob);
-
-        const link = document.createElement("a");
-        link.href = objectUrl;
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 100);
-        toast.success(`Đã tải ${fileName}`, { id: toastId });
-      } catch (error) {
-        console.error("[selection-download] Error:", error);
-        try {
-          const response = await fetch(url);
-          const data = await response.json();
-          if (data.url) window.open(data.url, "_blank", "noopener,noreferrer");
-        } catch {}
-        toast.error("Không thể tải ảnh. Vui lòng thử lại.", { id: toastId });
+        await downloadSingleImage(accessToken, img.id, img.file_name || "photo.jpg", {
+          driveFileId: img.drive_file_id,
+        });
       } finally {
         setDownloading(false);
       }
