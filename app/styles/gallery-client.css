@@ -50,6 +50,10 @@
 #mood-client .client-list strong{font-weight:500}
 #mood-client .client-list .btn-ghost{padding:0 10px}
 #mood-client .client-list img{border-radius:var(--client-radius)}
+/* Safari lưu chính ảnh được nhấn. Luôn giữ menu trên ảnh gốc đã sẵn sàng,
+   kể cả link chỉ xem và trước khi nhập mật khẩu chọn ảnh (ADR-008). */
+#mood-client img:not([data-gallery-original]) { -webkit-touch-callout: none; }
+#mood-client img[data-gallery-original] { -webkit-touch-callout: default; }
 #mood-client [data-client-review] footer{padding:16px 18px 20px}
 @media(max-width:360px){#mood-client .client-bar .btn{padding:0 12px}#mood-client .client-bar p{font-size:12px}#mood-client .client-bar p+p{font-size:10px}#mood-client .client-note{padding:16px}}
 @media(prefers-reduced-motion:reduce){#mood-client .photo-disc,#mood-client .photo-disc svg{transition:none}}

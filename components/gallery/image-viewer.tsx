@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { detectPlatform } from "@/lib/detect-platform";
-import { downloadSingleImage } from "@/lib/gallery-download";
+import { downloadSingleImage, isOriginalPhotoUrl } from "@/lib/gallery-download";
 import { getComments, type GalleryComment } from "@/app/actions/gallery-reaction-actions";
 import { getResponsiveThumbnailUrl } from "@/components/contracts/gallery/gallery-helpers";
 
@@ -54,35 +54,127 @@ function withThumbSize(url: string, size: number): string {
 
 // `full` = bản GỐC (=s0). Menu "Lưu ảnh" native của iOS lưu đúng số byte mà thẻ <img>
 // đã tải, nên muốn nhấn-giữ ra ảnh gốc thì chính thẻ <img> phải đang giữ bản gốc.
-// Xem useEffect nạp nền bên dưới: mở ảnh hiện bản nhẹ trước, gốc thay vào khi tải xong.
-function getPreviewUrls(image: GalleryImage | undefined): { src: string; srcSet?: string; full: string } {
+type ViewerSources = { src: string; srcSet?: string; full: string; mismatched?: boolean };
+
+function getPreviewUrls(image: GalleryImage | undefined): ViewerSources {
   if (!image) return { src: "", full: "" };
   // Ưu tiên dùng image_url (lh3) để tránh lỗi redirect chéo tên miền trên mobile Safari
   const base = image.image_url || image.thumbnail_url;
   if (!base) return { src: "", full: "" };
 
   const canResize = /sz=s\d+/.test(base) || /=s\d+/.test(base) || base.includes("lh3.googleusercontent.com");
-  if (!canResize) return { src: base, full: base };
+  if (!canResize) return { src: base, full: "" };
 
   const mobile = withThumbSize(base, 1200);
   const desktop = withThumbSize(base, 2048);
-  return { src: desktop, srcSet: `${mobile} 1200w, ${desktop} 2048w`, full: withThumbSize(base, 0) };
+  const original = withThumbSize(base, 0);
+  const full = isOriginalPhotoUrl(original, image.drive_file_id) ? original : "";
+  const mismatched = !full && isOriginalPhotoUrl(original);
+  return { src: desktop, srcSet: `${mobile} 1200w, ${desktop} 2048w`, full, mismatched };
 }
 
-// iOS device detection (iPad/iPhone/iPod + iPad Pro desktop mode)
-// Local copy từ lib/gallery-download.ts pattern — chỉ check tại runtime
-// trong handleLongPress, không lưu vào state để tránh hydration mismatch.
+// Remount theo ảnh để một lần tải cũ không thể bật menu lưu cho ảnh vừa vuốt tới.
+function ViewerPhoto({ sources, alt, placeholder, layer, pressed, showNotice }: {
+  sources: ViewerSources;
+  alt: string;
+  placeholder: string;
+  layer: React.RefObject<HTMLDivElement | null>;
+  pressed: boolean;
+  showNotice: boolean;
+}) {
+  const { src, srcSet, full } = sources;
+  const [preview, setPreview] = useState<"loading" | "ready" | "failed">(
+    src && src !== placeholder && src !== full ? "loading" : "failed",
+  );
+  const [original, setOriginal] = useState<"loading" | "ready" | "failed">("loading");
+  const fullImage = useRef<HTMLImageElement>(null);
+  const ready = original === "ready";
+  // Bản xem nhẹ đi trước để không tranh băng thông với bản gốc. Vẫn thử bản
+  // gốc nếu bản xem lỗi. Chính thẻ sẽ nhận nhấn giữ nạp và giải mã ảnh một lần.
+  const loadFull = !!full && preview !== "loading" && original !== "failed";
+  useEffect(() => {
+    const node = fullImage.current;
+    if (!node || !loadFull) return;
+    let cancelled = false;
+    node.onload = async () => {
+      try {
+        await node.decode();
+      } catch {
+        // Safari có thể từ chối decode() dù ảnh đã nạp đủ.
+      }
+      if (!cancelled) setOriginal(node.complete && node.naturalWidth > 0 ? "ready" : "failed");
+    };
+    node.onerror = () => { if (!cancelled) setOriginal("failed"); };
+    node.src = full;
+    return () => {
+      cancelled = true;
+      node.onload = null;
+      node.onerror = null;
+      node.removeAttribute("src");
+    };
+  }, [full, loadFull]);
+
+  const frame = "max-h-[100dvh] w-[100vw] max-w-[100vw] object-contain md:h-[98vh] md:max-h-[98vh] md:w-auto md:max-w-[95vw]";
+  const overlay = "absolute inset-0 h-full w-full object-contain";
+  const feedback = `transition-transform duration-200 ${pressed ? "scale-[0.98]" : ""}`;
+  const rounded = { borderRadius: "var(--radius-lg)" };
+  const fallback = preview === "failed";
+  const failed = original === "failed" || !full;
+
+  return <>
+    <div ref={layer} className="relative" data-photo-layer="">
+      {/* Giữ ảnh lưới cho tới khi có bản xem. Không thay srcSet khi gốc về. */}
+      {preview !== "ready" && !ready && placeholder && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img alt={alt} src={placeholder} className={`${frame} ${feedback}`} style={rounded} />
+      )}
+      {!fallback && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          alt={alt} src={src} srcSet={srcSet} sizes={PREVIEW_SIZES} decoding="async"
+          className={`${preview === "ready" ? frame : overlay} ${feedback}`}
+          style={{ ...rounded, visibility: preview === "ready" ? "visible" : "hidden" }}
+          onLoad={() => setPreview("ready")}
+          onError={() => setPreview("failed")}
+        />
+      )}
+      {loadFull && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          ref={fullImage} alt={alt} decoding="async"
+          className={`${fallback && ready ? frame : overlay} ${feedback}`}
+          data-gallery-original={ready ? "" : undefined}
+          style={{ ...rounded, visibility: ready ? "visible" : "hidden" }}
+        />
+      )}
+    </div>
+
+    {showNotice && !ready && (
+      <div
+        role={failed ? "alert" : "status"}
+        className="pointer-events-none absolute bottom-20 left-1/2 z-30 w-max max-w-[90vw] -translate-x-1/2 rounded-xl px-3 py-2 text-center text-xs font-medium"
+        style={{ background: "var(--gallery-scrim)", color: "var(--gallery-chip)" }}
+      >
+        {failed ? (
+          <>
+            <p>Đây là bản xem trước. {full ? "Chưa tải được ảnh gốc." : "Vui lòng mở lại album để kiểm tra ảnh gốc."}</p>
+            {full && <Button unstyled type="button"
+              className="pointer-events-auto mt-1 min-h-11 px-3 text-sm font-semibold underline underline-offset-4"
+              onTouchStart={event => event.stopPropagation()}
+              onClick={() => setOriginal("loading")}
+            >
+              Thử lại ảnh gốc
+            </Button>}
+          </>
+        ) : "Đang tải ảnh gốc…"}
+      </div>
+    )}
+  </>;
+}
+
 function getStoredClientName(): string {
   if (typeof window === "undefined") return "";
   return localStorage.getItem("mood_client_name")?.trim() || "";
-}
-
-function detectIOS(): boolean {
-  if (typeof navigator === "undefined") return false;
-  return (
-    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
-  );
 }
 
 export default function ImageViewer({
@@ -127,11 +219,11 @@ export default function ImageViewer({
   const [editingName, setEditingName] = useState(() => !getStoredClientName());
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editingImageIdRef = useRef<string | null>(null);
-  const downloadingRef = useRef(false); // khoá chống bấm Tải xuống chồng lượt
 
   const currentIdx = currentIndex;
   const setCurrentIdx = onIndexChange;
   const img = images[currentIdx];
+  const sources = useMemo(() => getPreviewUrls(img), [img]);
   const commentsKey = img?.id ? ["gallery-comments",img.id,accessUrl,accessToken,clientIdentifier] : null;
   const { data: comments = [], mutate: mutateComments } = useSWR<GalleryComment[]>(
     commentsKey,
@@ -141,8 +233,6 @@ export default function ImageViewer({
   const ownComment = comments.find((comment) => comment.is_mine);
   const otherComments = comments.filter((comment) => !comment.is_mine);
 
-  const { src, srcSet, full } = useMemo(() => getPreviewUrls(img), [img]);
-
   // Ảnh chờ = ĐÚNG url ô lưới đang dùng (=s600) → đã nằm trong cache trình duyệt nên vẽ
   // ngay (đo prod: load 0ms, transferSize 0). Trước đây thẻ <img> trống 0,3–2,3s vì bản
   // =s2048 phải tải mới hoàn toàn — khách thấy màn đen rồi ảnh mới bung ra.
@@ -150,73 +240,6 @@ export default function ImageViewer({
     () => (img ? getResponsiveThumbnailUrl(img.thumbnail_url, img.image_url, 600) : ""),
     [img],
   );
-
-  // Nạp nền bản xem rồi mới gắn vào thẻ — đổi src trực tiếp sẽ có khoảnh khắc thẻ rỗng.
-  const [previewState, setPreviewState] = useState<{ key: string; ok: boolean } | null>(null);
-  const previewReady = Boolean(src) && previewState?.key === src && previewState.ok;
-
-  useEffect(() => {
-    if (!src || src === placeholder) return;
-    let cancelled = false;
-    const loader = new window.Image();
-    if (srcSet) {
-      loader.sizes = PREVIEW_SIZES;
-      loader.srcset = srcSet;
-    }
-    loader.onload = () => {
-      if (!cancelled) setPreviewState({ key: src, ok: true });
-    };
-    loader.onerror = () => {
-      if (!cancelled) setPreviewState({ key: src, ok: false });
-    };
-    loader.src = src;
-    return () => {
-      cancelled = true;
-      loader.onload = null;
-      loader.onerror = null;
-      loader.src = ""; // huỷ request khi đổi ảnh nhanh
-      loader.srcset = "";
-    };
-  }, [src, srcSet, placeholder]);
-
-  // Nạp nền bản gốc (=s0) rồi thay vào thẻ <img>, để nhấn-giữ lưu được ảnh gốc.
-  // HOÃN tới khi bản xem đã hiện: đo prod cho thấy bản gốc 19,4 MB chạy SONG SONG với bản
-  // 450 KB ngay từ đầu và giành băng thông của nó — khách 4G lãnh đủ.
-  // State gắn KHÓA theo url gốc (mỗi ảnh 1 url riêng) thay vì reset trong effect —
-  // tránh setState đồng bộ trong effect (react-hooks/set-state-in-effect).
-  const [fullState, setFullState] = useState<{ key: string; ok: boolean } | null>(null);
-  const needsUpgrade = Boolean(full && full !== src);
-  const fullSrc = needsUpgrade && fullState?.key === full && fullState.ok ? full : null;
-  const loadingFull = needsUpgrade && fullState?.key !== full;
-
-  useEffect(() => {
-    if (!full || full === src) return;
-    if (!previewReady) return;
-    let cancelled = false;
-    const loader = new window.Image();
-    loader.src = full;
-    // decode() thay onload: onload = bytes về + parse xong nhưng CHƯA decode bitmap —
-    // swap lúc đó browser phải decode bản gốc ~19MB ngay trên đường paint → chính là
-    // cú "chớp" user thấy. decode() xong bitmap nằm sẵn trong decoded-image cache,
-    // mount layer là paint liền (pattern PhotoSwipe/Immich/Google Photos).
-    loader
-      .decode()
-      .then(() => {
-        if (!cancelled) setFullState({ key: full, ok: true });
-      })
-      .catch(() => {
-        if (cancelled) return;
-        // Safari có thể reject decode() dù ảnh đã tải xong — complete+naturalWidth là nguồn chân lý
-        if (loader.complete && loader.naturalWidth > 0) setFullState({ key: full, ok: true });
-        else setFullState({ key: full, ok: false });
-      });
-    return () => {
-      cancelled = true;
-      // Huỷ hẳn request khi lướt nhanh — bản gốc của ảnh CŨ từng tải tiếp ngầm,
-      // giành băng thông làm ảnh đang xem lâu ready hơn.
-      loader.src = "";
-    };
-  }, [full, src, previewReady]);
 
   // Decode capability from token if not admin
   let clientCapability = "select";
@@ -228,7 +251,10 @@ export default function ImageViewer({
     } catch {}
   }
 
-  const showDownloadButton = Boolean(img?.drive_file_id && (accessToken === "admin" || clientCapability !== "view"));
+  // Khi URL xem trỏ sang tệp khác, cả nút tải lẫn nhấn giữ đều có thể lưu nhầm ảnh.
+  const showDownloadButton = Boolean(
+    img?.drive_file_id && !sources.mismatched && (accessToken === "admin" || clientCapability !== "view"),
+  );
 
   useEffect(() => {
     const galleryScroll=window.scrollY;const prevOverflow = document.body.style.overflow;
@@ -260,17 +286,16 @@ export default function ImageViewer({
     return () => loaders.forEach((l) => { l.src = ""; l.srcset = ""; });
   }, [currentIdx, images]);
 
-  // Long-press ≥500ms không di chuyển → trigger download.
-  // iOS Safari TỰ hiện contextmenu "Lưu ảnh" sau ~500ms giữ tay, nên ở đây ta
-  // skip hoàn toàn (return early) để không override native UX. Non-iOS giữ nguyên.
-  const handleLongPress = useCallback(() => {
-    // Guard TRƯỚC: nếu không được phép download (vd capability="view") thì return luôn,
-    // kể cả trên iOS — không cho native "Lưu ảnh" lộ ra khi user không có quyền.
+  const downloadPhoto = useCallback(() => {
     if (!showDownloadButton || !img) return;
-    // iOS (Safari lẫn in-app WebView): nhường menu nhấn-giữ native của trình duyệt —
-    // callout đã LUÔN bật (xem style img). Root cause lịch sử: không phải WebView thiếu
-    // menu, mà là WebkitTouchCallout:"none" theo showDownloadButton tắt nó với view-token.
-    // KHÔNG chen share-sheet/toast vào gesture native (bài học 21/07).
+    void downloadSingleImage(accessToken, img.id, img.file_name || "photo.jpg", {
+      driveFileId: img.drive_file_id,
+    });
+  }, [showDownloadButton, img, accessToken]);
+
+  const handleLongPress = useCallback(() => {
+    if (!showDownloadButton || !img) return;
+    // iOS dùng menu gốc trên chính ảnh đã nạp, không mở thêm lượt tải.
     const platform = detectPlatform();
     if (platform === "ios-safari" || platform === "ios-webview") return;
     // Visual feedback: scale 0.98 ngay, reset sau 300ms
@@ -284,9 +309,8 @@ export default function ImageViewer({
         // ignore: vibration API có thể throw trên một số trình duyệt
       }
     }
-    // Fire download (không await để không block UI)
-    void downloadSingleImage(accessToken, img.id, img.file_name || "photo.jpg");
-  }, [showDownloadButton, img, accessToken]);
+    downloadPhoto();
+  }, [showDownloadButton, img, downloadPhoto]);
 
   const {layer,hidden,zoomed,reset,handlers}=usePhotoGestures(img?.id,
     guide || noteOpen || !!passwordOpen, delta=>{
@@ -435,55 +459,9 @@ export default function ImageViewer({
 
   if (!img) return null;
 
-  const downloadFileName = img.file_name || "photo.jpg";
-
-  const handleDownload = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleDownload = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
-    if (!showDownloadButton) return;
-    // Khoá chống bấm chồng lượt: ảnh gốc ~8-20MB tải lâu, user bấm thêm sẽ spawn
-    // nhiều lượt download song song (vụ 3 toast chồng nhau 09/08 — DSC_0067).
-    if (downloadingRef.current) {
-      toast.info("Đang tải ảnh, chờ chút nhé…", { duration: 2500 });
-      return;
-    }
-    downloadingRef.current = true;
-    try {
-
-    if (detectIOS()) {
-      // In-app browser (Messenger/Zalo/FB...) chặn window.open → nút tải chết câm.
-      // Không có cách tải trực tiếp trong WebView đó — hướng dẫn thoát ra Safari.
-      if (detectPlatform() === "ios-webview") {
-        toast.info("Trình duyệt trong ứng dụng không lưu được ảnh. Bấm nút ⋯ (góc màn hình) → 'Mở bằng trình duyệt' rồi tải nhé.", { duration: 6000 });
-        return;
-      }
-      const tab = window.open("", "_blank");
-      if (!tab) {
-        // Popup bị chặn (kể cả Safari thật khi user bật chặn popup)
-        toast.info("Trình duyệt chặn mở tab ảnh. Cho phép popup cho trang này rồi thử lại nhé.", { duration: 6000 });
-        return;
-      }
-      try {
-        const response = await fetch(`/api/gallery-download/${accessToken}/${img.id}`);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-        const data = await response.json();
-        if (data.url) {
-          tab.location.href = data.url;
-        } else {
-          tab.close();
-        }
-      } catch (error) {
-        console.error("[image-viewer][ios-download] Error:", error);
-        tab?.close();
-      }
-      return;
-    }
-
-    // Dùng downloadSingleImage lib: blob + retry + iOS Safari support (xem lib/gallery-download.ts).
-    await downloadSingleImage(accessToken, img.id, downloadFileName);
-    } finally {
-      downloadingRef.current = false;
-    }
+    downloadPhoto();
   };
 
   const isViewOnly = mode === "view";
@@ -647,67 +625,15 @@ export default function ImageViewer({
           bản chừa dải trước đó làm ảnh dọc trên phone kẹp giữa 2 dải đen, chip rơi
           ra ngoài ảnh: ngược mẫu, user bắt lỗi 09/08). */}
       <div className="relative" onClick={(e) => e.stopPropagation()}>
-      <div ref={layer} className="relative" data-photo-layer="">
-      {/* Layer PREVIEW — không bao giờ nhận fullSrc nữa. Bản cũ swap src+gỡ srcSet/sizes
-          trên cùng thẻ khi bản gốc về → browser re-select ảnh 2-3 lần, WebKit vẽ frame
-          rỗng = cú "chớp". Giờ preview nằm yên, bản gốc mount thành layer riêng đè lên. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        key={img.id}
-        src={previewReady ? src : placeholder}
-        srcSet={previewReady ? srcSet : undefined}
-        sizes={previewReady ? PREVIEW_SIZES : undefined}
-        alt={img.file_name || "Photo"}
-        // md:h-[...]: desktop lấy chiều cao theo khung chứ không theo kích thước nội tại.
-        // Không có nó, ảnh chờ (=s600) hiện nhỏ rồi NỞ ra khi bản xem vào. Mobile giữ nguyên:
-        // đã khoá w-[100vw] nên hai bản cùng bề ngang, không nhảy.
-        // Full-bleed theo mẫu albumse: mobile hết cỡ theo màn, desktop 98vh sát mép.
-        className={`max-h-[100dvh] w-[100vw] max-w-[100vw] object-contain md:h-[98vh] md:max-h-[98vh] md:w-auto md:max-w-[95vw] transition-transform duration-200 ${longPressActive ? "scale-[0.98]" : ""}`}
-        style={{
-          borderRadius: "var(--radius-lg)",
-          // LUÔN bật menu nhấn-giữ native (Safari + WebView Messenger/Zalo đều tôn trọng
-          // thuộc tính này). Điều kiện cũ theo showDownloadButton (17120c6) đã TẮT nhấn giữ
-          // cho khách view-token từ khi album có mật khẩu (dc9b1d9) — sai nghiệp vụ ADR-008:
-          // "xem thì vẫn được, chỉ cần pass khi bấm CHỌN"; lưu bản hiển thị là hành vi XEM.
-          WebkitTouchCallout: "default",
-        }}
-        decoding="async"
-        onClick={(e) => e.stopPropagation()}
+      <ViewerPhoto
+        key={`${img.id}:${img.drive_file_id}:${img.image_url}:${img.thumbnail_url}`}
+        sources={sources}
+        alt={img.file_name || "Ảnh"}
+        placeholder={placeholder}
+        layer={layer}
+        pressed={longPressActive}
+        showNotice={!noteOpen && !guide && !passwordOpen}
       />
-
-      {/* Layer BẢN GỐC — chỉ mount SAU khi loader decode() xong (bitmap sẵn trong cache
-          decode → paint tức thì, decoding="sync" an toàn). Cùng geometry với preview
-          (absolute inset-0 + object-contain) nên thay thế không dịch chuyển pixel.
-          Phải nhận đủ touch handler + WebkitTouchCallout: nhấn-giữ iOS lưu bytes của
-          THẺ TRÊN CÙNG — đây chính là đường "lưu ảnh gốc" (ADR-008). */}
-      {fullSrc && (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img
-          key={`full-${img.id}`}
-          src={fullSrc}
-          alt={img.file_name || "Photo"}
-          decoding="sync"
-          className={`absolute inset-0 h-full w-full object-contain transition-transform duration-200 ${longPressActive ? "scale-[0.98]" : ""}`}
-          style={{ borderRadius: "var(--radius-lg)", WebkitTouchCallout: "default" }}
-          onClick={(e) => e.stopPropagation()}
-        />
-      )}
-
-      </div>
-      {/* Nhấn giữ chỉ lưu được ảnh gốc SAU khi bản gốc nạp xong — báo cho khách biết
-          để không lưu nhầm bản nhẹ rồi tưởng ảnh mờ. */}
-      {!hidden && loadingFull && showDownloadButton && (
-        <div
-          className="pointer-events-none absolute bottom-20 left-1/2 z-30 -translate-x-1/2 px-3 py-1.5 text-xs font-medium"
-          style={{
-            background: "var(--gallery-scrim)",
-            color: "var(--gallery-chip)",
-            borderRadius: "9999px",
-          }}
-        >
-          Đang tải ảnh gốc…
-        </div>
-      )}
 
       {noteOpen && onSaveNote && !isViewOnly && (
         <div
