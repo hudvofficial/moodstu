@@ -145,6 +145,12 @@ body:has(#mood-client [data-photo-layer]) [data-sonner-toast][data-y-position="b
   bottom: auto;
   --lift: 1;
 }
+/* Màn ngang thấp dùng thông báo góc trên. Chừa chỗ cho nút đóng và chuyển ảnh. */
+@media (orientation: landscape) and (max-height: 30rem) {
+  body:has(#mood-client [data-photo-layer]) [data-sonner-toaster][data-y-position="top"] {
+    margin-right: calc(var(--icon-container-sm) + .75rem + env(safe-area-inset-right));
+  }
+}
 #mood-client [data-client-review=receipt] header h2{max-width:240px;text-wrap:balance}
 #mood-client .client-note textarea{overflow-y:auto}
 @media(max-width:355px){#mood-client .client-bar .btn{padding:0 10px;font-size:12px}#mood-client .client-bar .client-meter{display:none}}

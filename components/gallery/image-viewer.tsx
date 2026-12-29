@@ -114,7 +114,7 @@ function ViewerPhoto({ sources, alt, placeholder, layer, pressed, showNotice }: 
     };
   }, [full, loadFull]);
 
-  const frame = "max-h-[100dvh] w-[100vw] max-w-[100vw] object-contain md:h-[98vh] md:max-h-[98vh] md:w-auto md:max-w-[95vw]";
+  const frame = "max-h-[100dvh] w-[100vw] max-w-[100vw] object-contain md:h-[98dvh] md:max-h-[98dvh] md:w-auto md:max-w-[95vw]";
   const overlay = "absolute inset-0 h-full w-full object-contain";
   const feedback = `transition-transform duration-200 ${pressed ? "scale-[0.98]" : ""}`;
   const rounded = { borderRadius: "var(--radius-lg)" };
@@ -731,7 +731,7 @@ export default function ImageViewer({
         style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div ref={bar} className="flex items-center justify-center gap-2.5 [&>button]:relative [&>button]:after:absolute [&>button]:after:-inset-[3px] [&>button]:after:rounded-full">
+        <div ref={bar} className="flex items-center justify-center gap-2.5 [&>button]:relative [&>button]:shrink-0 [&>button]:after:absolute [&>button]:after:-inset-[3px] [&>button]:after:rounded-full">
             {!isViewOnly && (
               <>
                 {/* CircleCheck — chọn ảnh (is_selected) */}
