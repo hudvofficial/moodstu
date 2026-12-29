@@ -142,7 +142,8 @@ async function bundle(dir) {
   const files=['app/gallery/layout.tsx','app/gallery/[accessUrl]/page.tsx','components/ui/toaster-wrapper.tsx','components/ui/button.tsx','components/ui/tabs-filter.tsx',
     ...['components/gallery','components/contracts/gallery'].flatMap(d=>fs.readdirSync(path.join(root,d))
       .filter(f=>f.endsWith('.tsx')).map(f=>d+'/'+f))];
-  return {script:path.join(dir,'app.js'),css:compiler.build(files.map(read).join(' ').split(/[\s"'<>`]+/))};
+  // Keep combinators inside Tailwind variants such as [&>button]:shrink-0.
+  return {script:path.join(dir,'app.js'),css:compiler.build(files.map(read).join(' ').split(/[\s"'`]+/))};
 }
 
 function observe(guest){
@@ -971,7 +972,8 @@ async function checkDownloadAccess(d,phase,control=d.button){
       const r=el.getBoundingClientRect();
       return !notice.contains(el)&&r.width&&r.height&&overlaps(r);
     }).map(el=>el.getAttribute('aria-label')||el.textContent);
-    return {button:rect(box),notice:rect(area),covered,
+    return {button:rect(box),notice:rect(area),covered,viewport:[innerWidth,innerHeight],
+      intact:box.width>=37&&box.height>=37&&box.left>=0&&box.right<=innerWidth+1&&box.top>=0&&box.bottom<=innerHeight+1,
       reachable:[[.5,.5],[.25,.25],[.75,.75]].every(([x,y])=>hit(x,y)),
       visible:area.top>=0&&area.left>=-1&&area.bottom<=innerHeight+1&&area.right<=innerWidth+1,
       text:notice.innerText};
@@ -979,7 +981,7 @@ async function checkDownloadAccess(d,phase,control=d.button){
   d.report[phase]=result;
   await d.snap(d.report.name+'-'+phase);
   assert(result.text.length&&result.visible,'notice must be visible '+JSON.stringify(result));
-  assert(!result.covered.length&&result.reachable,'download controls covered during '+phase+' '+JSON.stringify(result));
+  assert(result.intact&&!result.covered.length&&result.reachable,'download controls covered during '+phase+' '+JSON.stringify(result));
 }
 
 async function stubNoticeTab(d){
@@ -1029,6 +1031,20 @@ async function noticeRetry(d){
   assert.deepEqual(lookups(d).map(r=>r.status),[404,200]);
 }
 
+async function rotateDuringDownload(d){
+  await stubNoticeTab(d);
+  await d.open();await d.ready();await d.button.tap();
+  await d.p.locator('[data-sonner-toast][data-type="loading"]').first().waitFor();
+  // Chrome on the Android emulator exposes 840 × 308 with the address bar visible.
+  await d.p.setViewportSize({width:840,height:308});
+  await checkDownloadAccess(d,'loading');
+  await d.button.tap();
+  d.releaseLookup();
+  await checkDownloadAccess(d,'error');
+  assert.deepEqual(lookups(d).map(r=>r.status),[403]);
+  assert.equal(d.saved.length,0);
+}
+
 async function originalNotice(d){
   await d.open();
   const phase=d.report.name==='notice-original-slow'?'status':'alert';
@@ -1054,6 +1070,9 @@ async function cases(chrome,apple,files){
   await native({...refused,name:'notice-selection-small',cap:'select',selected:true,width:320,height:568},selectionNotice);
   await android({name:'notice-retry',lookupStatuses:[404],width:412,height:760},noticeRetry);
   await native({name:'notice-retry-ios',lookupStatuses:[404],width:375,height:667},noticeRetry);
+  const rotate={...refused,cap:'select',width:412,height:760};
+  await android({...rotate,name:'notice-rotate-android'},rotateDuringDownload);
+  await native({...rotate,name:'notice-rotate-iphone'},rotateDuringDownload);
   const inset={ios:true,width:390,height:844,homeIndicator:34};
   await android({...inset,name:'notice-original-slow',fullDelay:3200},originalNotice);
   await android({...inset,name:'notice-original-failed',failFull:true},originalNotice);
