@@ -127,7 +127,24 @@
 }
 
 #mood-client:has(.client-note) [data-sonner-toaster]{visibility:hidden}
-#mood-client:has([role=dialog]:not(dialog)) [data-sonner-toaster]{bottom:calc(18px + env(safe-area-inset-bottom))!important}
+/* Khi các nút chọn ảnh xuống hàng, chừa thêm một hàng nút và khoảng cách. */
+body:has(#mood-client .client-bar[data-empty="false"]):not(:has(#mood-client [data-photo-layer])) [data-sonner-toaster][data-y-position="bottom"] {
+  margin-bottom: calc(44px + .5rem);
+}
+
+/* Sonner được gắn ngoài Gallery. Khi xem ảnh, đặt thông báo di động
+   dưới tiêu đề vì hàng nút phía dưới di chuyển theo kích thước ảnh. */
+body:has(#mood-client [data-photo-layer]) [data-sonner-toaster][data-y-position="bottom"] {
+  top: calc(env(safe-area-inset-top) + var(--space-base) + var(--icon-container-sm) + .75rem);
+  height: 0; /* Khung chứa rỗng không được chặn cử chỉ trên ảnh. */
+  width: 100%;
+  transform: none;
+}
+body:has(#mood-client [data-photo-layer]) [data-sonner-toast][data-y-position="bottom"] {
+  top: 0;
+  bottom: auto;
+  --lift: 1;
+}
 #mood-client [data-client-review=receipt] header h2{max-width:240px;text-wrap:balance}
 #mood-client .client-note textarea{overflow-y:auto}
 @media(max-width:355px){#mood-client .client-bar .btn{padding:0 10px;font-size:12px}#mood-client .client-bar .client-meter{display:none}}

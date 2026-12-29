@@ -315,6 +315,7 @@ async function openGuest(browser,files,options,run){
   const button=p.getByRole('button',{name:'Tải xuống',exact:true});
   const cx=Math.floor(width/2),cy=Math.floor(height/2);
   const cdp=embedded?null:await context.newCDPSession(p);
+  if(options.homeIndicator)await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{bottom:options.homeIndicator}});
   const touch=async(type,...points)=>{
     if(cdp)return cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({id,x,y}))});
     // Playwright WebKit on Windows has no native iOS touch-and-hold. Replay the
@@ -953,10 +954,109 @@ async function scrollAlbum(chrome,files){
   }finally{for(const key of keys)jpg.delete(key);}
 }
 
+// A visually clear icon can still have an invisible overlay intercepting taps.
+async function checkDownloadAccess(d,phase,control=d.button){
+  const inline=phase==='status'||phase==='alert';
+  const selector=inline?'[data-photo-layer] + [role="'+phase+'"]':'[data-sonner-toast][data-type="'+phase+'"]';
+  await d.p.locator(selector).first().waitFor();
+  if(!inline)await d.p.waitForTimeout(480); // Sonner's enter/update transition lasts 400 ms.
+  const result=await control.evaluate((button,noticeSelector)=>{
+    const notice=document.querySelector(noticeSelector);
+    const box=button.getBoundingClientRect(),area=notice.getBoundingClientRect();
+    const rect=r=>[r.left,r.top,r.right,r.bottom].map(Math.round);
+    const overlaps=r=>area.left<r.right&&area.right>r.left&&area.top<r.bottom&&area.bottom>r.top;
+    const hit=(x,y)=>button.contains(document.elementFromPoint(box.left+box.width*x,box.top+box.height*y));
+    const toolbar=button.closest('[role="dialog"],.client-bar');
+    const covered=[...toolbar.querySelectorAll('button')].filter(el=>{
+      const r=el.getBoundingClientRect();
+      return !notice.contains(el)&&r.width&&r.height&&overlaps(r);
+    }).map(el=>el.getAttribute('aria-label')||el.textContent);
+    return {button:rect(box),notice:rect(area),covered,
+      reachable:[[.5,.5],[.25,.25],[.75,.75]].every(([x,y])=>hit(x,y)),
+      visible:area.top>=0&&area.left>=-1&&area.bottom<=innerHeight+1&&area.right<=innerWidth+1,
+      text:notice.innerText};
+  },selector);
+  d.report[phase]=result;
+  await d.snap(d.report.name+'-'+phase);
+  assert(result.text.length&&result.visible,'notice must be visible '+JSON.stringify(result));
+  assert(!result.covered.length&&result.reachable,'download controls covered during '+phase+' '+JSON.stringify(result));
+}
+
+async function stubNoticeTab(d){
+  if(d.report.engine==='webkit')await d.p.evaluate(()=>{
+    window.open=()=>window.noticeTab={closed:false,location:{},close(){this.closed=true;}};
+  });
+}
+
+async function noticeAccess(d){
+  const desktop=d.report.input==='mouse';
+  await stubNoticeTab(d);
+  await d.open();await d.ready();
+  const press=()=>desktop?d.button.click():d.button.tap();
+  await press();
+  await checkDownloadAccess(d,'loading');
+  await press();
+  d.releaseLookup();
+  await checkDownloadAccess(d,'error');
+  assert.match(d.report.error.text,/thanh toán hợp đồng/);
+  assert.deepEqual(lookups(d).map(r=>r.status),[402]);
+  assert.equal(d.saved.length,0);
+}
+
+async function selectionNotice(d){
+  await stubNoticeTab(d);
+  const button=d.p.locator('.client-bar button').filter({hasText:/Tải 1 ảnh|Đang tải/});
+  await button.tap();
+  await checkDownloadAccess(d,'loading',button);
+  d.releaseLookup();
+  await checkDownloadAccess(d,'error',button);
+  assert.deepEqual(lookups(d).map(r=>r.status),[403]);
+}
+
+async function noticeRetry(d){
+  await stubNoticeTab(d);
+  await d.open();await d.ready();
+  await d.button.tap();
+  await checkDownloadAccess(d,'error');
+  await d.button.tap(); // A new request after a failure, while the message is still visible.
+  if(d.report.engine==='webkit'){
+    await checkDownloadAccess(d,'info');
+    assert((await d.p.evaluate(()=>window.noticeTab.location.href)).endsWith('Test-01=s0'));
+  }else{
+    await checkDownloadAccess(d,'success');
+    await waitDownloads(d,1);
+  }
+  assert.deepEqual(lookups(d).map(r=>r.status),[404,200]);
+}
+
+async function originalNotice(d){
+  await d.open();
+  const phase=d.report.name==='notice-original-slow'?'status':'alert';
+  await checkDownloadAccess(d,phase);
+  assert(d.report[phase].notice[3]<d.report[phase].button[1],'inline status must leave space above the download control');
+  assert.match(d.report[phase].text,phase==='status'?/Đang tải ảnh gốc/:/Thử lại ảnh gốc/);
+}
+
 async function cases(chrome,apple,files){
   await scrollAlbum(chrome,files);
   const android=(options,run)=>openGuest(chrome,files,options,run);
   const native=(options,run=nativeBranch)=>openGuest(apple,files,{...options,ios:true},run);
+  const refused={holdLookup:true,unlocked:false};
+  await android({...refused,name:'notice-android',width:412,height:760},noticeAccess);
+  await native({...refused,name:'notice-iphone',width:390,height:844},noticeAccess);
+  await native({...refused,name:'notice-small',width:320,height:568},noticeAccess);
+  await android({...refused,name:'notice-landscape',width:667,height:375},noticeAccess);
+  await native({...refused,name:'notice-wide',width:844,height:390},noticeAccess);
+  await android({...refused,name:'notice-tablet',width:768,height:1024},noticeAccess);
+  await android({...refused,name:'notice-1023',width:1023,height:768},noticeAccess);
+  await android({...refused,name:'notice-desktop',desktop:true,width:1440,height:900},noticeAccess);
+  await android({...refused,name:'notice-selection',cap:'select',selected:true,width:360,height:740},selectionNotice);
+  await native({...refused,name:'notice-selection-small',cap:'select',selected:true,width:320,height:568},selectionNotice);
+  await android({name:'notice-retry',lookupStatuses:[404],width:412,height:760},noticeRetry);
+  await native({name:'notice-retry-ios',lookupStatuses:[404],width:375,height:667},noticeRetry);
+  const inset={ios:true,width:390,height:844,homeIndicator:34};
+  await android({...inset,name:'notice-original-slow',fullDelay:3200},originalNotice);
+  await android({...inset,name:'notice-original-failed',failFull:true},originalNotice);
   await android({name:'android'},regular);
   await android({name:'android-landscape',width:844,height:390},regular);
   await android({name:'android-unsized',unsized:true},regular);
