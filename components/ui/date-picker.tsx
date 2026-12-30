@@ -8,6 +8,7 @@ import {
   useMemo,
 } from "react";
 import { createPortal } from "react-dom";
+import { AnchoredPanel } from "@/components/ui/anchored-panel";
 import { ChevronLeft, ChevronRight, Calendar } from "lucide-react";
 
 import {
@@ -63,7 +64,6 @@ export default function DatePicker({
   disabled = false,
   testId,
 }: DatePickerProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   // HYDRATION FIX: Always start with `true` (server default) to match SSR.
   const [isNarrow, setIsNarrow] = useState(true);
@@ -82,10 +82,6 @@ export default function DatePicker({
   const [viewMode, setViewMode] = useState<"day" | "month" | "year">("day");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const yearsContainerRef = useRef<HTMLDivElement>(null);
-  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number }>({
-    top: 0,
-    left: 0,
-  });
 
   // ─── Derived state ────────────────────────────────────────
   const selectedDate = useMemo(() => parseDateValue(value), [value]);
@@ -97,74 +93,6 @@ export default function DatePicker({
       if (el) el.scrollIntoView({ block: "center", behavior: "auto" });
     }
   }, [viewMode, viewDate]);
-
-  // ─── Popover position ─────────────────────────────────────
-  useEffect(() => {
-    if (!isOpen || !triggerRef.current) return;
-
-    const updatePosition = () => {
-      if (!triggerRef.current) return;
-      const rect = triggerRef.current.getBoundingClientRect();
-      const calendarWidth = compact ? 224 : 352;
-      const calendarHeight = 340;
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
-
-      let left = rect.left;
-      if (left + calendarWidth > viewportWidth - 16) {
-        left = rect.right - calendarWidth;
-      }
-
-      let top = rect.bottom + 8;
-      if (top + calendarHeight > viewportHeight - 16) {
-        top = rect.top - calendarHeight - 8;
-      }
-
-      setPopoverPos({
-        top,
-        left: Math.max(8, left),
-      });
-    };
-
-    updatePosition();
-    window.addEventListener("scroll", updatePosition, true);
-    window.addEventListener("resize", updatePosition);
-    return () => {
-      window.removeEventListener("scroll", updatePosition, true);
-      window.removeEventListener("resize", updatePosition);
-    };
-  }, [isOpen, compact]);
-
-  // ─── Desktop: Click outside to close ──────────────────────
-  useEffect(() => {
-    if (!isDesktop || !isOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        const portalEl = document.getElementById("datepicker-portal");
-        if (portalEl && portalEl.contains(e.target as Node)) return;
-        setIsOpen(false);
-        setViewMode("day");
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [isDesktop, isOpen]);
-
-  // ─── Desktop: ESC to close ────────────────────────────────
-  useEffect(() => {
-    if (!isDesktop || !isOpen) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsOpen(false);
-        setViewMode("day");
-      }
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [isDesktop, isOpen]);
 
   // ─── Close when another modal requests it ─────────────────
   useEffect(() => {
@@ -233,12 +161,12 @@ export default function DatePicker({
   // ─── Shared Calendar Panel ────────────────────────────────
   const calendarPanel = (
     <div
-      className={`border border-border bg-bg-card ${
+      className={`max-w-full border border-border bg-bg-card ${
         !isDesktop
           ? "w-full rounded-md p-3"
           : compact
-            ? "w-56 rounded-md p-2.5 shadow-float"
-            : "w-[22rem] rounded-md p-3 shadow-float"
+            ? "w-56 rounded-md p-2.5"
+            : "w-[22rem] rounded-md p-3"
       }`}
     >
       {/* Header */}
@@ -406,7 +334,7 @@ export default function DatePicker({
 
   // ─── Render ────────────────────────────────────────────────
   return (
-    <div className={className} ref={containerRef}>
+    <div className={className}>
       {label && (
         <label className="label-base">
           {label} {required && <span className="text-error">*</span>}
@@ -434,23 +362,17 @@ export default function DatePicker({
         </button>
 
         {/* ─── DESKTOP: Portal Popover ─── */}
-        {isDesktop &&
-          isOpen &&
-          createPortal(
-            <div
-              id="datepicker-portal"
-              className="animate-popover-in"
-              style={{
-                position: "fixed",
-                top: popoverPos.top,
-                left: popoverPos.left,
-                zIndex: "var(--z-dropdown)",
-              }}
-            >
-              {calendarPanel}
-            </div>,
-            document.body,
-          )}
+        {isDesktop && isOpen && (
+          <AnchoredPanel
+            anchor={triggerRef}
+            fitContent
+            id="datepicker-portal"
+            className="w-max rounded-md shadow-float animate-popover-in"
+            onDismiss={() => { setIsOpen(false); setViewMode("day"); }}
+          >
+            {calendarPanel}
+          </AnchoredPanel>
+        )}
       </div>
 
       {/* ─── MOBILE: Bottom Sheet ─── */}
@@ -470,7 +392,7 @@ export default function DatePicker({
               className="fixed bottom-0 left-0 right-0 animate-slide-up"
               style={{ zIndex: "var(--z-dropdown)" }}
             >
-              <div className="bg-bg-card rounded-t-lg shadow-float pb-[env(safe-area-inset-bottom)] max-h-[85vh] overflow-hidden">
+              <div className="bg-bg-card rounded-t-lg shadow-float pb-[env(safe-area-inset-bottom)] max-h-[85dvh] overflow-y-auto overscroll-contain">
                 <div className="flex justify-center pt-2.5 pb-1">
                   <div className="w-10 h-1 bg-border opacity-60 rounded-full" />
                 </div>

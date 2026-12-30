@@ -275,7 +275,7 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
     >
       {/* Top bar */}
       <div
-        className="absolute inset-x-0 top-0 z-20 bg-linear-to-b from-black/70 to-transparent"
+        className="absolute inset-x-0 top-0 z-30 bg-linear-to-b from-black/70 to-transparent"
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -351,7 +351,7 @@ export default function GalleryLightbox({ images, initialIdx, onClose, galleryId
                 className="grid size-11 cursor-pointer list-none place-items-center rounded-full hover:bg-white/15 [&::-webkit-details-marker]:hidden">
                 <MoreHorizontal size={19} />
               </summary>
-              <div className="absolute right-0 top-full mt-1 w-48 rounded-xl bg-elevated p-1 text-sm text-text-primary shadow-xl">
+              <div className="absolute right-0 top-full mt-1 max-h-[calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-48 overflow-y-auto overscroll-contain rounded-xl bg-elevated p-1 text-sm text-text-primary shadow-xl">
                 {[0, 1, 2].map(n => (
                   <Button unstyled key={n} className="block min-h-11 w-full rounded-lg px-3 text-left hover:bg-black/5"
                     onClick={() => {

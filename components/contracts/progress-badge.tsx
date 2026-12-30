@@ -13,7 +13,8 @@
  * - Hover tooltip: grouped by Tiền kỳ / Sản xuất / Hậu kỳ
  */
 
-import { useRef, useState, useEffect } from "react";
+import { AnchoredPanel } from "@/components/ui/anchored-panel";
+import { useContractHint } from "./use-contract-hint";
 import { CheckCircle, AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { isDone, IN_PROGRESS_STATUS, CANCELLED_STATUS } from "@/constants/work-statuses";
@@ -102,20 +103,7 @@ export default function ProgressBadge({ tasks = [] }: { tasks: WorkProgressTask[
           : "text-warning"
     : "";
 
-  // Auto-flip tooltip: show above if near bottom of viewport
-  const badgeRef = useRef<HTMLDivElement>(null);
-  const [flipUp, setFlipUp] = useState(false);
-
-  useEffect(() => {
-    const el = badgeRef.current;
-    if (!el) return;
-    const handleMouseEnter = () => {
-      const rect = el.getBoundingClientRect();
-      setFlipUp(rect.bottom + 280 > window.innerHeight);
-    };
-    el.addEventListener("mouseenter", handleMouseEnter);
-    return () => el.removeEventListener("mouseenter", handleMouseEnter);
-  }, []);
+  const { isOpen, triggerProps, panelProps } = useContractHint();
 
   // No tasks
   if (!progress) {
@@ -127,7 +115,7 @@ export default function ProgressBadge({ tasks = [] }: { tasks: WorkProgressTask[
   }
 
   return (
-    <div ref={badgeRef} className="relative group/tooltip inline-block w-full">
+    <div {...triggerProps} aria-label="Tiến độ công việc" className="inline-block w-full">
       {/* Main Badge */}
       <div
         className={`flex flex-col gap-1 px-2 py-1.5 rounded-md min-w-30 cursor-help transition-all ${
@@ -171,68 +159,54 @@ export default function ProgressBadge({ tasks = [] }: { tasks: WorkProgressTask[
         </div>
       </div>
 
-      {/* Hover Tooltip — auto-flip */}
-      {/* PHẢI ẩn bằng `hidden` (display:none), KHÔNG dùng invisible/opacity-0: tooltip ẩn
-          kiểu invisible vẫn nằm trong layout → tooltip của các dòng cuối thò xuống dưới đáy
-          <table>, cộng ~120px vào scrollHeight của vùng cuộn → bảng cuộn tới đáy còn hở
-          một khoảng trắng. Đổi lại là mất fade 200ms (tooltip hiện tức thì). */}
-      <div className={`absolute left-1/2 -translate-x-1/2 w-56 bg-bg-card rounded-lg shadow-xl hidden group-hover/tooltip:block z-50 p-3 text-left ${
-        flipUp ? "bottom-full mb-2" : "top-full mt-2"
-      }`}>
-        <div className="space-y-3">
-          {Object.entries(groups).map(
-            ([groupName, groupTasks]) =>
-              groupTasks.length > 0 && (
-                <div key={groupName}>
-                  <div className="text-overline text-primary/60 mb-1.5 flex items-center gap-2">
-                    <span>{groupName}</span>
-                    <span className="h-px flex-1 bg-primary/10" />
+      {isOpen && (
+        <AnchoredPanel {...panelProps} className="w-56 bg-bg-card rounded-lg shadow-xl p-3 text-left">
+          <div className="space-y-3">
+            {Object.entries(groups).map(
+              ([groupName, groupTasks]) =>
+                groupTasks.length > 0 && (
+                  <div key={groupName}>
+                    <div className="text-overline text-primary/60 mb-1.5 flex items-center gap-2">
+                      <span>{groupName}</span>
+                      <span className="h-px flex-1 bg-primary/10" />
+                    </div>
+                    <ul className="space-y-1.5">
+                      {groupTasks.map((t) => {
+                        const taskDone = isDone(t.status);
+                        const isOverdue = t.deadline && new Date(t.deadline) < new Date() && !taskDone;
+                        return (
+                          <li key={t.id} className="flex items-center justify-between text-xs">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                  taskDone ? "bg-success" : isOverdue ? "bg-error animate-pulse" : "bg-info"
+                                }`}
+                              />
+                              <span className={`truncate ${taskDone ? "text-text-muted line-through" : "text-text-main"}`}>
+                                {getWorkTypeLabel(t.work_type as WorkType)}
+                              </span>
+                            </div>
+                            <Badge
+                              variant={
+                                taskDone
+                                  ? "success"
+                                  : t.status === IN_PROGRESS_STATUS
+                                    ? "info"
+                                    : "warning"
+                              }
+                            >
+                              {getTaskStatusLabel(t.status as TaskStatus)}
+                            </Badge>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </div>
-                  <ul className="space-y-1.5">
-                    {groupTasks.map((t) => {
-                      const taskDone = isDone(t.status);
-                      const isOverdue = t.deadline && new Date(t.deadline) < new Date() && !taskDone;
-                      return (
-                        <li key={t.id} className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                taskDone ? "bg-success" : isOverdue ? "bg-error animate-pulse" : "bg-info"
-                              }`}
-                            />
-                            <span className={`truncate ${taskDone ? "text-text-muted line-through" : "text-text-main"}`}>
-                              {getWorkTypeLabel(t.work_type as WorkType)}
-                            </span>
-                          </div>
-                          <Badge
-                            variant={
-                              taskDone
-                                ? "success"
-                                : t.status === IN_PROGRESS_STATUS
-                                  ? "info"
-                                  : "warning"
-                            }
-                          >
-                            {getTaskStatusLabel(t.status as TaskStatus)}
-                          </Badge>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ),
-          )}
-
-          {tasks.length === 0 && (
-            <p className="text-center py-3 text-xs text-text-muted italic">
-              Chưa có kế hoạch làm việc
-            </p>
-          )}
-        </div>
-        <div className={`absolute left-1/2 -translate-x-1/2 w-3 h-3 bg-bg-card rotate-45 shadow-tooltip-arrow ${
-          flipUp ? "-bottom-1.5" : "-top-1.5"
-        }`} />
-      </div>
+                ),
+            )}
+          </div>
+        </AnchoredPanel>
+      )}
     </div>
   );
 }

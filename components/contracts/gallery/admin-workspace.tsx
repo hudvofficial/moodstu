@@ -74,7 +74,7 @@ export function AdminWorkspace({desktopTools,mobileTools,...props}:Props&{deskto
    <Button unstyled className={tool} title="Chọn nhiều ảnh" aria-pressed={bulk} onClick={()=>bulk?exit():mode(true)}><CheckCheck size={18}/></Button>
    <div className="relative" data-display-options="">
     <Button unstyled className={tool} title="Hiển thị" aria-expanded={settings} onClick={()=>showSettings(!settings)}><SlidersHorizontal size={17}/></Button>
-    {settings&&<div className="absolute right-0 top-full z-40 mt-1 w-48 rounded-xl border border-border bg-bg-card p-2 text-sm shadow-lg lg:left-auto lg:right-0">
+    {settings&&<div className="mood-gallery-menu absolute right-0 top-full z-40 mt-1 w-48 rounded-xl border border-border bg-bg-card p-2 text-sm shadow-lg lg:left-auto lg:right-0">
       <Button unstyled className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 hover:bg-bg-hover" aria-pressed={night} onClick={()=>{theme(!night);showSettings(false)}}>{night?<Sun size={16}/>:<Moon size={16}/>}{night?"Nền sáng":"Nền tối"}</Button>
       <Button unstyled className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 hover:bg-bg-hover" onClick={()=>{expand(true);showSettings(false)}}><Maximize size={16}/>Tập trung</Button>
       <label className="hidden flex-col gap-2 p-2 lg:flex">Tối đa {cols} cột

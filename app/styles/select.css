@@ -14,8 +14,10 @@
   border-radius: var(--radius-lg);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   z-index: 9999;
-  min-width: var(--radix-select-trigger-width);
-  max-height: 260px;
+  --select-max-width: var(--radix-select-content-available-width, 100vw);
+  min-width: min(var(--radix-select-trigger-width), var(--select-max-width));
+  max-width: var(--select-max-width);
+  max-height: min(260px, var(--radix-select-content-available-height, 260px));
   overflow: hidden;
   animation: selectSlideIn 0.12s ease-out;
 }
@@ -27,6 +29,7 @@
 
 .select-viewport {
   padding: 4px;
+  overflow-wrap: anywhere;
 }
 
 .select-scroll-btn {

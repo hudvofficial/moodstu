@@ -229,6 +229,13 @@ textarea:focus-visible {
   .calendar-event-time { display: none; }
 }
 
+/* Reserve both rows of the sticky Gallery toolbar and the safe area. */
+.mood-gallery-menu {
+  max-height: calc(100dvh - 6.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .mood-gallery-stats { container-type: inline-size; }
 .mood-gallery-stats button {
   flex: 0 0 auto;

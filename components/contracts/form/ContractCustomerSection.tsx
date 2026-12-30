@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useEffect } from "react";
+import { useRef } from "react";
 import { Search, UserPlus, UserCheck, Phone, MapPin, X } from "lucide-react";
 import type { UseContractCustomerReturn } from "./hooks/useContractCustomer";
 import type { ContractFormData } from "@/types/contract-form";
 import { CoupleDetailFields } from "./CoupleDetailFields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AnchoredPanel } from "@/components/ui/anchored-panel";
 
 interface Props {
   customer: UseContractCustomerReturn;
@@ -24,17 +25,6 @@ export function ContractCustomerSection({
   error,
 }: Props) {
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClick(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        customer.setShowDropdown(false);
-      }
-    }
-
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [customer]);
 
   if (customer.selectedCustomer) {
     return (
@@ -91,7 +81,7 @@ export function ContractCustomerSection({
         </h3>
 
         <div className="section-search-inline">
-          <div className="relative flex-1" ref={dropdownRef}>
+          <div className="relative min-w-0 flex-1" ref={dropdownRef}>
             <div className="relative">
               {customer.selectedCustomer ? (
                 <UserCheck className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-interactive" />
@@ -131,11 +121,17 @@ export function ContractCustomerSection({
             </div>
 
             {customer.showDropdown && (
-              <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-radius-md bg-bg-card shadow-lg">
+              <AnchoredPanel
+                anchor={dropdownRef}
+                onDismiss={() => customer.setShowDropdown(false)}
+                matchWidth
+                maxHeight="18rem"
+                className="rounded-md bg-bg-card shadow-lg"
+              >
                 {customer.searchResults.length > 0 && (
                   <>
-                    <div className="dropdown-section-label">Khách hàng cũ</div>
-                    <ul className="max-h-48 overflow-y-auto">
+                    <div className="dropdown-section-label static!">Khách hàng cũ</div>
+                    <ul>
                       {customer.searchResults.map((item) => (
                         <li key={item.id}>
                           <Button
@@ -183,21 +179,21 @@ export function ContractCustomerSection({
                   unstyled
                   type="button"
                   onClick={customer.openCreateCustomer}
-                  className="dropdown-create-action"
+                  className="dropdown-create-action [@media(max-height:360px)]:static!"
                 >
                   <span className="dropdown-create-icon">
                     <UserPlus className="h-3.5 w-3.5 text-interactive" />
                   </span>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-bold">Tạo khách hàng mới</p>
                     {customer.searchQuery && (
-                      <p className="text-caption text-text-secondary">
+                      <p className="truncate text-caption text-text-secondary">
                         với tên &quot;{customer.searchQuery}&quot;
                       </p>
                     )}
                   </div>
                 </Button>
-              </div>
+              </AnchoredPanel>
             )}
           </div>
         </div>

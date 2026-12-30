@@ -114,10 +114,10 @@ const TabletTableRow = memo(function TabletTableRow({
       onPointerDown={() => onHover?.(id)}
       className={`h-16 group cursor-pointer ${isCancelled ? "opacity-50" : ""}`}
     >
-      <TD className="sticky left-0 z-10 w-[124px] bg-surface group-even:bg-bg-base/40 group-hover:bg-bg-hover transition-colors py-4 px-3 font-semibold text-text-main border-r border-border">
+      <TD className="sticky left-0 z-10 bg-surface group-even:bg-bg-base/40 group-hover:bg-bg-hover transition-colors py-4 px-2 font-semibold text-text-main border-r border-border">
         <span className="block truncate">{getStr(c, "contract_code")}</span>
       </TD>
-      <TD className="w-[220px] py-4 px-3">
+      <TD className="py-4 px-2">
         <div className="flex min-w-0 items-center gap-2">
           <div className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${serviceBadge.bg} ${serviceBadge.text}`}>
             {getInitials(customerName)}
@@ -136,7 +136,7 @@ const TabletTableRow = memo(function TabletTableRow({
           </div>
         </div>
       </TD>
-      <TD className="w-[170px] py-4 px-3 text-right">
+      <TD className="py-4 px-2 text-right">
         <div className="truncate font-semibold text-text-main">{fmt(getNum(c, "total_amount"))}</div>
         {remainingAmount > 0 ? (
           <div className="mt-1 truncate text-xs font-semibold text-error">Nợ {fmt(remainingAmount)}</div>
@@ -156,10 +156,10 @@ const TabletTableRow = memo(function TabletTableRow({
           </div>
         )}
       </TD>
-      <TD className="w-[238px] py-3 px-3">
+      <TD className="py-3 px-2">
         <TabletStatusCell contract={c} status={status} />
       </TD>
-      <TD className="sticky right-0 z-10 w-[48px] bg-surface group-even:bg-bg-base/40 group-hover:bg-bg-hover transition-colors py-3 px-2 text-center border-l border-border">
+      <TD className="sticky right-0 z-10 bg-surface group-even:bg-bg-base/40 group-hover:bg-bg-hover transition-colors py-3 px-1.5 text-center border-l border-border">
         <div className="inline-flex size-8 items-center justify-center rounded-md bg-bg-card text-text-secondary shadow-xs transition-all group-hover:bg-primary group-hover:text-white group-hover:shadow-sm">
           <ChevronRight className="size-4" />
         </div>
@@ -192,20 +192,16 @@ function TabletStatusCell({
   status: ContractStatus;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <div className="shrink-0">
-        <MissingInfoBadge
-          summary={getChecklistSummary(contract)}
-          items={getArr(contract, "contract_checklists") as ContractChecklistForBadge[]}
-        />
-      </div>
-      <div className="min-w-0 flex-1 overflow-hidden [&>div]:min-w-0">
+    <div className="grid min-w-0 grid-cols-[auto_1fr] items-center gap-1">
+      <MissingInfoBadge
+        summary={getChecklistSummary(contract)}
+        items={getArr(contract, "contract_checklists") as ContractChecklistForBadge[]}
+      />
+      <Badge variant={getStatusVariant(status)} dot className="justify-self-end px-2! py-1! text-tiny! tracking-normal!">
+        {getStatusLabel(status)}
+      </Badge>
+      <div className="col-span-2 min-w-0">
         <ProgressBadge tasks={getArr(contract, "work_tasks") as ProgressTask[]} />
-      </div>
-      <div className="shrink-0 max-w-[82px] truncate [&_.badge]:px-2 [&_.badge]:py-1 [&_.badge]:text-tiny">
-        <Badge variant={getStatusVariant(status)} dot>
-          {getStatusLabel(status)}
-        </Badge>
       </div>
     </div>
   );
@@ -260,7 +256,7 @@ export const ContractsTabletTable = memo(function ContractsTabletTable({
   return (
     <TableWrapper
       scrollRef={tableContainerRef}
-      className="min-w-[800px] table-fixed"
+      className="min-w-[688px] table-fixed"
       containerClassName="rounded-xl"
       footer={
         totalPages !== undefined && totalPages > 1 && onPageChange ? (
@@ -282,11 +278,11 @@ export const ContractsTabletTable = memo(function ContractsTabletTable({
     >
         <THead>
           <tr>
-            <TH className="sticky left-0 z-20 w-[124px] bg-bg-sidebar border-r border-border px-3">Mã HĐ</TH>
-            <TH className="w-[220px] px-3">Khách hàng / Ngày ký</TH>
-            <TH className="w-[170px] px-3 text-right">Tổng cộng / Còn nợ</TH>
-            <TH className="w-[238px] px-3">Tình trạng</TH>
-            <TH className="sticky right-0 z-20 w-[48px] bg-bg-sidebar text-center border-l border-border px-2">Đi</TH>
+            <TH className="sticky left-0 z-20 w-[96px] bg-bg-sidebar border-r border-border px-2">Mã HĐ</TH>
+            <TH className="w-[178px] px-2">Khách hàng / Ngày ký</TH>
+            <TH className="w-[156px] px-2 text-right">Tổng cộng / Còn nợ</TH>
+            <TH className="w-[214px] px-2">Tình trạng</TH>
+            <TH className="sticky right-0 z-20 w-[44px] bg-bg-sidebar text-center border-l border-border px-1.5">Đi</TH>
           </tr>
         </THead>
         <TBody>

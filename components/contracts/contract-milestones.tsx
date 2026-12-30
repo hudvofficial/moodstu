@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { AnchoredPanel } from "@/components/ui/anchored-panel";
+import { useContractHint } from "./use-contract-hint";
 import { AlertTriangle, Camera, CheckCircle2, ChevronDown, Clock3, Heart } from "lucide-react";
 import { getContractOnSetMilestones, type ContractMilestone } from "@/lib/contracts/contract-workflow";
 import { formatDate } from "@/lib/utils";
@@ -139,16 +140,8 @@ export function ContractMilestones({
   limit?: number;
   compact?: boolean;
 }) {
-  const badgeRef = useRef<HTMLDivElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const [flipUp, setFlipUp] = useState(false);
+  const { isOpen, triggerProps, panelProps } = useContractHint();
   const milestones = getContractOnSetMilestones(contract);
-
-  const open = useCallback(() => {
-    const rect = badgeRef.current?.getBoundingClientRect();
-    setFlipUp(Boolean(rect && rect.bottom + 180 > window.innerHeight));
-    setIsOpen(true);
-  }, []);
 
   if (milestones.length === 0 && !compact) return <span className="text-sm text-text-muted">—</span>;
 
@@ -160,13 +153,9 @@ export function ContractMilestones({
     const SummaryIcon = summary.icon;
     return (
       <div
-        ref={badgeRef}
+        {...triggerProps}
         tabIndex={0}
-        onMouseEnter={open}
-        onMouseLeave={() => setIsOpen(false)}
-        onFocus={open}
-        onBlur={() => setIsOpen(false)}
-        className={`relative inline-block w-full outline-none ${className}`}
+        className={`inline-block w-full outline-none ${className}`}
         aria-label={`${summary.completed}/${summary.total} mốc sự kiện, ${summary.label}`}
       >
         <div className={`flex min-w-30 cursor-help flex-col gap-1 rounded-md px-2 py-1.5 transition-all ${summary.cardClassName}`}>
@@ -190,10 +179,10 @@ export function ContractMilestones({
           </div>
         </div>
         {isOpen && milestones.length > 0 ? (
-          <div className={`absolute left-1/2 z-50 w-72 -translate-x-1/2 rounded-lg bg-bg-card p-3 text-left shadow-xl ${flipUp ? "bottom-full mb-2" : "top-full mt-2"}`}>
+          <AnchoredPanel {...panelProps} className="w-72 rounded-lg bg-bg-card p-3 text-left shadow-xl">
             <div className="mb-2 text-xs font-semibold text-text-secondary">Mốc sự kiện</div>
             <div className="space-y-2"><MilestoneRows milestones={milestones} /></div>
-          </div>
+          </AnchoredPanel>
         ) : null}
       </div>
     );

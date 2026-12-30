@@ -14,6 +14,7 @@ import {
   fetchInventoryContractOptions,
   fetchInventoryPickerItems,
 } from "@/app/actions/inventory-queries";
+import { AnchoredPanel } from "@/components/ui/anchored-panel";
 import { ComboboxSearch } from "@/components/ui/combobox-search";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -248,20 +249,6 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
     setPrevActiveItem(activeItem);
     setSaleUnitPrice(activeItem?.sale_price || 0);
   }
-
-  useEffect(() => {
-    function handleClick(event: MouseEvent) {
-      if (
-        contractDropdownRef.current &&
-        !contractDropdownRef.current.contains(event.target as Node)
-      ) {
-        setShowContractDropdown(false);
-      }
-    }
-
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
 
   // M3b: gõ đủ SĐT ở chế độ Bán lẻ → tìm HĐ của khách (khớp chính xác chữ số, không ilike lỏng)
   useEffect(() => {
@@ -598,7 +585,13 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
             )}
 
             {showContractDropdown && !selectedContract && (
-              <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-border bg-bg-card shadow-lg">
+              <AnchoredPanel
+                anchor={contractDropdownRef}
+                matchWidth
+                maxHeight="16rem"
+                onDismiss={() => setShowContractDropdown(false)}
+                className="rounded-lg border border-border bg-bg-card shadow-lg"
+              >
                 <div className="dropdown-section-label">
                   {debouncedContractQuery.trim() ? "Hợp đồng khớp" : "Hợp đồng gần đây"}
                 </div>
@@ -630,7 +623,7 @@ export function StockOutModal({ isOpen, onClose, item, items, initialMode, initi
                     </Button>
                   ))
                 )}
-              </div>
+              </AnchoredPanel>
             )}
           </div>
         )}

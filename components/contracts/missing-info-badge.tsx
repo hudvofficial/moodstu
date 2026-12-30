@@ -1,6 +1,8 @@
 "use client";
 
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { memo, useMemo } from "react";
+import { AnchoredPanel } from "@/components/ui/anchored-panel";
+import { useContractHint } from "./use-contract-hint";
 import { CheckCircle, ChevronDown, Clock } from "lucide-react";
 import { getCategoryColor } from "@/constants/service-colors";
 import type { ContractChecklistSummary } from "@/types/contract";
@@ -59,9 +61,7 @@ const MissingInfoBadge = memo(function MissingInfoBadge({
   items = EMPTY_ITEMS,
   summary,
 }: MissingInfoBadgeProps) {
-  const badgeRef = useRef<HTMLDivElement>(null);
-  const [flipUp, setFlipUp] = useState(false);
-  const [isTooltipOpen, setIsTooltipOpen] = useState(false);
+  const { isOpen: isTooltipOpen, triggerProps, panelProps } = useContractHint();
 
   const resolvedSummary = useMemo(
     () => getSummary(summary, items),
@@ -90,16 +90,6 @@ const MissingInfoBadge = memo(function MissingInfoBadge({
     );
   }, [isTooltipOpen, missingItems]);
 
-  const openTooltip = useCallback(() => {
-    const rect = badgeRef.current?.getBoundingClientRect();
-    setFlipUp(Boolean(rect && rect.bottom + 320 > window.innerHeight));
-    setIsTooltipOpen(true);
-  }, []);
-
-  const closeTooltip = useCallback(() => {
-    setIsTooltipOpen(false);
-  }, []);
-
   if (resolvedSummary.total === 0) {
     return (
       <div className="inline-flex items-center px-2 py-1 rounded-md text-tiny font-bold uppercase tracking-tight bg-bg-hover text-text-muted">
@@ -122,13 +112,9 @@ const MissingInfoBadge = memo(function MissingInfoBadge({
 
   return (
     <div
-      ref={badgeRef}
+      {...triggerProps}
       tabIndex={0}
-      onMouseEnter={openTooltip}
-      onMouseLeave={closeTooltip}
-      onFocus={openTooltip}
-      onBlur={closeTooltip}
-      className="relative inline-block outline-none"
+      className="inline-block outline-none"
       aria-label={`Thiếu ${resolvedSummary.missing} mục checklist`}
     >
       <div className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-tiny font-bold uppercase tracking-tight bg-error/10 text-error cursor-help transition-all">
@@ -140,11 +126,7 @@ const MissingInfoBadge = memo(function MissingInfoBadge({
       </div>
 
       {isTooltipOpen && (
-        <div
-          className={`absolute left-1/2 -translate-x-1/2 w-64 max-h-80 overflow-y-auto bg-bg-card rounded-lg shadow-xl z-50 p-3 text-left ${
-            flipUp ? "bottom-full mb-2" : "top-full mt-2"
-          }`}
-        >
+        <AnchoredPanel {...panelProps} maxHeight="20rem" className="w-64 bg-bg-card rounded-lg shadow-xl p-3 text-left wrap-anywhere">
           {hasTooltipItems ? (
             sortStages(Object.keys(grouped)).map((stage, stageIndex) => (
               <div key={stage} className={stageIndex > 0 ? "pt-3 mt-3" : ""}>
@@ -177,12 +159,7 @@ const MissingInfoBadge = memo(function MissingInfoBadge({
               Còn {resolvedSummary.missing}/{resolvedSummary.total} mục cần hoàn tất.
             </div>
           )}
-          <div
-            className={`absolute left-1/2 -translate-x-1/2 w-3 h-3 bg-bg-card rotate-45 shadow-tooltip-arrow ${
-              flipUp ? "-bottom-1.5" : "-top-1.5"
-            }`}
-          />
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   );

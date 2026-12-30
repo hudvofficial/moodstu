@@ -137,7 +137,7 @@ export function GalleryMoreMenu({
       </Button>
 
       {open && (
-        <div className="card-base absolute right-0 top-full z-30 mt-2 w-56 max-h-[65dvh] overflow-y-auto p-1 shadow-lg border border-border rounded-xl flex flex-col">
+        <div className="mood-gallery-menu bg-bg-card absolute right-0 top-full z-30 mt-2 w-56 p-1 shadow-lg border border-border rounded-xl flex flex-col">
           <Button unstyled onClick={() => { if (onOpenShare) onOpenShare(); setOpen(false); }} className={menuRow}>
             <Share2 size={14} className="text-text-muted" />
             <span>Chia sẻ album</span>
