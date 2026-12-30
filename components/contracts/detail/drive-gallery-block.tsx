@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useModal } from "@/lib/context/modal-context";
+import { mediaQueries } from "@/lib/breakpoints";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -75,8 +76,10 @@ export default function DriveGalleryBlock({ contractId, initialGalleries }: Driv
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editUrl, setEditUrl] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [openAbove, setOpenAbove] = useState(false);
   const [deletingGallery, setDeletingGallery] = useState<GalleryRow | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const popupRef = useRef<HTMLDivElement | null>(null);
 
   const { data: galleries = [], isLoading } = useGalleriesQuery(contractId, initialGalleries);
   const { data: progress = { selectedCount: 0, editedCount: 0, progress: 0 } } = useRetouchProgressQuery(contractId);
@@ -85,6 +88,31 @@ export default function DriveGalleryBlock({ contractId, initialGalleries }: Driv
   const deleteMutation = useDeleteGalleryMutation(contractId);
   const syncMutation = useSyncGalleryMutation(contractId);
   const updateUrlMutation = useUpdateDriveFolderUrlMutation(contractId);
+
+  useLayoutEffect(() => {
+    const anchor = menuRef.current;
+    const popup = popupRef.current;
+    if (!openMenuId || !anchor || !popup) return;
+
+    // The mobile layout scrolls normally, but the desktop sidebar is sticky.
+    if (!window.matchMedia(mediaQueries.desktop).matches) {
+      popup.scrollIntoView({ block: "nearest", behavior: "instant" });
+      return;
+    }
+
+    const positionMenu = () => {
+      const { top, bottom } = anchor.getBoundingClientRect();
+      const below = window.innerHeight - bottom;
+      setOpenAbove(below < popup.offsetHeight + 8 && top > below);
+    };
+    positionMenu();
+    window.addEventListener("resize", positionMenu);
+    window.addEventListener("scroll", positionMenu, true);
+    return () => {
+      window.removeEventListener("resize", positionMenu);
+      window.removeEventListener("scroll", positionMenu, true);
+    };
+  }, [openMenuId]);
 
   useEffect(() => {
     if (!openMenuId) return;
@@ -201,7 +229,7 @@ export default function DriveGalleryBlock({ contractId, initialGalleries }: Driv
   }
 
   return (
-    <section className="card-base p-4 sm:p-5">
+    <section className="card-base p-4 sm:overflow-visible! sm:p-5">
       {/* Header matching PaymentPlanCard & PaymentReceiptsCard */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -392,7 +420,7 @@ export default function DriveGalleryBlock({ contractId, initialGalleries }: Driv
                   )}
 
                   {/* Overflow menu (Sync, Edit link, Delete — plus Open Drive on mobile) */}
-                  <div className="relative" ref={isMenuOpen ? menuRef : undefined}>
+                  <div className="contents sm:relative sm:block" ref={isMenuOpen ? menuRef : undefined}>
                     <Button
                       unstyled
                       type="button"
@@ -400,6 +428,7 @@ export default function DriveGalleryBlock({ contractId, initialGalleries }: Driv
                       className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-bg-card text-text-secondary transition-colors hover:bg-bg-card hover:text-text-primary sm:h-8 sm:w-8 sm:border-0 sm:bg-transparent"
                       title="Thao tác khác"
                       aria-label="Thao tác khác"
+                      aria-haspopup="menu"
                       aria-expanded={isMenuOpen}
                     >
                       <MoreVertical className="h-4 w-4" />
@@ -407,8 +436,9 @@ export default function DriveGalleryBlock({ contractId, initialGalleries }: Driv
 
                     {isMenuOpen && (
                       <div
+                        ref={popupRef}
                         role="menu"
-                        className="absolute right-0 top-full z-30 mt-1.5 w-44 rounded-xl border border-border bg-bg-card p-1 shadow-lg"
+                        className={`col-span-full rounded-xl border border-border bg-bg-card p-1 shadow-lg max-lg:scroll-mb-[calc(5rem+env(safe-area-inset-bottom))] sm:absolute sm:right-0 sm:z-30 sm:my-1.5 sm:w-44 ${openAbove ? "sm:bottom-full" : "sm:top-full"}`}
                       >
                         {g.drive_folder_url && (
                           <a
