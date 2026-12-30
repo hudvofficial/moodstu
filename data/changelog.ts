@@ -20,6 +20,16 @@ export const CHANGELOG_EMOJI: Record<string, string> = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.0.16",
+    date: "2026-12-30",
+    changes: [
+      { type: "fix", text: "Menu thư mục Drive trong Hợp đồng hiển thị đủ các thao tác trên máy tính và điện thoại, kể cả khi nút mở nằm sát cuối màn hình." },
+      { type: "fix", text: "Trong Gallery, các menu Tác vụ, Hiển thị, Sắp xếp và thu phóng ảnh cho phép cuộn đến mục cuối khi màn hình thấp hoặc xoay ngang." },
+      { type: "fix", text: "Danh sách tìm khách hàng, bộ lọc, lịch chọn ngày và danh sách hợp đồng khi bán thêm không còn bị khung biểu mẫu che khuất." },
+      { type: "fix", text: "Trên bảng Hợp đồng, thông tin tiến độ, mốc sự kiện và các mục còn thiếu không còn bị cắt ở hàng cuối hoặc sát mép bảng." },
+    ],
+  },
+  {
     version: "2.0.15",
     date: "2026-12-26",
     changes: [

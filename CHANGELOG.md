@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.16] - 2026-12-30
+
+### Fixed
+
+- Menu thư mục Drive trong Hợp đồng hiển thị đủ các thao tác trên máy tính và điện thoại, kể cả khi nút mở nằm sát cuối màn hình.
+- Trong Gallery, các menu Tác vụ, Hiển thị, Sắp xếp và thu phóng ảnh cho phép cuộn đến mục cuối khi màn hình thấp hoặc xoay ngang.
+- Danh sách tìm khách hàng, bộ lọc, lịch chọn ngày và danh sách hợp đồng khi bán thêm không còn bị khung biểu mẫu che khuất.
+- Trên bảng Hợp đồng, thông tin tiến độ, mốc sự kiện và các mục còn thiếu không còn bị cắt ở hàng cuối hoặc sát mép bảng.
+
 ## [2.0.15] - 2026-12-26
 
 ### Changed
