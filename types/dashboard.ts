@@ -15,7 +15,19 @@ export interface DashboardAccess {
   visibility: DashboardVisibility;
 }
 
+export interface DashboardLedgerMonth {
+  year: number;
+  month: number;
+  revenue: number;
+  cashIn: number;
+  profit: number;
+}
+
 export interface DashboardKPIs {
+  /** Không nhầm lỗi tải công nợ và hợp đồng với số 0 thực tế. */
+  aggregatesUnavailable?: boolean;
+  /** Sổ kỳ đã tải cho KPI, chỉ có nếu được xem tài chính. */
+  ledger?: DashboardLedgerMonth[];
   /** Doanh thu theo ngày CHỤP (ADR-016) — finance_pnl_by_month.revenue, không phải tiền thu */
   totalRevenue: number;
   revenueChange: number | null;
@@ -69,6 +81,13 @@ export interface UpcomingEventMilestone {
 
 export interface UpcomingEventData {
   id: string;
+  /** Optional details of the first milestone, retained when events are grouped. */
+  title?: string;
+  startTime?: string;
+  endTime?: string;
+  location?: string;
+  status?: string;
+  colorId?: string;
   contractId: string | null;
   contractCode: string | null;
   customerName: string;

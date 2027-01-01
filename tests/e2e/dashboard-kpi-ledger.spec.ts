@@ -1,7 +1,7 @@
 /**
  * Bước #8 (T-20260904-dashboard-doanh-thu-ket) — 3 thẻ tiền trên /dashboard đọc một sổ kỳ.
- * Kiểm: chữ trên thẻ = formatVnd(finance_pnl_by_month) chênh 0đ, lưới 6 thẻ 2 cột (<768) / 3 cột (≥768),
- * biểu đồ mang tên "Tiền thu theo tháng (két)". Chụp @390 · 768 · 1023 · 1280 vào screenshots/dashboard-kpi/.
+ * Kiểm: thẻ tiền = formatVnd(finance_pnl_by_month) chênh 0đ. Dưới 1024 giữ 6 thẻ
+ * 2 hoặc 3 cột. Từ 1024 có 4 thẻ tiền và 2 liên kết KPI hợp đồng trong cơ cấu dịch vụ.
  * Seed: 1 auth user admin (department E2E) — KHÔNG tạo hợp đồng/tiền; dọn sạch ở afterAll + sweep.
  * Chạy: $env:PLAYWRIGHT_BASE_URL="http://127.0.0.1:3000"; npx playwright test tests/e2e/dashboard-kpi-ledger.spec.ts --project=chromium
  */
@@ -45,7 +45,9 @@ const VIEWPORTS = [
   { name: "390-phone", width: 390, height: 844, cols: 2 },
   { name: "768-tablet", width: 768, height: 1024, cols: 3 },
   { name: "1023-tablet-max", width: 1023, height: 768, cols: 3 },
-  { name: "1280-desktop", width: 1280, height: 800, cols: 3 },
+  { name: "1024-desktop-min", width: 1024, height: 768, cols: 4 },
+  { name: "1280-desktop", width: 1280, height: 800, cols: 4 },
+  { name: "1900-desktop", width: 1900, height: 912, cols: 4 },
 ] as const;
 
 const ts = Date.now();
@@ -96,34 +98,48 @@ test.describe.serial("#8 — /dashboard 3 thẻ tiền = sổ kỳ", () => {
     await sweepStaleE2EOrphans(db);
   });
 
-  test("số trên thẻ = RPC, lưới 2/3 cột, biểu đồ đổi tên", async ({ page }) => {
+  test("số trên thẻ = RPC, lưới 2/3/4 cột và biểu đồ theo kích thước", async ({ page }) => {
     await login(page);
     const results: string[] = [];
 
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto("/dashboard");
-      await expect(page.getByText("Đã thu (két)")).toBeVisible({ timeout: 30_000 });
-      await page.waitForTimeout(1500); // entrance animation
-
-      const card = (label: string) =>
-        page.locator(".stats-card").filter({ has: page.locator("p.text-label", { hasText: label }) }).locator("p.text-h2");
-      const revenue = (await card("Doanh thu tháng").innerText()).trim();
-      const cashIn = (await card("Đã thu (két)").innerText()).trim();
-      const profit = (await card("Lãi/lỗ tháng").innerText()).trim();
+      const desktop = vp.width >= 1024;
+      // Both trees may be present at first paint. Wait for the inactive view to unmount.
+      await expect(page.locator(desktop ? "main .main-container" : ".da-board")).toHaveCount(0, { timeout: 30_000 });
+      await expect(page.getByText("Đã thu (két)", { exact: true })).toBeVisible({ timeout: 30_000 });
+      const card = (label: string, metric: string) => desktop
+        ? page.locator(`[data-metric="${metric}"] .da-value`)
+        : page.locator(".stats-card").filter({ has: page.locator("p.text-label", { hasText: label }) }).locator("p.text-h2");
+      const revenue = (await card("Doanh thu tháng", "earned").innerText()).trim();
+      const cashIn = (await card("Đã thu (két)", "cash").innerText()).trim();
+      const profit = (await card("Lãi/lỗ tháng", "profit").innerText()).trim();
       expect(revenue, "Doanh thu tháng").toBe(vnd(expected.revenue));
       expect(cashIn, "Đã thu (két)").toBe(vnd(expected.cashIn));
       expect(profit, "Lãi/lỗ tháng").toBe(vnd(expected.profit));
 
-      // Lưới: 6 thẻ; số cột = số thẻ có cùng toạ độ y với thẻ đầu
-      const grid = page.locator("p.text-label", { hasText: "Đã thu (két)" }).locator("xpath=ancestor::div[contains(@class,'grid')][1]");
-      const boxes = await grid.locator(":scope > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
-      expect(boxes.length, "6 thẻ").toBe(6);
+      const cards = page.locator(desktop ? ".da-metrics [data-metric]" : ".stats-card");
+      const boxes = await cards.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+      expect(boxes.length).toBe(desktop ? 4 : 6);
       const cols = boxes.filter((t) => Math.abs(t - boxes[0]) < 2).length;
       expect(cols, `${vp.name}: số cột`).toBe(vp.cols);
 
-      await expect(page.getByRole("heading", { name: "Tiền thu theo tháng (két)" })).toBeVisible();
+      if (desktop) {
+        await expect(page.locator(".da-services a[href='/contracts']")).toBeVisible();
+        await expect(page.locator(".da-services a[href='/contracts?status=hoan_thanh']")).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Doanh thu & thực thu" })).toBeVisible();
+      } else {
+        await expect(page.getByRole("heading", { name: "Tiền thu theo tháng (két)" })).toBeVisible();
+      }
       await page.screenshot({ path: path.join(SHOTS, `${vp.name}.png`), fullPage: false });
+      if (desktop) {
+        for (const target of ["da-collections", "da-schedule"]) {
+          await page.getByRole("button", { name: "Thông báo", exact: true }).click();
+          await page.locator(`.da-popover a[href="#${target}"]`).click();
+          await expect(page.locator(`#${target}:target`)).toBeFocused();
+        }
+      }
       results.push(`${vp.name}: ${cols} cột · ${revenue} · ${cashIn} · ${profit}`);
     }
     console.log(["KPI = RPC (chênh 0đ):", ...results].join("\n"));

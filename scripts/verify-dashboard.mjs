@@ -60,6 +60,9 @@ const revenueChart = read("components/dashboard/revenue-chart.tsx");
 const serviceChart = read("components/dashboard/service-pie-chart.tsx");
 const events = read("components/dashboard/upcoming-events.tsx");
 const reminders = read("components/dashboard/payment-reminders.tsx");
+const desktop = [
+  "desktop-dashboard", "activity", "income-chart", "metrics", "services", "toolbar",
+].map(file => read(`components/dashboard/desktop/${file}.tsx`)).join("\n");
 const dashboardRealtime = read("components/dashboard/dashboard-realtime-refresh.tsx");
 const dashboardCacheAction = read("app/actions/dashboard-cache.ts");
 const loginClient = read("components/auth/login-page-client.tsx");
@@ -84,6 +87,7 @@ const packageJson = JSON.parse(read("package.json"));
 
 const dashboardSources = {
   "dashboard page": page,
+  "desktop dashboard": desktop,
   "dashboard api": api,
   "dashboard types": types,
   "revenue chart": revenueChart,
@@ -103,6 +107,7 @@ for (const [label, source] of Object.entries(dashboardSources)) {
 
 const combinedDashboard = [
   page,
+  desktop,
   api,
   revenueChart,
   serviceChart,
@@ -235,8 +240,18 @@ if (!api.includes("queryWorkTasks") || !api.includes('source: "work_tasks"')) {
 if (!api.includes('from("schedules")') || !api.includes('from("contract_events")')) {
   fail("dashboard upcoming work does not include both schedules and contract_events");
 }
-if (!api.includes('from("payment_plans")') || !api.includes("isPaidPlanStatus")) {
-  fail("dashboard collections reminders do not prioritize payment_plans");
+// ADR-016 M4: the delivery milestone, not the old payment plan, determines collection status.
+if (!api.includes('rpc("finance_pending_collections"') ||
+    !api.includes("Boolean(deliveredAt)") || !api.includes("row.delivered_at") ||
+    api.includes('from("payment_plans")')) {
+  fail("dashboard collections must use the shared pending collections RPC and delivery date");
+}
+if (!desktop.includes("getDashboardPaymentRemindersSection") ||
+    !desktop.includes("getDashboardUpcomingEventsSection") ||
+    !desktop.includes("getDashboardServiceBreakdownSection") ||
+    !desktop.includes("getDashboardRevenueChartSection") ||
+    !desktop.includes("getDashboardCritical")) {
+  fail("desktop dashboard is missing a shared data section");
 }
 if (!types.includes("DashboardBootstrapData")) {
   fail("dashboard bootstrap data type is missing");

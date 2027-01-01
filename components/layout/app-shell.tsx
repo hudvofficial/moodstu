@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { BottomNav } from "./bottom-nav";
-import { useDeviceTier, useIsMobile } from "@/hooks/use-mobile";
+import { useDesktopViewport, useDeviceTier } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { Role } from "@/types/roles";
 import { X } from "lucide-react";
@@ -51,7 +51,9 @@ interface AppShellProps {
 
 export function AppShell({ children, role, userName }: AppShellProps) {
   const pathname = usePathname();
-  const isMobile = useIsMobile();
+  const desktop = useDesktopViewport();
+  const isMobile = desktop === false;
+  const dashboard = desktop !== false && pathname === "/dashboard";
   const operationalTier = useDeviceTier("xl");
   const isTabletChrome = operationalTier === "tablet";
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
@@ -79,7 +81,7 @@ export function AppShell({ children, role, userName }: AppShellProps) {
 
   return (
     <MobileNavigationProvider onOpen={() => setIsMobileMenuOpen(true)}>
-      <div className="app-shell-viewport flex bg-bg-base overflow-hidden" suppressHydrationWarning>
+      <div data-dashboard={dashboard || undefined} className="app-shell-viewport flex bg-bg-base overflow-hidden" suppressHydrationWarning>
       {enableNavigationWarmup && <NavigationWarmup role={role} />}
       <NavigationProgress />
       {/* ADR-021: nhớ trang đang mở để mở lại app (iOS) không bị đá về /dashboard. */}
@@ -101,6 +103,7 @@ export function AppShell({ children, role, userName }: AppShellProps) {
           role={role}
           userName={userName}
           forcedCollapsed={isTabletChrome}
+          dashboard={dashboard}
           className={cn(
             "hidden lg:flex",
             isTabletChrome && "w-20"
@@ -134,7 +137,9 @@ export function AppShell({ children, role, userName }: AppShellProps) {
       <div className="flex-1 flex flex-col min-h-0 overflow-hidden relative">
         <HeaderSlotsProvider>
           <ScrollContainerProvider value={mainRef}>
-            {!isFullpage && <Header />}
+            {!isFullpage && !(dashboard && desktop) && (
+              <Header className={dashboard ? "lg:hidden" : undefined} />
+            )}
           
             <main
               ref={mainRef}

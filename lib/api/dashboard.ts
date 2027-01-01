@@ -3,7 +3,15 @@ import { unstable_cache } from "next/cache";
 import * as Sentry from "@sentry/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, subMonths } from "date-fns";
+import {
+  DASHBOARD_MONTHS as DASHBOARD_CHART_MONTHS,
+  dashboardPeriod as currentPeriod,
+  recentLedger,
+} from "@/lib/dashboard-period";
 import { getAuthenticatedUserContext } from "@/lib/auth_utils";
+import { scheduleAllDay } from "@/lib/utils/calendar-event-presentation";
+import { getEventTypeLabel, getWorkTypeLabel } from "@/types/contract-constants";
+import type { EventType, WorkType } from "@/types/contract";
 import {
   asNumber,
   asString,
@@ -19,6 +27,7 @@ import type {
   DashboardBootstrapData,
   DashboardCriticalData,
   DashboardKPIs,
+  DashboardPeriod,
   DashboardSectionResult,
   DashboardVisibility,
   PaymentReminderData,
@@ -49,7 +58,6 @@ type DashboardServiceBreakdownRpcRow = {
   revenue?: unknown;
 };
 
-const DASHBOARD_CHART_MONTHS = 6;
 const UPCOMING_DAYS = 14;
 const LIST_LIMIT = 6;
 const UPCOMING_SOURCE_LIMIT = LIST_LIMIT * 4;
@@ -124,17 +132,6 @@ async function profileDashboardSection<T>(
       console.warn(`[dashboard-profile] ${label}=${durationMs}ms`);
     }
   }
-}
-
-function currentPeriod() {
-  const now = new Date();
-  const month = now.getMonth() + 1;
-  const year = now.getFullYear();
-  return {
-    month,
-    year,
-    label: `Tháng ${month}/${year}`,
-  };
 }
 
 function toDateOnly(date: Date) {
@@ -270,7 +267,7 @@ async function safeSection<T>(
 // dashboard_critical_kpis.current_revenue/previous_revenue vẫn tồn tại trên DB nhưng không đọc nữa.
 type LedgerKpis = Pick<
   DashboardKPIs,
-  "totalRevenue" | "revenueChange" | "cashIn" | "cashInChange" | "profit" | "profitChange"
+  "totalRevenue" | "revenueChange" | "cashIn" | "cashInChange" | "profit" | "profitChange" | "ledger"
 >;
 
 async function queryLedgerKpis(
@@ -278,16 +275,22 @@ async function queryLedgerKpis(
   month: number,
   year: number,
 ): Promise<LedgerKpis> {
-  // Tháng 1 cần thêm năm trước để lấy tháng 12 cho xu hướng
-  const years = month === 1 ? [year, year - 1] : [year];
-  const results = await Promise.all(
-    years.map((p_year) => supabase.rpc("finance_pnl_by_month", { p_year })),
+  // Khi kỳ sáu tháng qua giao năm, dùng cùng sổ kỳ cho cả hai năm.
+  const years = month < DASHBOARD_CHART_MONTHS ? [year, year - 1] : [year];
+  const results = await Promise.allSettled(
+    years.map(async (p_year) => supabase.rpc("finance_pnl_by_month", { p_year })),
   );
-  const rows = results.flatMap((result, index) => {
-    if (result.error) {
-      throw new Error(`Lỗi tải sổ kỳ ${years[index]}: ${result.error.message}`);
+  const rows = results.flatMap((response, index) => {
+    if (response.status === "rejected" || response.value.error) {
+      const error = response.status === "rejected" ? response.reason : response.value.error;
+      // Không để lỗi lịch sử kéo KPI hiện tại về 0.
+      if (index > 0) {
+        Sentry.captureException(error, { tags: { area: "dashboard-ledger-history" } });
+        return [];
+      }
+      throw new Error(`Lỗi tải sổ kỳ ${years[index]}: ${error?.message ?? "Không có phản hồi"}`);
     }
-    return ((result.data || []) as QueryRow[]).map((row) => ({
+    return ((response.value.data || []) as QueryRow[]).map((row) => ({
       year: years[index],
       month: asNumber(row.raw_month),
       revenue: readLedgerNumber(row.revenue),
@@ -304,12 +307,13 @@ async function queryLedgerKpis(
   );
 
   return {
+    ledger: recentLedger(rows, currentPeriod(new Date(year, month - 1, 1))),
     totalRevenue: current?.revenue ?? 0,
-    revenueChange: percentChange(current?.revenue ?? 0, previous?.revenue ?? 0),
+    revenueChange: previous ? percentChange(current?.revenue ?? 0, previous.revenue) : null,
     cashIn: current?.cashIn ?? 0,
-    cashInChange: percentChange(current?.cashIn ?? 0, previous?.cashIn ?? 0),
+    cashInChange: previous ? percentChange(current?.cashIn ?? 0, previous.cashIn) : null,
     profit: current?.profit ?? 0,
-    profitChange: signedPercentChange(current?.profit ?? 0, previous?.profit ?? 0),
+    profitChange: previous ? signedPercentChange(current?.profit ?? 0, previous.profit) : null,
   };
 }
 
@@ -341,8 +345,8 @@ function mapDashboardKpisFromAggregate(
 async function queryKpisFallback(
   supabase: SupabaseClient,
   visibility: DashboardVisibility,
+  now: DashboardPeriod,
 ): Promise<DashboardKPIs> {
-  const now = currentPeriod();
   const current = monthWindow(now.month, now.year);
   const previousDate = subMonths(new Date(now.year, now.month - 1, 1), 1);
   const previous = monthWindow(previousDate.getMonth() + 1, previousDate.getFullYear());
@@ -435,7 +439,7 @@ async function queryCriticalKpis(
 
   if (error) {
     console.warn("[RPC Fallback] dashboard_kpis error:", error);
-    return queryKpisFallback(supabase, visibility);
+    return queryKpisFallback(supabase, visibility, currentPeriod(new Date(year, month - 1, 1)));
   }
 
   return mapDashboardKpisFromAggregate(
@@ -448,14 +452,16 @@ async function queryKpis(
   supabase: SupabaseClient,
   visibility: DashboardVisibility,
   errors: string[],
+  now = currentPeriod(),
 ): Promise<DashboardKPIs> {
   if (!visibility.canViewFinancials && !visibility.canViewContracts) {
     return emptyKpis();
   }
 
-  const now = currentPeriod();
   const [critical, ledger] = await Promise.all([
-    queryCriticalKpis(supabase, visibility, now.month, now.year),
+    safeSection<DashboardKPIs>("KPI", errors, { ...emptyKpis(), aggregatesUnavailable: true }, () =>
+      queryCriticalKpis(supabase, visibility, now.month, now.year),
+    ),
     // Sổ kỳ không có fallback két-gọi-là-doanh-thu (ADR-016 M2): lỗi → 3 số tiền = 0 + thông báo,
     // KHÔNG kéo hợp đồng/công nợ về 0 theo.
     visibility.canViewFinancials
@@ -477,10 +483,10 @@ async function queryKpis(
 async function queryRevenueChartFallback(
   supabase: SupabaseClient,
   visibility: DashboardVisibility,
+  now: DashboardPeriod,
 ): Promise<RevenueChartData[]> {
   if (!visibility.canViewFinancials) return [];
 
-  const now = currentPeriod();
   const startDate = new Date(now.year, now.month - DASHBOARD_CHART_MONTHS, 1);
   const start = monthWindow(startDate.getMonth() + 1, startDate.getFullYear()).start;
   const end = monthWindow(now.month, now.year).end;
@@ -545,10 +551,10 @@ function mapDashboardRevenueChartFromAggregate(
 async function queryRevenueChart(
   supabase: SupabaseClient,
   visibility: DashboardVisibility,
+  now = currentPeriod(),
 ): Promise<RevenueChartData[]> {
   if (!visibility.canViewFinancials) return [];
 
-  const now = currentPeriod();
   const { data, error } = await supabase.rpc("dashboard_revenue_chart", {
     p_month: now.month,
     p_year: now.year,
@@ -557,7 +563,7 @@ async function queryRevenueChart(
 
   if (error) {
     console.warn("[RPC Fallback] dashboard_revenue_chart error:", error);
-    return queryRevenueChartFallback(supabase, visibility);
+    return queryRevenueChartFallback(supabase, visibility, now);
   }
   return mapDashboardRevenueChartFromAggregate(
     (data || []) as DashboardRevenueChartRpcRow[],
@@ -567,10 +573,10 @@ async function queryRevenueChart(
 async function queryServiceBreakdownFallback(
   supabase: SupabaseClient,
   visibility: DashboardVisibility,
+  now: DashboardPeriod,
 ): Promise<ServiceBreakdownData[]> {
   if (!visibility.canViewContracts) return [];
 
-  const now = currentPeriod();
   const window = monthWindow(now.month, now.year);
   const { data, error } = await supabase
     .from("contracts")
@@ -649,10 +655,10 @@ function mapDashboardServiceBreakdownFromAggregate(
 async function queryServiceBreakdown(
   supabase: SupabaseClient,
   visibility: DashboardVisibility,
+  now = currentPeriod(),
 ): Promise<ServiceBreakdownData[]> {
   if (!visibility.canViewContracts) return [];
 
-  const now = currentPeriod();
   const { data, error } = await supabase.rpc("dashboard_service_breakdown", {
     p_month: now.month,
     p_year: now.year,
@@ -661,7 +667,7 @@ async function queryServiceBreakdown(
 
   if (error) {
     console.warn("[RPC Fallback] dashboard_service_breakdown error:", error);
-    return queryServiceBreakdownFallback(supabase, visibility);
+    return queryServiceBreakdownFallback(supabase, visibility, now);
   }
   return mapDashboardServiceBreakdownFromAggregate(
     (data || []) as DashboardServiceBreakdownRpcRow[],
@@ -678,7 +684,7 @@ async function queryContractEvents(
   const { data, error } = await supabase
     .from("contract_events")
     .select(
-      "id, event_date, event_type, title, contracts!inner(id, contract_code, service_type, status, deleted_at, customers(full_name))",
+      "id, event_date, event_type, title, start_time, end_time, location, status, contracts!inner(id, contract_code, service_type, status, deleted_at, customers(full_name))",
     )
     .is("deleted_at", null)
     .is("contracts.deleted_at", null)
@@ -707,6 +713,11 @@ async function queryContractEvents(
         | "khac",
       source: "contract_events" as const,
       sourceLabel: "Mốc hợp đồng",
+      title: asString(row.title).trim() || getEventTypeLabel(asString(row.event_type) as EventType),
+      startTime: asString(row.start_time).slice(0, 5),
+      endTime: asString(row.end_time).slice(0, 5),
+      location: asString(row.location).trim(),
+      status: asString(row.status),
       href: contract?.id ? `/contracts/${asString(contract.id)}` : "/calendar",
     };
   });
@@ -724,7 +735,7 @@ async function queryPersonalSchedules(
 
   let query = supabase
     .from("schedules")
-    .select("id, event_date, event_type, status, contract_id, contracts(id, contract_code, service_type, status, deleted_at, customers(full_name))")
+    .select("id, event_date, end_date, event_type, status, location, color_id, contract_id, contracts(id, contract_code, service_type, status, deleted_at, customers(full_name))")
     .gte("event_date", start)
     .lt("event_date", end)
     .order("event_date", { ascending: true })
@@ -748,6 +759,9 @@ async function queryPersonalSchedules(
     .map((row) => {
       const contract = relationObject(row.contracts);
       const contractId = asString(contract?.id, "") || asString(row.contract_id, "") || null;
+      const start = asString(row.event_date);
+      const end = asString(row.end_date);
+      const timed = !scheduleAllDay(start, end || null);
 
       return {
         id: asString(row.id),
@@ -762,6 +776,12 @@ async function queryPersonalSchedules(
           | "khac",
         source: "schedules" as const,
         sourceLabel: "Lịch làm việc",
+        title: asString(row.event_type).trim(),
+        startTime: timed ? start.slice(11, 16) : "",
+        endTime: timed && end.slice(0, 10) === start.slice(0, 10) ? end.slice(11, 16) : "",
+        location: asString(row.location).trim(),
+        status: asString(row.status),
+        colorId: asString(row.color_id),
         href: contractId ? `/contracts/${contractId}` : "/calendar",
       };
     });
@@ -778,7 +798,7 @@ async function queryWorkTasks(
   const end = toDateOnly(addDays(new Date(), UPCOMING_DAYS));
   let query = supabase
     .from("work_tasks")
-    .select("id, deadline, start_date, work_type, status, contract_id, contracts(id, contract_code, service_type, status, deleted_at, customers(full_name))")
+    .select("id, deadline, start_date, start_time, end_time, work_type, status, contract_id, contracts(id, contract_code, service_type, status, deleted_at, customers(full_name))")
     .or(`and(deadline.gte.${start},deadline.lt.${end}),and(deadline.is.null,start_date.gte.${start},start_date.lt.${end})`)
     .order("deadline", { ascending: true, nullsFirst: false })
     .limit(UPCOMING_SOURCE_LIMIT);
@@ -816,6 +836,10 @@ async function queryWorkTasks(
           | "khac",
         source: "work_tasks" as const,
         sourceLabel: "Nhiệm vụ",
+        title: getWorkTypeLabel(asString(row.work_type, "khac") as WorkType),
+        startTime: asString(row.start_time).slice(0, 5),
+        endTime: asString(row.end_time).slice(0, 5),
+        status: asString(row.status),
         href: contractId ? `/contracts/${contractId}` : "/calendar",
       };
     })
@@ -952,6 +976,7 @@ const getCachedDashboardCritical = unstable_cache(
     userId: string,
     employeeId: string,
     role: Role,
+    period: DashboardPeriod,
   ): Promise<DashboardCriticalData> => {
     // userId is part of the unstable_cache key; keep it in the signature.
     void userId;
@@ -959,12 +984,11 @@ const getCachedDashboardCritical = unstable_cache(
     return profileDashboardSection("dashboard.critical", async () => {
       const supabase = await createAdminClient();
       const access = dashboardAccessFromArgs(employeeId, role);
-      const period = currentPeriod();
-      const { data: kpis, errors } = await loadDashboardSection(
+      const { data: kpis, errors } = await loadDashboardSection<DashboardKPIs>(
         "KPI",
         "dashboard.kpis",
-        emptyKpis(),
-        (sectionErrors) => queryKpis(supabase, access.visibility, sectionErrors),
+        { ...emptyKpis(), aggregatesUnavailable: true },
+        (sectionErrors) => queryKpis(supabase, access.visibility, sectionErrors, period),
       );
 
       return {
@@ -982,12 +1006,13 @@ const getCachedDashboardCritical = unstable_cache(
   },
 );
 
-export const getDashboardCritical = cache(async (): Promise<DashboardCriticalData> => {
+export const getDashboardCritical = cache(async (period = currentPeriod()): Promise<DashboardCriticalData> => {
   const access = await getDashboardAccess();
   return getCachedDashboardCritical(
     access.userId,
     access.employeeId ?? "",
     access.role,
+    period,
   );
 });
 
@@ -1041,6 +1066,7 @@ const getCachedRevenueChart = unstable_cache(
     userId: string,
     employeeId: string,
     role: Role,
+    period: DashboardPeriod,
   ): Promise<DashboardSectionResult<RevenueChartData[]>> => {
     // userId is part of the unstable_cache key; keep it in the signature.
     void userId;
@@ -1051,7 +1077,7 @@ const getCachedRevenueChart = unstable_cache(
       "Bieu do doanh thu",
       "dashboard.revenueChart",
       [],
-      () => queryRevenueChart(supabase, access.visibility),
+      () => queryRevenueChart(supabase, access.visibility, period),
     );
   },
   ["dashboard-revenue-v1"],
@@ -1062,12 +1088,13 @@ const getCachedRevenueChart = unstable_cache(
 );
 
 export const getDashboardRevenueChartSection = cache(
-  async (): Promise<DashboardSectionResult<RevenueChartData[]>> => {
+  async (period = currentPeriod()): Promise<DashboardSectionResult<RevenueChartData[]>> => {
     const access = await getDashboardAccess();
     return getCachedRevenueChart(
       access.userId,
       access.employeeId ?? "",
       access.role,
+      period,
     );
   },
 );
@@ -1077,6 +1104,7 @@ const getCachedServiceBreakdown = unstable_cache(
     userId: string,
     employeeId: string,
     role: Role,
+    period: DashboardPeriod,
   ): Promise<DashboardSectionResult<ServiceBreakdownData[]>> => {
     // userId is part of the unstable_cache key; keep it in the signature.
     void userId;
@@ -1087,7 +1115,7 @@ const getCachedServiceBreakdown = unstable_cache(
       "Phan bo dich vu",
       "dashboard.serviceBreakdown",
       [],
-      () => queryServiceBreakdown(supabase, access.visibility),
+      () => queryServiceBreakdown(supabase, access.visibility, period),
     );
   },
   ["dashboard-services-v1"],
@@ -1098,12 +1126,13 @@ const getCachedServiceBreakdown = unstable_cache(
 );
 
 export const getDashboardServiceBreakdownSection = cache(
-  async (): Promise<DashboardSectionResult<ServiceBreakdownData[]>> => {
+  async (period = currentPeriod()): Promise<DashboardSectionResult<ServiceBreakdownData[]>> => {
     const access = await getDashboardAccess();
     return getCachedServiceBreakdown(
       access.userId,
       access.employeeId ?? "",
       access.role,
+      period,
     );
   },
 );

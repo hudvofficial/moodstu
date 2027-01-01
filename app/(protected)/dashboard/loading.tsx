@@ -1,4 +1,14 @@
 import { SkeletonCard } from "@/components/ui/skeleton";
+import { DashboardView } from "@/components/dashboard/desktop/dashboard-view";
+import { DesktopSkeleton } from "@/components/dashboard/desktop/dashboard-skeleton";
+
+export default function DashboardLoading() {
+  return (
+    <DashboardView desktop={<DesktopSkeleton />}>
+      <ClassicLoading />
+    </DashboardView>
+  );
+}
 
 function QuickAccessSkeleton() {
   return (
@@ -80,7 +90,7 @@ function ListSkeleton({ className }: { className?: string }) {
   );
 }
 
-export default function DashboardLoading() {
+function ClassicLoading() {
   return (
     <div className="main-container">
       {/* Quick Access Grid (mobile only) */}

@@ -1,0 +1,41 @@
+# Dashboard desktop A — 2026-12-31 · Codex
+
+## Quyết định và phạm vi
+
+Chủ dự án đã chọn và yêu cầu triển khai mẫu A sau khi xem trước, giữ chức năng hiện tại và nguyên giao diện mobile. Bản tham chiếu là Mood-A.png trong thư mục visualizations/2026/12/31/01a2ccef-7ef5-75e0-9273-9636e3993af2. Kế thừa origin/main 4a5ff41f v2.0.16 trong worktree dashboard-desktop-a để bảo toàn hai worktree đang có sửa đổi khác.
+
+- Chỉ thay /dashboard desktop từ lg (1024px). Giữ nhánh có sẵn cho điện thoại và tablet, không sửa giao diện route khác.
+- Triển khai bốn chỉ số tiền, hai số hợp đồng trong phần dịch vụ, biểu đồ, nhắc thu và lịch. Áp phong cách A cho header/menu trong phạm vi trang này. Dùng đúng nguồn, quyền, trạng thái, liên kết và làm mới sẵn có. Không ghi dữ liệu mẫu vào sản phẩm.
+- Kiểm tra tầng dữ liệu trước khi chốt mức chi tiết. Không thay schema, RLS, pipeline tài chính, phụ thuộc hay cache. Giữ chế độ tối và thao tác bàn phím.
+- Trước sửa đo baseline component thật trên 320/390/768/1023. Sau sửa so ảnh và đích điều hướng, kiểm 1024, laptop và desktop rộng, quyền hạn chế, danh sách trống, số lớn, trạng thái lỗi.
+- Theo agent/AGENT_RULES.md §2b, vault/10-nen-tang/responsive-3-tier.md và .github/workflows/ci.yml, dùng npm ci, test độc lập với dữ liệu fixture, lint file đổi, typecheck, build như CI (không cấp khóa thật). Tác động cục bộ chỉ worktree, .next, node_modules, trình duyệt và cổng loopback tạm. Không E2E ghi DB dùng chung. Giữ diff chờ xem trước khi push.
+
+## 2027-01-01 · Tiếp tục theo lựa chọn A
+
+Đã ghép bản A vào desktop, dùng lại các nguồn sổ kỳ, biểu đồ két, thống kê dịch vụ, lịch, nhắc thu và cờ bán thiệp hiện hành. Chọn trong sáu kỳ gần nhất. Kỳ áp dụng cho số tháng, giữ công nợ và lịch theo hiện tại. Không tạo số liệu ngày, giờ hẹn hay lịch sử nợ giả. Chỉ số lợi nhuận có thể âm. Giữ mã tiền tệ VND chung, ThemeToggle và cơ chế realtime chung. Không thay đổi quy tắc ngày giao.
+
+Lượt đầu trong môi trường thử cục bộ dùng AppShell và các thành phần thật, tách truy vấn và các thao tác ngoài bằng fixture. Chromium và WebKit khớp ảnh đầu và cuối màn hình cùng nội dung và URL ở 320, 390, 430, 768, 1023. Desktop 1366 giữ đủ 21 liên kết nội dung và 14 mục điều hướng. Phát hiện mục cuối bị che ở 1024 và dư 7 px ở 1900, sẽ sửa và kiểm lại. Kiểm tra tĩnh verify-dashboard cũ còn đòi payment_plans trái với ADR-016 M4 và migration 20260826180000. Cập nhật kiểm tra để khóa đúng finance_pending_collections và ngày giao. Không thực thi SQL hay gọi DB thật.
+
+## 2027-01-01 · Codex · Kết quả triển khai A
+
+Nhánh `feat/dashboard-desktop-a` tại `dashboard-desktop-a` dựa trên `4a5ff41f`, v2.0.16. Mục tiêu đã duyệt là đưa thu tiền và lịch vào cùng màn hình với chỉ số tháng, giữ các chức năng của Tổng quan và giữ giao diện cũ dưới 1024 px. Đã hoàn tất mã cục bộ và kiểm tra bản xem thử.
+
+### Mã và quyết định
+
+- `app/(protected)/dashboard/{page,loading}.tsx`, `components/layout/{app-shell,sidebar}.tsx`, `hooks/use-mobile.ts`, `lib/navigation.ts` chọn giao diện theo chiều rộng. SSR chọn bằng CSS, sau khi biết kích thước chỉ giữ cây đang hiển thị. Header và style riêng giới hạn ở desktop /dashboard. Menu tự thu gọn trong khoảng 1024–1279 như trước. Dùng chung danh mục và quyền.
+- `components/dashboard/desktop/` gồm `desktop-dashboard.tsx`, `dashboard-skeleton.tsx`, `dashboard-view.tsx`, `desktop.css`, `toolbar.tsx`, `metrics.tsx`, `income-chart.tsx`, `services.tsx`, `activity.tsx`. Bốn thẻ tiền và hai chỉ số hợp đồng giữ đủ sáu đích. Có tìm không dấu trong mục và liên kết đang hiển thị, Ctrl/Cmd K, tạo nhanh theo quyền, phím Escape, chọn kỳ và thông báo. Dùng liên kết nội trang cho hai mục thông báo để cả tiêu điểm bàn phím và :target tới đúng khung. Sửa tràn menu tại 1024 và màn cao 841–912 px.
+- `lib/api/dashboard.ts`, `lib/dashboard-period.ts`, `types/dashboard.ts` dùng chung dữ liệu với bản cũ. Kỳ chọn giới hạn trong sáu tháng, được đưa vào khóa cache cùng quyền và người dùng. Giữ cơ chế cache, thẻ vô hiệu hóa, TTL, luồng realtime và truy vấn có phân quyền. Công nợ, nhắc thu và lịch vẫn tính theo hiện tại. Biểu đồ 3/6 tháng dùng doanh thu từ sổ kỳ và tiền thu từ nguồn biểu đồ két hiện hành. Đây là độ chi tiết nguồn hiện có, không nội suy dữ liệu từng ngày từ mockup. Thiếu dữ liệu năm trước thì bỏ so sánh tương ứng. Lỗi tổng hợp hợp đồng/công nợ được đánh dấu riêng, giữ các phần sổ kỳ dùng được. Lịch 14 ngày dùng giờ và địa điểm nếu có. Giữ quy tắc ngày giao ADR-016 M4.
+- `scripts/verify-dashboard.mjs`, `tests/unit/dashboard-desktop.test.ts`, `tests/e2e/dashboard-kpi-ledger.spec.ts` kiểm tra dữ liệu, quyền, điều hướng, nhánh giao diện và thay điều kiện cũ về payment_plans bằng quy tắc nhắc thu hiện hành. Không thêm phụ thuộc, thay schema, chỉnh RLS hay ghi dữ liệu kinh doanh.
+
+### Bằng chứng và cách kiểm tra lại
+
+- `npm ci --prefer-offline`, ESLint trên các tệp mã đã đổi, `node --check scripts/verify-dashboard.mjs`, `npm run verify:dashboard`, `npx --no-install next typegen`, `npx --no-install tsc --noEmit` đều đạt. `npm run build` với biến CI giả, 41/41 trang tĩnh, kiểm tra PWA đạt. Cảnh báo cấu hình npm, dữ liệu Browserslist và Sentry có sẵn. Không dùng khóa Supabase thật.
+- `npx --no-install jest --runInBand --runTestsByPath tests/unit/dashboard-desktop.test.ts tests/unit/app-shell-route-mode.test.ts tests/unit/roles-matrix.test.ts tests/unit/finance-utils.test.ts tests/unit/fallback-limits.test.ts` đạt 55/55. Mô phỏng RPC và ngoại lệ, có giao năm, thiếu lịch sử, lỗi từng phần, năm vai trò, mốc lịch và trạng thái giao.
+- AppShell, CSS, phông chữ và các thành phần thực chạy trong môi trường thử cùng dữ liệu minh họa trên loopback. Dựng lại từ worktree bằng `node ../tmp/dashboard-lab.cjs` và `node ../tmp/dashboard-control.cjs`. Hai thư mục tương ứng là `../tmp/mood-desktop-lab-4a5ff41f` và `../tmp/mood-desktop-control-4a5ff41f`. Mỗi thư mục dùng `node node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port PORT` với cổng 47362 và 47363. Từ worktree chạy `node ../tmp/dashboard-pair.cjs ENGINE`, `node ../tmp/dashboard-final.cjs final ENGINE`, `node ../tmp/dashboard-sweep.cjs ENGINE`, `node ../tmp/dashboard-qa.cjs ENGINE` lần lượt với chromium và webkit. Báo cáo và ảnh ở `../tmp/dash-a-evidence`. Đã tắt bản đối chứng cổng 47363 sau thử.
+- Desktop có 18/18 lượt chụp tại 9 kích thước mỗi trình duyệt, 14/14 mục menu, 21/21 đích nội dung giữ nguyên với cùng dữ liệu admin. Kiểm 400 tổ hợp mỗi trình duyệt (1024–2560 × 690–1261), không tràn trang, mục menu bị che hay giao nhau ở thanh công cụ. Tại 1366 × 768, phần phải cuộn của trang chính từ 708 px về 0 px, menu từ 83 px về 0 px. Tại 1900 × 912, trang chính từ 564 px về 0 px. Kiểm cả dòng cuối danh sách lịch và nhắc thu, thu/mở menu, đổi 3/6 tháng, đường/cột, chú giải, tooltip, tìm kiếm, đổi kỳ, phím tắt, quyền, số âm và dài, trạng thái rỗng và lỗi. Không lỗi JavaScript trong bài thử. Khi chuyển ngang qua mốc 1024, biểu đồ cũ có thể cảnh báo Recharts về kích thước lúc khởi tạo, cũng thấy trên đối chứng.
+- Mobile/tablet so sánh tệp ảnh PNG từ đầu đến cuối trang với bản gốc `4a5ff41f`, 41/41 cặp trên Chromium và 41/41 cặp WebKit trùng từng byte tại 320, 375, 390, 430, 767, 768, 820, 1023 px. Mỗi cỡ giữ 41 liên kết hiển thị, nội dung và kích thước của trang. Đây là thử nghiệm trình duyệt với khung mô phỏng, chưa kiểm trên thiết bị vật lý.
+- Trình duyệt in-app kiểm kích thước thực 1900 × 912, laptop, các mốc 1023/1024 và 390, thay kỳ và các điều khiển. Đã mở [bản A tương tác](http://127.0.0.1:47362/desktop-a.html) cho phép chọn kích thước. Trang so sánh ngoại tuyến có 7 cỡ và 14 ảnh trước/sau. Tệp `Mood-A-Compare.html`, `Mood-A-Desktop-Implemented.png`, `Mood-A-1900.png`, `Mood-Dashboard-A.diff` ở thư mục visualizations nêu đầu tài liệu. Bản diff gồm 22 tệp, kiểm bằng index tạm từ HEAD, không làm thay đổi staging.
+
+### Giới hạn bàn giao
+
+Giao diện đã nối nguồn và quyền ứng dụng trong mã. Dữ liệu trong ảnh và bản xem thử là minh họa. Thử cục bộ cô lập đăng nhập, điều hướng nghiệp vụ ngoài dashboard, thao tác ghi và realtime. Không chạy E2E có tạo người dùng hoặc dò Supabase dùng chung. ThemeToggle dùng lại cơ chế chung của ứng dụng đang giữ giao diện sáng. Không đổi phiên bản, commit, push hay deploy. Theo `agent/AGENT_RULES.md` §2, chủ dự án xem diff trước khi push main vì thao tác này phát hành trực tiếp.

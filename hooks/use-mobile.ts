@@ -33,6 +33,15 @@ export function useIsMobile() {
   );
 }
 
+/** Null during SSR. CSS can select the right layout before hydration. */
+export function useDesktopViewport() {
+  return React.useSyncExternalStore<boolean | null>(
+    (onStoreChange) => subscribeToQuery(mediaQueries.desktop, onStoreChange),
+    () => window.innerWidth >= BREAKPOINTS.lg,
+    () => null,
+  );
+}
+
 /**
  * Hook: useIsTablet
  * Returns true when viewport is 640px-1023px (sm: to lg:)

@@ -16,6 +16,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { canAccess, type Role } from "@/types/roles";
 
 export type MenuGroup = "daily" | "management" | "assets" | "system";
 
@@ -170,6 +171,11 @@ export const MODULES: ModuleConfig[] = [
     mobileOnly: true,
   },
 ];
+
+/** The desktop sidebar, dashboard search and shortcuts expose the same modules. */
+export function getDesktopModules(role: Role) {
+  return MODULES.filter(item => !item.mobileOnly && canAccess(role, item.id));
+}
 
 export const MODULE_MAP = Object.fromEntries(
   MODULES.map((moduleConfig) => [moduleConfig.id, moduleConfig]),

@@ -1,4 +1,8 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
+import { DashboardView } from "@/components/dashboard/desktop/dashboard-view";
+import { DesktopSkeleton } from "@/components/dashboard/desktop/dashboard-skeleton";
+import { DesktopDashboard } from "@/components/dashboard/desktop/desktop-dashboard";
+import { dashboardPeriod, selectedPeriod } from "@/lib/dashboard-period";
 import Link from "next/link";
 import { fetchInventoryCredit } from "@/app/actions/inventory-credit-actions";
 import { creditPath, creditVisible } from "@/lib/inventory-credit";
@@ -29,6 +33,7 @@ import {
   requireDashboardAccess,
 } from "@/lib/api/dashboard";
 import type { DashboardVisibility, DashboardKPIs } from "@/types/dashboard";
+import type { Role } from "@/types/roles";
 import { formatVnd } from "@/lib/utils";
 
 export const metadata = { title: "Tổng quan" };
@@ -76,8 +81,7 @@ function ListSkeleton() {
  * trước khi server gửi được byte HTML đầu tiên.
  */
 function DashboardSkeleton() {
-  const now = new Date();
-  const periodLabel = `Tháng ${now.getMonth() + 1}/${now.getFullYear()}`;
+  const periodLabel = dashboardPeriod().label;
 
   return (
     <div className="main-container">
@@ -295,10 +299,12 @@ async function EventsSection({ visibility }: { visibility: DashboardVisibility }
   );
 }
 
+const getCreditAlerts = cache(async () => fetchInventoryCredit({ filter: "alerts" }));
+
 async function PaymentsSection({ visibility }: { visibility: DashboardVisibility }) {
   const [result, credit] = await Promise.all([
     getDashboardPaymentRemindersSection(),
-    creditVisible && visibility.canViewFinancials ? fetchInventoryCredit({ filter: "alerts" }) : null,
+    creditVisible && visibility.canViewFinancials ? getCreditAlerts() : null,
   ]);
   return (
     <>
@@ -321,20 +327,45 @@ async function PaymentsSection({ visibility }: { visibility: DashboardVisibility
 // Được bọc trong <Suspense> bên dưới để KHÔNG chặn TTFB của trang.
 // ---------------------------------------------------------------------------
 
-async function DashboardContent() {
+type DashboardPageProps = { searchParams: Promise<{ period?: string | string[] }> };
+
+async function DashboardContent({ searchParams }: DashboardPageProps) {
   // ⚡ Auth check nằm ở đây — chạy song song với việc React stream skeleton về client.
   // Vercel edge: trung bình 5-6 giây → người dùng thấy skeleton ngay lập tức
   // thay vì màn hình trắng.
-  const access = await requireDashboardAccess();
+  const [access, params] = await Promise.all([requireDashboardAccess(), searchParams]);
   const { visibility, role } = access;
 
   const now = new Date();
-  const periodLabel = `Tháng ${now.getMonth() + 1}/${now.getFullYear()}`;
+  const current = dashboardPeriod(now);
+  const period = selectedPeriod(current, params?.period);
 
   return (
-    <div className="main-container">
+    <>
       <DashboardRealtimeRefresh visibility={visibility} />
+      <DashboardView desktop={
+        <DesktopDashboard
+          role={role}
+          visibility={visibility}
+          now={now}
+          current={current}
+          period={period}
+          credit={creditVisible && visibility.canViewFinancials ? getCreditAlerts() : null}
+        />
+      }>
+        <ClassicDashboard role={role} visibility={visibility} periodLabel={current.label} />
+      </DashboardView>
+    </>
+  );
+}
 
+function ClassicDashboard({ role, visibility, periodLabel }: {
+  role: Role;
+  visibility: DashboardVisibility;
+  periodLabel: string;
+}) {
+  return (
+    <div className="main-container">
       <DashboardHeader periodLabel={periodLabel} />
 
       <QuickAccessGrid role={role} />
@@ -382,10 +413,10 @@ async function DashboardContent() {
 // ✅ DashboardContent được stream xuống sau khi requireDashboardAccess() resolve.
 // ---------------------------------------------------------------------------
 
-export default function DashboardPage() {
+export default function DashboardPage(props: DashboardPageProps) {
   return (
-    <Suspense fallback={<DashboardSkeleton />}>
-      <DashboardContent />
+    <Suspense fallback={<DashboardView desktop={<DesktopSkeleton />}><DashboardSkeleton /></DashboardView>}>
+      <DashboardContent {...props} />
     </Suspense>
   );
 }
