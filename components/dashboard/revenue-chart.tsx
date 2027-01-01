@@ -48,7 +48,7 @@ export function RevenueChart({
       ) : (
         <div className="chart-focus-reset h-64 lg:h-72 w-full pb-4">
           <SafeResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ left: -15, right: 10, top: 10, bottom: 0 }}>
+            <BarChart data={data} margin={{ left: 2, right: 10, top: 10, bottom: 0 }}>
               <CartesianGrid stroke="var(--color-border)" vertical={false} />
               <XAxis
                 dataKey="month"
@@ -63,11 +63,12 @@ export function RevenueChart({
                 tickLine={false}
                 axisLine={false}
                 fontSize={11}
-                tickMargin={8}
+                tickSize={0}
+                tickMargin={6}
                 tickFormatter={(value) =>
                   `${Math.round(Number(value) / 1_000_000)}tr`
                 }
-                width={50}
+                width="auto"
               />
               <Tooltip
                 cursor={{ fill: "var(--color-bg-hover)" }}

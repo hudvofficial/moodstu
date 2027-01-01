@@ -225,7 +225,7 @@ export default function FinancialDashboard({
                 return (
                   <div
                     key={plan.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-interactive/25 bg-interactive/5 px-3 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-xl bg-interactive/5 px-3.25 py-2.75 shadow-xs"
                   >
                     <div className="flex min-w-0 items-start gap-2.5">
                       <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-interactive" />
@@ -254,7 +254,7 @@ export default function FinancialDashboard({
                           unstyled
                           type="button"
                           onClick={() => onCollectPlan?.(plan.id)}
-                          className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg border border-interactive/30 bg-bg-card px-2.5 text-caption font-semibold text-interactive transition-colors hover:bg-interactive hover:text-white"
+                          className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg bg-bg-card px-2.75 shadow-sm text-caption font-semibold text-interactive-hover hover:bg-interactive-hover hover:text-white active:bg-interactive-hover active:text-white"
                         >
                           Thu
                         </Button>
