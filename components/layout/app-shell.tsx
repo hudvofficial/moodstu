@@ -19,6 +19,7 @@ import { getAppShellRouteMode } from "@/lib/app-shell-route-mode";
 import { FinanceRealtimeRefresh } from "@/components/finance/finance-realtime-refresh";
 import { FinanceNavGuard } from "@/components/finance/finance-nav-guard";
 import { LastPathCookie } from "./last-path-cookie";
+import "./desktop-shell.css";
 
 const NavigationWarmup = dynamic(
   () => import("./navigation-warmup").then((mod) => mod.NavigationWarmup),
@@ -103,7 +104,7 @@ export function AppShell({ children, role, userName }: AppShellProps) {
           role={role}
           userName={userName}
           forcedCollapsed={isTabletChrome}
-          dashboard={dashboard}
+          variant="desktop"
           className={cn(
             "hidden lg:flex",
             isTabletChrome && "w-20"
@@ -129,7 +130,7 @@ export function AppShell({ children, role, userName }: AppShellProps) {
                  <X className="w-5 h-5" />
                </button>
             </div>
-            <Sidebar role={role} userName={userName} className="w-full h-full" />
+            <Sidebar variant="drawer" role={role} userName={userName} className="w-full h-full" />
           </div>
         </div>
       )}

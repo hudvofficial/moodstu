@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.19] - 2027-01-01
+
+### Changed
+
+- Trên máy tính, các trang dùng chung thanh điều hướng của trang Tổng quan. Mục đang mở được tô sáng, kể cả khi xem chi tiết hợp đồng hoặc khách hàng.
+- Trên màn hình thấp, thanh điều hướng tự cuộn đến mục đang mở. Các mục hiển thị theo quyền của từng tài khoản và giao diện di động được giữ nguyên.
+
+### Fixed
+
+- Nút thu gọn menu đã có vùng bấm riêng để tránh mở nhầm trang Tổng quan khi bấm cạnh logo.
+
 ## [2.0.18] - 2027-01-01
 
 ### Fixed

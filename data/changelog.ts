@@ -20,6 +20,15 @@ export const CHANGELOG_EMOJI: Record<string, string> = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.0.19",
+    date: "2027-01-01",
+    changes: [
+      { type: "ui", text: "Trên máy tính, các trang dùng chung thanh điều hướng của trang Tổng quan. Mục đang mở được tô sáng, kể cả khi xem chi tiết hợp đồng hoặc khách hàng." },
+      { type: "ui", text: "Trên màn hình thấp, thanh điều hướng tự cuộn đến mục đang mở. Các mục hiển thị theo quyền của từng tài khoản và giao diện di động được giữ nguyên." },
+      { type: "fix", text: "Nút thu gọn menu đã có vùng bấm riêng để tránh mở nhầm trang Tổng quan khi bấm cạnh logo." },
+    ],
+  },
+  {
     version: "2.0.18",
     date: "2027-01-01",
     changes: [

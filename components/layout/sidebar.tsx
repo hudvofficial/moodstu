@@ -4,8 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import type { Role } from "@/types/roles";
-import { getDesktopModules, GROUP_LABELS, getMenuGroups } from "@/lib/navigation";
+import { canAccess, type Role } from "@/types/roles";
+import { DEFAULT_MODULE, getDesktopModules, GROUP_LABELS, getMenuGroups } from "@/lib/navigation";
 import { ChevronLeft, ChevronRight, LayoutDashboard, LogOut, PanelLeftClose } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
@@ -27,14 +27,29 @@ interface SidebarProps {
   userName?: string;
   className?: string;
   forcedCollapsed?: boolean;
-  dashboard?: boolean;
+  variant: "desktop" | "drawer";
 }
 
-export function Sidebar({ role, userName, className, forcedCollapsed = false, dashboard = false }: SidebarProps) {
+export function Sidebar({ role, userName, className, forcedCollapsed = false, variant }: SidebarProps) {
+  const desktop = variant === "desktop";
   const pathname = usePathname();
   const [isCollapsed, setIsCollapsed] = React.useState(false);
   const effectiveCollapsed = forcedCollapsed || isCollapsed;
   const prefetchOnHover = usePrefetchOnHover();
+  const navRef = React.useRef<HTMLElement>(null);
+
+  // ResizeObserver runs on entry too, including after a direct link or a zoom change.
+  React.useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const observer = new ResizeObserver(() => {
+      if (nav.clientHeight && nav.scrollHeight > nav.clientHeight) {
+        nav.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+      }
+    });
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [pathname, effectiveCollapsed]);
 
   const filteredMenu = getDesktopModules(role);
 
@@ -51,9 +66,10 @@ export function Sidebar({ role, userName, className, forcedCollapsed = false, da
 
   return (
     <aside
-      data-collapsed={dashboard ? effectiveCollapsed : undefined}
+      data-collapsed={desktop ? effectiveCollapsed : undefined}
       className={cn(
         "relative flex h-full min-h-0 flex-col bg-bg-card shadow-(--shadow-sidebar) transition-[width] duration-300 ease-in-out z-50",
+        desktop && "desktop-sidebar",
         effectiveCollapsed ? "w-20" : "w-64",
         className
       )}
@@ -63,10 +79,10 @@ export function Sidebar({ role, userName, className, forcedCollapsed = false, da
     >
       {/* Logo Section — Click → Dashboard */}
       <Link
-        href="/dashboard"
-        title={dashboard ? `Mood Studio · Hệ thống quản lý v${packageJson.version}` : undefined}
+        href={DEFAULT_MODULE.href}
+        title={desktop ? `Mood Studio · Hệ thống quản lý v${packageJson.version}` : undefined}
         prefetch={false}
-        onPointerEnter={() => prefetchOnHover("/dashboard")}
+        onPointerEnter={() => prefetchOnHover(DEFAULT_MODULE.href)}
         className="p-4 flex items-center gap-3 overflow-hidden text-nowrap group hover:opacity-90 transition-opacity"
       >
         {/* Logo icon — V1 style: bo vuông nhẹ, nền primary, logo trắng */}
@@ -89,10 +105,16 @@ export function Sidebar({ role, userName, className, forcedCollapsed = false, da
       </Link>
 
       {/* Navigation — Grouped like V1 */}
-      <nav className="flex-1 px-3 overflow-y-auto pt-2 scrollbar-hide">
-        {dashboard && (
-          <Link href="/dashboard" prefetch={false} aria-current="page" title="Tổng quan"
-            aria-label="Tổng quan" className="da-overview">
+      <nav ref={desktop ? navRef : undefined} className="flex-1 px-3 overflow-y-auto pt-2 scrollbar-hide">
+        {desktop && canAccess(role, DEFAULT_MODULE.id) && (
+          <Link
+            href={DEFAULT_MODULE.href}
+            prefetch={false}
+            onPointerEnter={() => prefetchOnHover(DEFAULT_MODULE.href)}
+            aria-current={pathname === DEFAULT_MODULE.href ? "page" : undefined}
+            title="Tổng quan"
+            aria-label="Tổng quan"
+          >
             <LayoutDashboard />
             {!effectiveCollapsed && <span>Tổng quan</span>}
           </Link>
@@ -125,8 +147,8 @@ export function Sidebar({ role, userName, className, forcedCollapsed = false, da
                   return (
                     <Link
                       key={item.id}
-                      title={dashboard && effectiveCollapsed ? item.label : undefined}
-                      aria-label={dashboard && effectiveCollapsed ? item.label : undefined}
+                      title={desktop && effectiveCollapsed ? item.label : undefined}
+                      aria-label={desktop && effectiveCollapsed ? item.label : undefined}
                       href={item.href}
                       prefetch={false}
                       onPointerEnter={() => prefetchOnHover(item.href)}
@@ -144,7 +166,7 @@ export function Sidebar({ role, userName, className, forcedCollapsed = false, da
                       <Icon className={cn("w-5 h-5 shrink-0", isActive ? "text-primary" : "text-text-muted group-hover:text-primary transition-colors")} />
                       {!effectiveCollapsed && (
                         <span className="text-sm font-semibold tracking-tight animate-in fade-in slide-in-from-left-2 duration-300">
-                          {dashboard && item.id === "calendar" ? item.label : item.shortLabel || item.label}
+                          {desktop && item.id === "calendar" ? item.label : item.shortLabel || item.label}
                         </span>
                       )}
                       {/* Tooltip for collapsed state */}
@@ -201,7 +223,7 @@ export function Sidebar({ role, userName, className, forcedCollapsed = false, da
         className="absolute -right-3 top-12 w-6 h-6 p-0 rounded-full bg-primary border border-primary/30 shadow-md flex items-center justify-center text-white hover:bg-primary/90 hover:scale-110 transition-all z-30 hidden lg:flex cursor-pointer outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-0" disabled={forcedCollapsed}
         aria-label={effectiveCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
       >
-        {effectiveCollapsed ? <ChevronRight className="w-4 h-4" /> : dashboard ? <PanelLeftClose size={16} /> : <ChevronLeft className="w-4 h-4" />}
+        {effectiveCollapsed ? <ChevronRight className="w-4 h-4" /> : desktop ? <PanelLeftClose size={16} /> : <ChevronLeft className="w-4 h-4" />}
       </Button>
     </aside>
   );

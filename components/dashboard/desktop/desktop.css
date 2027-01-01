@@ -1,28 +1,17 @@
-/* The classic dashboard, mobile drawer and other routes use the existing shell.
-   The only element with data-dashboard is the desktop shell on /dashboard. */
+/* Page content only. AppShell owns the shared desktop palette and navigation. */
 @media (min-width: 1024px) {
   [data-dashboard] {
     --da-bg: #f7f5f0;
-    --da-card: #fffefc;
-    --da-side: #fffdf9;
-    --da-ink: #31251e;
-    --da-soft: #76675b;
-    --da-muted: #887461;
-    --da-line: #8b5435;
     --da-gold: #d68a32;
     --da-green: #2e7459;
     --da-red: #b54329;
-    --da-border: #e9e1d7;
-    --da-hover: #f6efe7;
     --da-gap: clamp(16px, min(1.32vw, 2.3vh), 24px);
     --da-outer: clamp(22px, 2.2vw, 46px);
     --da-pad: clamp(19px, 1.56vw, 30px);
-    --da-bar: clamp(80px, 10vh, 108px);
     --da-height: clamp(132px, 15.9vh, 176px);
     --da-middle: clamp(310px, 37vh, 416px);
     --da-lower: clamp(250px, 30vh, 345px);
     --da-radius: 17px;
-    --da-body: clamp(13px, .92vw, 15px);
     --da-label: clamp(12px, .81vw, 14px);
     background: var(--da-bg);
     color: var(--da-ink);
@@ -34,154 +23,6 @@
     scrollbar-color: #d5c5b5 transparent;
     scrollbar-width: thin;
     scroll-padding-top: var(--da-bar);
-  }
-
-  /* Navigation */
-  [data-dashboard] > aside {
-    --da-inset: clamp(12px, 1.06vw, 20px);
-    --da-item: clamp(35px, calc(4.56vh - 1px), 48px);
-    padding-inline: var(--da-inset);
-    flex-shrink: 0;
-    background: var(--da-side);
-    border-right: 1px solid var(--da-border);
-    box-shadow: none;
-    color: var(--da-soft);
-  }
-  [data-dashboard] aside[data-collapsed="false"] { width: clamp(218px, 15.4vw, 254px); }
-  [data-dashboard] aside > a {
-    flex: none;
-    height: var(--da-bar);
-    padding: 0 6px;
-    gap: 10px;
-    color: var(--da-ink);
-    max-width: calc(100% - 24px);
-  }
-  [data-dashboard] aside > a > div:first-child {
-    width: 39px;
-    height: 39px;
-    padding: 5px;
-    border-radius: 11px;
-    background: #905f3c;
-    box-shadow: none;
-  }
-  [data-dashboard] aside > a span:first-child {
-    font-size: clamp(17px, 1.21vw, 21px);
-    letter-spacing: -.052em;
-    font-weight: 670;
-    color: inherit;
-  }
-  [data-dashboard] aside > a span + span { display: none; }
-  [data-dashboard] aside > button:not(:disabled) {
-    color: var(--da-muted);
-    box-shadow: none;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    top: calc(var(--da-bar) / 2 - 15px);
-    right: var(--da-inset);
-    width: 30px;
-    height: 30px;
-  }
-  [data-dashboard] aside > button:not(:disabled):hover { background: var(--da-hover); }
-  [data-dashboard] aside nav {
-    min-height: 0;
-    overflow-x: hidden;
-    padding: 1px 0 6px;
-    scrollbar-width: thin;
-    scrollbar-color: #dfd5cb transparent;
-  }
-  [data-dashboard] aside nav > div { margin: 0; }
-  [data-dashboard] aside nav .border-t { display: none; }
-  [data-dashboard] aside nav > div:last-child > .border-t {
-    display: block;
-    margin: 1vh 10px;
-    padding: 0;
-    border-color: var(--da-border);
-  }
-  [data-dashboard] aside nav > div > div:has(> span) {
-    margin: 0;
-    padding: clamp(14px, 2.15vh, 28px) 14px 5px;
-    line-height: 1.2;
-  }
-  [data-dashboard] aside nav > div > div > span {
-    letter-spacing: .115em;
-    font-size: 10.5px;
-    font-weight: 650;
-    color: var(--da-muted);
-  }
-  [data-dashboard] aside nav a {
-    width: 100%;
-    height: var(--da-item);
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    border-radius: 10px;
-    padding: 0 14px;
-    color: #594c42;
-    box-shadow: none;
-    margin: 0;
-  }
-  [data-dashboard] aside nav a span {
-    font-size: var(--da-body);
-    letter-spacing: -.015em;
-    line-height: 1.3;
-    font-weight: 490;
-    white-space: nowrap;
-  }
-  [data-dashboard] aside nav a svg {
-    width: 18px;
-    height: 18px;
-    stroke-width: 1.75;
-    color: var(--da-muted);
-  }
-  [data-dashboard] aside nav a:hover { background: var(--da-hover); }
-  [data-dashboard] aside nav a[aria-current] { background: #f1e5d7; color: #794428; }
-  [data-dashboard] aside nav a[aria-current] svg { color: inherit; stroke-width: 2; }
-  [data-dashboard] aside nav a[aria-current] span { font-weight: 620; }
-  [data-dashboard] aside > .border-t {
-    border-color: var(--da-border);
-    padding: 0 8px;
-    min-height: clamp(62px, 9.1vh, 96px);
-    display: grid;
-    align-items: center;
-  }
-  [data-dashboard] aside form button { color: var(--da-muted); }
-  [data-dashboard] aside p { text-transform: none; letter-spacing: 0; }
-  [data-dashboard] aside p:first-child { color: var(--da-ink); font-size: 14px; font-weight: 580; }
-  [data-dashboard] aside p + p { color: var(--da-soft); font-size: 12px; font-weight: 450; }
-  [data-dashboard] aside .rounded-full.border { background: #ebdcc8; }
-  [data-dashboard] aside .rounded-full.border span { color: #794c2f; }
-  [data-dashboard] aside[data-collapsed="true"] {
-    width: 76px;
-    --da-inset: 10px;
-    --da-item: clamp(32px, calc((100dvh - var(--da-bar) - 132px) / 14), 50px);
-  }
-  [data-dashboard] aside[data-collapsed="true"] > a,
-  [data-dashboard] aside[data-collapsed="true"] nav a { max-width: 100%; justify-content: center; }
-  [data-dashboard] aside[data-collapsed="true"] nav a > div { display: none; }
-  [data-dashboard] aside[data-collapsed="true"] > button:not(:disabled) {
-    right: -12px;
-    background: var(--da-card);
-    border: 1px solid var(--da-border);
-    width: 24px;
-    height: 26px;
-    top: calc(var(--da-bar) / 2 - 13px);
-  }
-  [data-dashboard] aside[data-collapsed="true"] > .border-t { padding-block: 9px; }
-  [data-dashboard] aside[data-collapsed="true"] > .border-t > div { gap: 4px; }
-  /* Match the shell's forced compact menu before the tablet tier hydrates. */
-  @media (max-width: 1279px) {
-    [data-dashboard] aside[data-collapsed="false"] {
-      width: 76px;
-      --da-inset: 10px;
-      --da-item: clamp(32px, calc((100dvh - var(--da-bar) - 132px) / 14), 50px);
-    }
-    [data-dashboard] aside[data-collapsed="false"] > a,
-    [data-dashboard] aside[data-collapsed="false"] nav a { max-width: 100%; justify-content: center; }
-    [data-dashboard] aside[data-collapsed="false"] > a > div + div,
-    [data-dashboard] aside[data-collapsed="false"] nav span,
-    [data-dashboard] aside[data-collapsed="false"] nav div:has(> span),
-    [data-dashboard] aside[data-collapsed="false"] > button { display: none; }
   }
 
   /* Layout and toolbar */
@@ -199,8 +40,7 @@
     line-height: 1.4;
   }
   .da-board :is(a, button) { transition: color .16s, border-color .16s, background-color .16s, box-shadow .16s; }
-  .da-board :is(a, button, li):focus-visible,
-  [data-dashboard] aside a:focus-visible { outline: 2px solid var(--da-line); outline-offset: -2px; }
+  .da-board :is(a, button, li):focus-visible { outline: 2px solid var(--da-line); outline-offset: -2px; }
   .da-board strong { font-weight: 600; }
   .da-board small { font-size: var(--da-label); color: var(--da-soft); }
   .da-board svg { flex-shrink: 0; }
@@ -713,14 +553,10 @@
   @media (max-height: 840px) {
     [data-dashboard] {
       --da-gap: 14px;
-      --da-bar: clamp(65px, 9.1vh, 76px);
       --da-height: clamp(119px, 16.7vh, 138px);
       --da-middle: clamp(270px, 36.6vh, 310px);
       --da-lower: clamp(214px, 30.4vh, 255px);
     }
-    [data-dashboard] > aside { --da-item: clamp(33px, 4.67vh, 39px); }
-    [data-dashboard] aside nav > div > div:has(> span) { padding-block: 1.2vh .55vh; }
-    [data-dashboard] aside > .border-t { min-height: 8.5vh; }
     .da-heading { height: clamp(48px, 6.7vh, 57px); }
     .da-metric { padding-block: clamp(12px, 1.65vh, 15px); }
     .da-metric-title i { height: 27px; width: 27px; }
@@ -734,10 +570,6 @@
   }
   @media (max-height: 750px) {
     [data-dashboard] { --da-gap: 12px; --da-middle: clamp(250px, calc(100vh - 436px), 263px); --da-lower: 214px; }
-    [data-dashboard] > aside { --da-item: 4.7vh; }
-    [data-dashboard] aside nav a { min-height: 31px; }
-    [data-dashboard] aside nav > div > div:has(> span) { padding-block: 6px 3px; }
-    [data-dashboard] aside nav > div:last-child > .border-t { margin-block: 5px; }
     .da-service-body { padding-bottom: 0; }
     .da-panels .da-card { padding-bottom: 9px; }
   }

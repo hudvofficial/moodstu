@@ -1,0 +1,204 @@
+/* Loaded by AppShell, including direct visits to pages outside Home.
+   The drawer never gets .desktop-sidebar. Only Home opts into dashboard content styles. */
+@media (min-width: 1024px) {
+  [data-dashboard], .desktop-sidebar {
+    --da-card: #fffefc;
+    --da-side: #fffdf9;
+    --da-ink: #31251e;
+    --da-soft: #76675b;
+    --da-muted: #887461;
+    --da-line: #8b5435;
+    --da-border: #e9e1d7;
+    --da-hover: #f6efe7;
+    --da-bar: clamp(80px, 10vh, 108px);
+    --da-body: clamp(13px, .92vw, 15px);
+  }
+
+  /* Navigation */
+  aside.desktop-sidebar {
+    --da-inset: clamp(12px, 1.06vw, 20px);
+    --da-item: clamp(35px, calc(4.56vh - 1px), 48px);
+    --da-toggle: 30px;
+    /* Keep the original 1px gutter inside the sidebar's shadow. */
+    --da-end: calc(var(--da-inset) + 1px);
+    padding-inline: var(--da-inset) var(--da-end);
+    flex-shrink: 0;
+    background: var(--da-side);
+    box-shadow: inset -1px 0 var(--da-border);
+    color: var(--da-soft);
+  }
+  aside.desktop-sidebar[data-collapsed="false"] { width: clamp(218px, 15.4vw, 254px); }
+  aside.desktop-sidebar > a {
+    flex: none;
+    height: var(--da-bar);
+    padding: 0 6px;
+    gap: 10px;
+    color: var(--da-ink);
+  }
+  /* Leave room for the button, including its hover scale, outside the Home link. */
+  @media (min-width: 1280px) {
+    aside.desktop-sidebar[data-collapsed="false"] > a {
+      max-width: calc(100% - var(--da-toggle) - 2px);
+      padding-right: 0;
+    }
+  }
+  aside.desktop-sidebar > a > div:first-child {
+    width: 39px;
+    height: 39px;
+    padding: 5px;
+    border-radius: 11px;
+    background: #905f3c;
+    box-shadow: none;
+  }
+  aside.desktop-sidebar > a span:first-child {
+    font-size: clamp(17px, 1.21vw, 21px);
+    letter-spacing: -.052em;
+    font-weight: 670;
+    color: inherit;
+  }
+  aside.desktop-sidebar > a span + span { display: none; }
+  aside.desktop-sidebar > button:not(:disabled) {
+    color: var(--da-muted);
+    box-shadow: none;
+    border: 0;
+    border-radius: 8px;
+    background: #ebdcc8;
+    top: calc((var(--da-bar) - var(--da-toggle)) / 2);
+    right: var(--da-end);
+    width: var(--da-toggle);
+    height: var(--da-toggle);
+  }
+  aside.desktop-sidebar > button:not(:disabled):hover { background: var(--da-hover); }
+  aside.desktop-sidebar nav {
+    min-height: 0;
+    overflow-x: hidden;
+    padding: 1px 0 6px;
+    scroll-padding-block: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: #dfd5cb transparent;
+  }
+  aside.desktop-sidebar nav > div { margin: 0; }
+  aside.desktop-sidebar nav .border-t { display: none; }
+  aside.desktop-sidebar nav > div:last-child > .border-t {
+    display: block;
+    margin: 1vh 10px;
+    padding: 0;
+    height: 1px;
+    border: 0;
+    background: var(--da-border);
+  }
+  aside.desktop-sidebar nav > div > div:has(> span) {
+    margin: 0;
+    padding: clamp(14px, 2.15vh, 28px) 14px 5px;
+    line-height: 1.2;
+  }
+  aside.desktop-sidebar nav > div > div > span {
+    letter-spacing: .115em;
+    font-size: 10.5px;
+    font-weight: 650;
+    color: var(--da-muted);
+  }
+  aside.desktop-sidebar nav a {
+    width: 100%;
+    height: var(--da-item);
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    border-radius: 10px;
+    padding: 0 14px;
+    color: #594c42;
+    box-shadow: none;
+    margin: 0;
+  }
+  aside.desktop-sidebar nav a span {
+    font-size: var(--da-body);
+    letter-spacing: -.015em;
+    line-height: 1.3;
+    font-weight: 490;
+    white-space: nowrap;
+  }
+  aside.desktop-sidebar nav a svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.75;
+    color: var(--da-muted);
+  }
+  aside.desktop-sidebar nav a:hover { background: var(--da-hover); }
+  aside.desktop-sidebar nav a[aria-current] { background: #f1e5d7; color: #794428; }
+  aside.desktop-sidebar nav a[aria-current] svg { color: inherit; stroke-width: 2; }
+  aside.desktop-sidebar nav a[aria-current] span { font-weight: 620; }
+  aside.desktop-sidebar > .border-t {
+    border: 0;
+    box-shadow: inset 0 1px var(--da-border);
+    padding: 1px 8px 0;
+    min-height: clamp(62px, 9.1vh, 96px);
+    display: grid;
+    align-items: center;
+  }
+  aside.desktop-sidebar form button { color: var(--da-muted); }
+  aside.desktop-sidebar p { text-transform: none; letter-spacing: 0; }
+  aside.desktop-sidebar p:first-child { color: var(--da-ink); font-size: 14px; font-weight: 580; }
+  aside.desktop-sidebar p + p { color: var(--da-soft); font-size: 12px; font-weight: 450; }
+  aside.desktop-sidebar > .border-t .rounded-full {
+    background: #ebdcc8;
+    border: 0;
+    box-shadow: inset 0 0 0 1px var(--color-border);
+  }
+  aside.desktop-sidebar > .border-t .rounded-full span { color: #794c2f; }
+  aside.desktop-sidebar[data-collapsed="true"] {
+    width: 76px;
+    --da-inset: 10px;
+    --da-item: clamp(32px, calc((100dvh - var(--da-bar) - 132px) / 14), 50px);
+  }
+  aside.desktop-sidebar[data-collapsed="true"] > a,
+  aside.desktop-sidebar[data-collapsed="true"] nav a { max-width: 100%; justify-content: center; }
+  aside.desktop-sidebar[data-collapsed="true"] nav a > div { display: none; }
+  aside.desktop-sidebar[data-collapsed="true"] > button {
+    right: -11px;
+  }
+  aside.desktop-sidebar[data-collapsed="true"] > button:not(:disabled) {
+    background: var(--da-card);
+    box-shadow: inset 0 0 0 1px var(--da-border);
+    width: 24px;
+    height: 26px;
+    top: calc(var(--da-bar) / 2 - 13px);
+  }
+  aside.desktop-sidebar[data-collapsed="true"] > .border-t { padding-block: 10px 9px; }
+  aside.desktop-sidebar[data-collapsed="true"] > .border-t > div { gap: 4px; }
+  /* Match the shell's forced compact menu before the tablet tier hydrates. */
+  @media (max-width: 1279px) {
+    aside.desktop-sidebar[data-collapsed="false"] {
+      width: 76px;
+      --da-inset: 10px;
+      --da-item: clamp(32px, calc((100dvh - var(--da-bar) - 132px) / 14), 50px);
+    }
+    aside.desktop-sidebar[data-collapsed="false"] > a,
+    aside.desktop-sidebar[data-collapsed="false"] nav a { max-width: 100%; justify-content: center; }
+    aside.desktop-sidebar[data-collapsed="false"] > a > div + div,
+    aside.desktop-sidebar[data-collapsed="false"] nav span,
+    aside.desktop-sidebar[data-collapsed="false"] nav div:has(> span),
+    aside.desktop-sidebar[data-collapsed="false"] > button { display: none; }
+  }
+  aside.desktop-sidebar :is(a, button):focus-visible { outline: 2px solid var(--da-line); outline-offset: -2px; }
+
+  @media (max-height: 840px) {
+    [data-dashboard], .desktop-sidebar { --da-bar: clamp(65px, 9.1vh, 76px); }
+    aside.desktop-sidebar { --da-item: clamp(33px, 4.67vh, 39px); }
+    aside.desktop-sidebar nav > div > div:has(> span) { padding-block: 1.2vh .55vh; }
+    aside.desktop-sidebar > .border-t { min-height: 8.5vh; }
+  }
+
+  @media (max-height: 750px) {
+    aside.desktop-sidebar { --da-item: 4.7vh; }
+    aside.desktop-sidebar nav a { min-height: 31px; }
+    aside.desktop-sidebar nav > div > div:has(> span) { padding-block: 6px 3px; }
+    aside.desktop-sidebar nav > div:last-child > .border-t { margin-block: 5px; }
+  }
+
+  /* Keep the last entry clear of the fixed account area on short laptops. */
+  @media (max-height: 660px) {
+    aside.desktop-sidebar nav > div > div:has(> span) { padding-block: 4px 1px; }
+    aside.desktop-sidebar > .border-t { min-height: 48px; }
+    aside.desktop-sidebar nav a { min-height: 28px; }
+  }
+}
