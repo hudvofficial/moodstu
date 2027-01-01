@@ -20,6 +20,16 @@ export const CHANGELOG_EMOJI: Record<string, string> = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.0.17",
+    date: "2027-01-01",
+    changes: [
+      { type: "ui", text: "Trên máy tính, trang Tổng quan hiển thị các chỉ số tài chính, khoản cần thu, lịch sắp tới và cơ cấu dịch vụ trên cùng một màn hình. Điện thoại và máy tính bảng dưới 1024 px giữ giao diện cũ." },
+      { type: "new", text: "Chọn một trong sáu tháng gần nhất để xem kết quả kinh doanh. Biểu đồ cho phép so sánh doanh thu với tiền thực thu trong 3 hoặc 6 tháng bằng đường hoặc cột." },
+      { type: "new", text: "Dùng Ctrl K hoặc ⌘ K để tìm nhanh không dấu trong trang Tổng quan. Menu Tạo mới mở hợp đồng, phiếu thu và phiếu chi theo quyền của từng người." },
+      { type: "fix", text: "Các mục cuối của menu bên trái hiển thị đầy đủ trên màn hình laptop. Từ chuông thông báo có thể đi thẳng đến khoản cần thu hoặc lịch sắp tới." },
+    ],
+  },
+  {
     version: "2.0.16",
     date: "2026-12-30",
     changes: [

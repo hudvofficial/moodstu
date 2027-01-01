@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.0.17] - 2027-01-01
+
+### Changed
+
+- Trên máy tính, trang Tổng quan hiển thị các chỉ số tài chính, khoản cần thu, lịch sắp tới và cơ cấu dịch vụ trên cùng một màn hình. Điện thoại và máy tính bảng dưới 1024 px giữ giao diện cũ.
+
+### Added
+
+- Chọn một trong sáu tháng gần nhất để xem kết quả kinh doanh. Biểu đồ cho phép so sánh doanh thu với tiền thực thu trong 3 hoặc 6 tháng bằng đường hoặc cột.
+- Dùng Ctrl K hoặc ⌘ K để tìm nhanh không dấu trong trang Tổng quan. Menu Tạo mới mở hợp đồng, phiếu thu và phiếu chi theo quyền của từng người.
+
+### Fixed
+
+- Các mục cuối của menu bên trái hiển thị đầy đủ trên màn hình laptop. Từ chuông thông báo có thể đi thẳng đến khoản cần thu hoặc lịch sắp tới.
+
 ## [2.0.16] - 2026-12-30
 
 ### Fixed
