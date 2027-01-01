@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.18] - 2027-01-01
+
+### Fixed
+
+- Trên điện thoại và máy tính bảng, biểu đồ Tiền thu theo tháng hiển thị đầy đủ các nhãn như 100tr.
+- Trong Kế hoạch thanh toán của hợp đồng, chữ Thu vẫn hiện rõ khi rê chuột hoặc nhấn nút.
+
+### Changed
+
+- Đợt thanh toán tiếp theo và nút Thu dùng bóng nhẹ thay cho đường viền, giữ nguyên vị trí và kích thước.
+
 ## [2.0.17] - 2027-01-01
 
 ### Changed

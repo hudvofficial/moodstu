@@ -20,6 +20,15 @@ export const CHANGELOG_EMOJI: Record<string, string> = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.0.18",
+    date: "2027-01-01",
+    changes: [
+      { type: "fix", text: "Trên điện thoại và máy tính bảng, biểu đồ Tiền thu theo tháng hiển thị đầy đủ các nhãn như 100tr." },
+      { type: "fix", text: "Trong Kế hoạch thanh toán của hợp đồng, chữ Thu vẫn hiện rõ khi rê chuột hoặc nhấn nút." },
+      { type: "ui", text: "Đợt thanh toán tiếp theo và nút Thu dùng bóng nhẹ thay cho đường viền, giữ nguyên vị trí và kích thước." },
+    ],
+  },
+  {
     version: "2.0.17",
     date: "2027-01-01",
     changes: [
