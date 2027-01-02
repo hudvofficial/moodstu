@@ -15,7 +15,7 @@ import { ScrollContainerProvider } from "@/contexts/scroll-container";
 import { HeaderSlotsProvider } from "@/contexts/header-slots-context";
 import { MobileNavigationProvider } from "@/contexts/mobile-navigation-context";
 import { PullToRefreshProvider } from "@/contexts/pull-to-refresh-context";
-import { getAppShellRouteMode } from "@/lib/app-shell-route-mode";
+import { getAppShellRouteMode, isContractWorkspace } from "@/lib/app-shell-route-mode";
 import { FinanceRealtimeRefresh } from "@/components/finance/finance-realtime-refresh";
 import { FinanceNavGuard } from "@/components/finance/finance-nav-guard";
 import { LastPathCookie } from "./last-path-cookie";
@@ -55,7 +55,8 @@ export function AppShell({ children, role, userName }: AppShellProps) {
   const desktop = useDesktopViewport();
   const isMobile = desktop === false;
   const dashboard = desktop !== false && (
-    pathname === "/dashboard" || (pathname === "/finance/dashboard" && canAccess(role, "finance"))
+    pathname === "/dashboard" || (pathname === "/finance/dashboard" && canAccess(role, "finance")) ||
+    (isContractWorkspace(pathname) && canAccess(role, "contracts"))
   );
   const operationalTier = useDeviceTier("xl");
   const isTabletChrome = operationalTier === "tablet";

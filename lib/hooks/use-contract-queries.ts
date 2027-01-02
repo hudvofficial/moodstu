@@ -171,7 +171,7 @@ export function useContracts(
 ) {
   const queryClient = useQueryClient();
 
-  const { data, error, isLoading, isFetching } = useQuery({
+  const { data, error, isLoading, isFetching, isPlaceholderData } = useQuery({
     queryKey: contractKeys.list(filters),
     queryFn: async () => {
       const result = await getContractList(filters);
@@ -202,6 +202,7 @@ export function useContracts(
     pageSize: data?.pageSize || 20,
     isLoading,
     isFetching,
+    isPlaceholderData,
     error,
     mutate: () => queryClient.invalidateQueries({ queryKey: contractKeys.list(filters) }),
   };

@@ -73,7 +73,7 @@ export function getProgressInfo(tasks: WorkProgressTask[]): ProgressInfo | null 
 
 // ─── COMPONENT ──────────────────────────────────────────
 
-export default function ProgressBadge({ tasks = [] }: { tasks: WorkProgressTask[] }) {
+export default function ProgressBadge({ tasks = [], desktop = false }: { tasks: WorkProgressTask[]; desktop?: boolean }) {
   const progress = getProgressInfo(tasks);
 
   const groups = {
@@ -107,6 +107,7 @@ export default function ProgressBadge({ tasks = [] }: { tasks: WorkProgressTask[
 
   // No tasks
   if (!progress) {
+    if (desktop) return <small>Chưa có việc</small>;
     return (
       <div className="flex items-center justify-center px-3 py-2 rounded-md min-w-30 text-center shadow-xs bg-bg-hover opacity-50">
         <span className="text-tiny font-medium text-text-muted italic">Chưa có task</span>
@@ -115,50 +116,56 @@ export default function ProgressBadge({ tasks = [] }: { tasks: WorkProgressTask[
   }
 
   return (
-    <div {...triggerProps} aria-label="Tiến độ công việc" className="inline-block w-full">
-      {/* Main Badge */}
-      <div
-        className={`flex flex-col gap-1 px-2 py-1.5 rounded-md min-w-30 cursor-help transition-all ${
-          progress.pct === 100
-            ? "bg-success/10"
-            : progress.isOverdue
-              ? "bg-error/10"
-              : "bg-bg-hover shadow-xs"
-        }`}
-      >
-        {/* Row 1: Progress bar + Counter */}
-        <div className="flex items-center gap-2">
-          <div className="h-1.5 flex-1 rounded-full bg-border/30 overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${barColor}`}
-              style={{ width: `${progress.pct}%` }}
-            />
+    <div {...triggerProps} aria-label="Tiến độ công việc" className="inline-block w-full" tabIndex={desktop ? 0 : undefined}>
+      {desktop ? (
+        <div className="ct-progress" data-status={progress.pct === 100 ? "done" : progress.isOverdue ? "late" : "active"}>
+          <span className="ct-track"><i style={{ width: String(progress.pct) + "%" }} /></span>
+          {progress.completed}/{progress.total}
+          {progress.isOverdue && <AlertTriangle aria-label="Quá hạn" size={12} />}
+        </div>
+      ) : (
+        <div
+          className={`flex flex-col gap-1 px-2 py-1.5 rounded-md min-w-30 cursor-help transition-all ${
+            progress.pct === 100
+              ? "bg-success/10"
+              : progress.isOverdue
+                ? "bg-error/10"
+                : "bg-bg-hover shadow-xs"
+          }`}
+        >
+          {/* Row 1: Progress bar + Counter */}
+          <div className="flex items-center gap-2">
+            <div className="h-1.5 flex-1 rounded-full bg-border/30 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                style={{ width: `${progress.pct}%` }}
+              />
+            </div>
+            <span className={`text-xs font-bold shrink-0 ${textColor}`}>
+              {progress.completed}/{progress.total}
+            </span>
           </div>
-          <span className={`text-xs font-bold shrink-0 ${textColor}`}>
-            {progress.completed}/{progress.total}
-          </span>
-        </div>
 
-        {/* Row 2: Status label */}
-        <div className="flex items-center justify-between">
-          {progress.pct === 100 ? (
-            <span className="text-tiny font-bold text-success flex items-center gap-1">
-              <CheckCircle className="w-3 h-3" />
-              Hoàn tất
-            </span>
-          ) : progress.nextTask ? (
-            <span className={`text-tiny font-medium truncate max-w-24 ${textColor}`}>
-              → {getWorkTypeLabel(progress.nextTask.work_type as WorkType)}
-            </span>
-          ) : (
-            <span className="text-tiny text-text-muted">Chờ phân công</span>
-          )}
-          {progress.isOverdue && (
-            <AlertTriangle className="w-3.5 h-3.5 text-error animate-pulse shrink-0" />
-          )}
+          {/* Row 2: Status label */}
+          <div className="flex items-center justify-between">
+            {progress.pct === 100 ? (
+              <span className="text-tiny font-bold text-success flex items-center gap-1">
+                <CheckCircle className="w-3 h-3" />
+                Hoàn tất
+              </span>
+            ) : progress.nextTask ? (
+              <span className={`text-tiny font-medium truncate max-w-24 ${textColor}`}>
+                → {getWorkTypeLabel(progress.nextTask.work_type as WorkType)}
+              </span>
+            ) : (
+              <span className="text-tiny text-text-muted">Chờ phân công</span>
+            )}
+            {progress.isOverdue && (
+              <AlertTriangle className="w-3.5 h-3.5 text-error animate-pulse shrink-0" />
+            )}
+          </div>
         </div>
-      </div>
-
+      )}
       {isOpen && (
         <AnchoredPanel {...panelProps} className="w-56 bg-bg-card rounded-lg shadow-xl p-3 text-left">
           <div className="space-y-3">

@@ -27,6 +27,7 @@ import type { ContractProfitDetailData } from "@/types/finance-dashboard";
 // "Chi tiết hợp đồng"). Số lợi nhuận từ contract_financials (ADR-016) — drawer chỉ liệt kê chi tiết.
 
 interface ContractProfitDetailDrawerProps {
+  unknownWithoutCosts?: boolean;
   contractId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -83,7 +84,7 @@ function Row({ name, sub, amount, amountClassName, tag }: { name: string; sub?: 
   );
 }
 
-export function ContractProfitDetailDrawer({ contractId, open, onOpenChange }: ContractProfitDetailDrawerProps) {
+export function ContractProfitDetailDrawer({ contractId, open, onOpenChange, unknownWithoutCosts = false }: ContractProfitDetailDrawerProps) {
   const router = useRouter();
   const { data, isLoading, error, mutate } = useSWR<ContractProfitDetailData>(
     open && contractId ? `finance_contract_details_${contractId}` : null,
@@ -130,6 +131,7 @@ export function ContractProfitDetailDrawer({ contractId, open, onOpenChange }: C
   };
 
   const fin = data?.financials;
+  const uncosted = unknownWithoutCosts && !fin?.total_cost;
   const contract = data?.contract;
   const costShare = fin && fin.revenue > 0 ? Math.min(100, Math.round((fin.total_cost / fin.revenue) * 100)) : 0;
   const packageTotal = data?.details.filter((d) => d.item_type !== "ADDON").reduce((sum, d) => sum + d.total_amount, 0) ?? 0;
@@ -201,9 +203,11 @@ export function ContractProfitDetailDrawer({ contractId, open, onOpenChange }: C
               <h4 className="section-heading text-text-secondary">
                 Lợi nhuận <span className="text-caption font-normal text-text-muted">(VND)</span>
               </h4>
-              <span className={cn("text-caption font-bold tabular-nums", fin.profit >= 0 ? "text-success" : "text-error")}>
-                {fin.profit_margin.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%
-              </span>
+              {uncosted ? <span className="text-caption text-text-muted">Chưa ghi chi phí</span> : (
+                <span className={cn("text-caption font-bold tabular-nums", fin.profit >= 0 ? "text-success" : "text-error")}>
+                  {fin.profit_margin.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%
+                </span>
+              )}
             </div>
 
             {/* 3 số không có hậu tố VND (đơn vị ở tiêu đề) + nowrap → không gãy dòng ở phone 375 với mọi số tiền */}
@@ -222,10 +226,12 @@ export function ContractProfitDetailDrawer({ contractId, open, onOpenChange }: C
               <div className="my-1 w-px shrink-0 bg-border/50" />
               <div className="min-w-0 flex-1 text-center">
                 <span className="block text-caption text-text-muted">Lợi nhuận</span>
-                <span className={cn("block whitespace-nowrap text-body-sm font-bold tabular-nums", fin.profit >= 0 ? "text-success" : "text-error")}>
-                  {fin.profit > 0 ? "+" : ""}
-                  {formatCurrency(fin.profit)}
-                </span>
+                {uncosted ? <span className="text-caption text-text-muted">Chưa xác định</span> : (
+                  <span className={cn("block whitespace-nowrap text-body-sm font-bold tabular-nums", fin.profit >= 0 ? "text-success" : "text-error")}>
+                    {fin.profit > 0 ? "+" : ""}
+                    {formatCurrency(fin.profit)}
+                  </span>
+                )}
               </div>
             </div>
 

@@ -252,6 +252,8 @@ export interface ContractStats {
   completed: number;
   revenue: number;
   outstanding: number;
+  /** The fallback queries only count contracts. Their zeroes are not measured amounts. */
+  countsOnly?: true;
   growth: {
     total: number;
     active: number;

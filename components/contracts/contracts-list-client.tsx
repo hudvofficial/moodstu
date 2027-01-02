@@ -19,7 +19,7 @@ import {
 } from "react";
 import { usePullToRefreshCallback } from "@/contexts/pull-to-refresh-context";
 import dynamic from "next/dynamic";
-import { Loader2, Plus, SlidersHorizontal } from "lucide-react";
+import { Plus, SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { SelectPill } from "@/components/ui/select/SelectPill";
 import { FAB } from "@/components/ui/fab";
@@ -44,7 +44,9 @@ import { fetchContractNotesClient } from "@/lib/client-direct/contract-drawer";
 import { CompactStats } from "@/components/contracts/compact-stats";
 import { ContractsTable } from "@/components/contracts/contracts-table";
 import { ContractProfitDetailDrawer } from "@/components/finance/dashboard/profit-detail-drawer";
-import { ContractsDropdownFilters } from "@/components/contracts/contracts-dropdown-filters";
+import { useDesktopViewport } from "@/hooks/use-mobile";
+import { DashboardView } from "@/components/dashboard/desktop/dashboard-view";
+import { DesktopContractList } from "./desktop/list";
 import type { ContractListItem } from "@/components/contracts/contract-drawer";
 import { TierSwitch } from "@/components/ui/tier-switch";
 import { TabsFilter } from "@/components/ui/tabs-filter";
@@ -118,6 +120,8 @@ interface ContractsListClientProps {
   initialData?: ContractsInitialData;
   initialFilters?: ContractFilters;
   initialStats?: ContractStats;
+  canViewFinance?: boolean;
+  canManageLifecycle?: boolean;
 }
 
 function toContractListItem(contractRecord: Contract): ContractListItem {
@@ -151,9 +155,13 @@ const ContractsListInner = memo(function ContractsListInner({
   initialData,
   initialFilters,
   initialStats,
+  canViewFinance = false,
+  canManageLifecycle = false,
 }: ContractsListClientProps) {
+  const desktop = useDesktopViewport();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const controller = useContractFilters();
   const {
     filters,
     isPending,
@@ -164,7 +172,7 @@ const ContractsListInner = memo(function ContractsListInner({
     toggleAdvanced,
     applyDateRange,
     setPage,
-  } = useContractFilters();
+  } = controller;
 
   // Local state for advanced date pickers
   const [localStartDate, setLocalStartDate] = useState(filters.startDate);
@@ -184,7 +192,7 @@ const ContractsListInner = memo(function ContractsListInner({
   );
   const initialDataForCurrentFilters =
     initialFiltersKey === currentFiltersKey ? initialData : undefined;
-  const { contracts, total, page, pageSize, isLoading, isFetching, error } = useContracts(
+  const { contracts, total, page, pageSize, isLoading, isFetching, isPlaceholderData, error } = useContracts(
     swrFilters,
     initialDataForCurrentFilters,
   );
@@ -332,209 +340,201 @@ const ContractsListInner = memo(function ContractsListInner({
     return <ContractsListSkeleton />;
   }
 
+  const table = (
+    <ContractsTable
+      contracts={contracts}
+      resultsKey={JSON.stringify({ ...deferredFilters, advanced: undefined })}
+      canViewFinance={canViewFinance}
+      onView={handleView}
+      onEdit={handleEdit}
+      onDelete={handleDelete}
+      onHover={handleHover}
+      onViewProfit={handleViewProfit}
+      page={page}
+      totalPages={totalPages}
+      onPageChange={setPage}
+      total={total}
+      visibleStart={visibleStart}
+      visibleEnd={visibleEnd}
+    />
+  );
+
   return (
     <>
-      <div className="main-container gap-3! lg:flex-1 lg:min-h-0 lg:overflow-hidden">
-        {/* ── Stats + Action (unified container — same pattern as employees) ── */}
-        <div className="flex items-center justify-between gap-4 py-3 px-5 bg-bg-card rounded-xl shadow-xs">
-          <CompactStats stats={displayStats} />
-          <div className="hidden md:flex">
-            <Button
-              unstyled
-              onPointerEnter={() => router.prefetch("/contracts/create")}
-              onFocus={() => router.prefetch("/contracts/create")}
-              onClick={() => router.push("/contracts/create")}
-              className="btn btn-primary gap-2 shrink-0"
-            >
-              <Plus className="w-5 h-5" />
-              <span>Tạo hợp đồng</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* FAB chỉ phone (<768): tablet đã có nút "Tạo hợp đồng" ở trên → tránh nút đôi */}
-        <FAB
-          onClick={() => router.push("/contracts/create")}
-          label="Tạo hợp đồng"
-          wrapperClassName="md:hidden"
-        />
-
-        {/* ── Filter bar: phone pills vs tablet+desktop tabs ── */}
-        <TierSwitch
-          fallback={<div className="h-9 w-full shrink-0" aria-hidden="true" />}
-          phone={
-            <div className="flex flex-nowrap items-center gap-2 overflow-x-auto scrollbar-hide">
-              <TabsFilter
-                tabs={STATUS_TABS}
-                activeTab={filters.status}
-                onChange={setStatus}
-                variant="pills"
-              />
-              <div className="h-5 border-l border-border shrink-0" />
-              <SelectPill
-                value={filters.service}
-                onChange={setService}
-                defaultValue="all"
-                placeholder="Dịch vụ"
-                options={MOBILE_SERVICE_OPTIONS}
-              />
-              <SelectPill
-                value={filters.sort}
-                onChange={setSort}
-                defaultValue="newest"
-                placeholder="Sắp xếp"
-                options={MOBILE_SORT_OPTIONS}
-              />
-            </div>
-          }
-          tablet={
-            <div className="flex flex-nowrap items-center gap-2 overflow-x-auto scrollbar-hide">
-              <TabsFilter
-                tabs={tabsWithCounts}
-                activeTab={filters.status}
-                onChange={setStatus}
-                variant="pills"
-              />
-              <div className="h-5 border-l border-border shrink-0" />
-              <SelectPill
-                value={filters.time}
-                onChange={setTime}
-                defaultValue="all"
-                placeholder="Tháng"
-                options={TABLET_TIME_OPTIONS}
-              />
-              <SelectPill
-                value={filters.service}
-                onChange={setService}
-                defaultValue="all"
-                placeholder="Dịch vụ"
-                options={MOBILE_SERVICE_OPTIONS}
-              />
-              <SelectPill
-                value={filters.sort}
-                onChange={setSort}
-                defaultValue="newest"
-                placeholder="Sắp xếp"
-                options={MOBILE_SORT_OPTIONS}
-              />
+      <DashboardView desktop={
+        <DesktopContractList controller={controller} tabs={tabsWithCounts} stats={stats}
+          statsLoading={statsLoading} canViewFinance={canViewFinance} fetching={isFetching}
+          stale={isPlaceholderData || filters !== deferredFilters} error={error?.message} empty={!contracts.length}>
+          {table}
+        </DesktopContractList>
+      }>
+        <div className="main-container gap-3! lg:flex-1 lg:min-h-0 lg:overflow-hidden">
+          {/* ── Stats + Action (unified container — same pattern as employees) ── */}
+          <div className="flex items-center justify-between gap-4 py-3 px-5 bg-bg-card rounded-xl shadow-xs">
+            <CompactStats stats={displayStats} />
+            <div className="hidden md:flex">
               <Button
                 unstyled
-                onClick={toggleAdvanced}
-                aria-label="Lọc nâng cao"
-                className={`flex size-9 shrink-0 items-center justify-center rounded-md transition-colors ${
-                  filters.advanced
-                    ? "text-primary bg-primary/10 shadow-sm"
-                    : "text-primary bg-primary/5 hover:bg-primary/10 shadow-xs"
-                }`}
+                onPointerEnter={() => router.prefetch("/contracts/create")}
+                onFocus={() => router.prefetch("/contracts/create")}
+                onClick={() => router.push("/contracts/create")}
+                className="btn btn-primary gap-2 shrink-0"
               >
-                <SlidersHorizontal className="w-4 h-4" />
+                <Plus className="w-5 h-5" />
+                <span>Tạo hợp đồng</span>
               </Button>
             </div>
-          }
-          desktop={
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {/* #30a: không overflow-hidden — hẹp thì nhóm dropdown xuống dòng, tab không bao giờ bị cắt chữ */}
-              <div className="min-w-0 flex-1 basis-[560px] overflow-x-auto scrollbar-hide">
+          </div>
+
+          {/* FAB chỉ phone (<768): tablet đã có nút "Tạo hợp đồng" ở trên → tránh nút đôi */}
+          <FAB
+            onClick={() => router.push("/contracts/create")}
+            label="Tạo hợp đồng"
+            wrapperClassName="md:hidden"
+          />
+
+          {/* ── Filter bar: phone pills vs tablet+desktop tabs ── */}
+          <TierSwitch
+            fallback={<div className="h-9 w-full shrink-0" aria-hidden="true" />}
+            phone={
+              <div className="flex flex-nowrap items-center gap-2 overflow-x-auto scrollbar-hide">
+                <TabsFilter
+                  tabs={STATUS_TABS}
+                  activeTab={filters.status}
+                  onChange={setStatus}
+                  variant="pills"
+                />
+                <div className="h-5 border-l border-border shrink-0" />
+                <SelectPill
+                  value={filters.service}
+                  onChange={setService}
+                  defaultValue="all"
+                  placeholder="Dịch vụ"
+                  options={MOBILE_SERVICE_OPTIONS}
+                />
+                <SelectPill
+                  value={filters.sort}
+                  onChange={setSort}
+                  defaultValue="newest"
+                  placeholder="Sắp xếp"
+                  options={MOBILE_SORT_OPTIONS}
+                />
+              </div>
+            }
+            tablet={
+              <div className="flex flex-nowrap items-center gap-2 overflow-x-auto scrollbar-hide">
                 <TabsFilter
                   tabs={tabsWithCounts}
                   activeTab={filters.status}
                   onChange={setStatus}
+                  variant="pills"
                 />
-              </div>
-              <div className="flex shrink-0 items-center gap-3">
-                <ContractsDropdownFilters
-                  time={filters.time}
-                  service={filters.service}
-                  sort={filters.sort}
-                  onTimeChange={setTime}
-                  onServiceChange={setService}
-                  onSortChange={setSort}
-                  onToggleAdvanced={toggleAdvanced}
-                  isAdvancedOpen={filters.advanced}
+                <div className="h-5 border-l border-border shrink-0" />
+                <SelectPill
+                  value={filters.time}
+                  onChange={setTime}
+                  defaultValue="all"
+                  placeholder="Tháng"
+                  options={TABLET_TIME_OPTIONS}
                 />
+                <SelectPill
+                  value={filters.service}
+                  onChange={setService}
+                  defaultValue="all"
+                  placeholder="Dịch vụ"
+                  options={MOBILE_SERVICE_OPTIONS}
+                />
+                <SelectPill
+                  value={filters.sort}
+                  onChange={setSort}
+                  defaultValue="newest"
+                  placeholder="Sắp xếp"
+                  options={MOBILE_SORT_OPTIONS}
+                />
+                <Button
+                  unstyled
+                  onClick={toggleAdvanced}
+                  aria-label="Lọc nâng cao"
+                  className={`flex size-9 shrink-0 items-center justify-center rounded-md transition-colors ${
+                    filters.advanced
+                      ? "text-primary bg-primary/10 shadow-sm"
+                      : "text-primary bg-primary/5 hover:bg-primary/10 shadow-xs"
+                  }`}
+                >
+                  <SlidersHorizontal className="w-4 h-4" />
+                </Button>
               </div>
-            </div>
-          }
-        />
-
-        {/* ── Advanced Filters Panel ── */}
-        {filters.advanced && (
-          <div className="hidden md:grid w-full p-4 bg-surface rounded-md grid-cols-2 lg:grid-cols-4 gap-4 shadow-sm">
-            <DatePicker
-              label="Từ ngày"
-              value={localStartDate}
-              onChange={(date) => setLocalStartDate(date)}
-            />
-            <DatePicker
-              label="Đến ngày"
-              value={localEndDate}
-              onChange={(date) => setLocalEndDate(date)}
-            />
-            <div className="flex items-end">
-              <Button
-                unstyled
-                onClick={handleApplyDateRange}
-                disabled={isPending}
-                className="btn btn-primary w-full"
-              >
-                {isPending ? "Đang áp dụng..." : "Áp dụng bộ lọc"}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* ── Error State ── */}
-        {error && contracts.length === 0 && (
-          <div className="flex items-center justify-center py-16">
-            <p className="error-text">Lỗi tải dữ liệu: {error.message}</p>
-          </div>
-        )}
-
-        {/* ── Table / Card List ── */}
-        {!error && (
-          <div
-            className={
-              isFetching
-                ? "opacity-50 pointer-events-none transition-opacity duration-200 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col"
-                : "transition-opacity duration-200 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col"
             }
-          >
-            <ContractsTable
-              contracts={contracts}
-              onView={handleView}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-              onHover={handleHover}
-              onViewProfit={handleViewProfit}
-              page={page}
-              totalPages={totalPages}
-              onPageChange={setPage}
-              total={total}
-              visibleStart={visibleStart}
-              visibleEnd={visibleEnd}
-            />
+            desktop={null}
+          />
 
-            {/* ── Mobile-Only Pagination + Footer (rời rạc, vì mobile dùng card base) ── */}
-            <div className="mt-2 flex shrink-0 items-center justify-between gap-3 px-1 text-xs h-9 md:hidden">
-              <p className="text-xs text-text-muted md:text-sm">
-                <span className="font-semibold italic text-primary">{visibleStart}-{visibleEnd}</span>
-                <span className="text-text-muted"> / {total} hợp đồng</span>
-              </p>
-              <Pagination
-                page={page}
-                totalPages={totalPages}
-                onChange={setPage}
-                compact
-                variant="footer"
+          {/* ── Advanced Filters Panel ── */}
+          {filters.advanced && (
+            <div className="hidden md:grid w-full p-4 bg-surface rounded-md grid-cols-2 lg:grid-cols-4 gap-4 shadow-sm">
+              <DatePicker
+                label="Từ ngày"
+                value={localStartDate}
+                onChange={(date) => setLocalStartDate(date)}
               />
+              <DatePicker
+                label="Đến ngày"
+                value={localEndDate}
+                onChange={(date) => setLocalEndDate(date)}
+              />
+              <div className="flex items-end">
+                <Button
+                  unstyled
+                  onClick={handleApplyDateRange}
+                  disabled={isPending}
+                  className="btn btn-primary w-full"
+                >
+                  {isPending ? "Đang áp dụng..." : "Áp dụng bộ lọc"}
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+
+          {/* ── Error State ── */}
+          {error && contracts.length === 0 && (
+            <div className="flex items-center justify-center py-16">
+              <p className="error-text">Lỗi tải dữ liệu: {error.message}</p>
+            </div>
+          )}
+
+          {/* ── Table / Card List ── */}
+          {!error && (
+            <div
+              className={
+                isFetching
+                  ? "opacity-50 pointer-events-none transition-opacity duration-200 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col"
+                  : "transition-opacity duration-200 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col"
+              }
+            >
+              {table}
+
+              {/* ── Mobile-Only Pagination + Footer (rời rạc, vì mobile dùng card base) ── */}
+              <div className="mt-2 flex shrink-0 items-center justify-between gap-3 px-1 text-xs h-9 md:hidden">
+                <p className="text-xs text-text-muted md:text-sm">
+                  <span className="font-semibold italic text-primary">{visibleStart}-{visibleEnd}</span>
+                  <span className="text-text-muted"> / {total} hợp đồng</span>
+                </p>
+                <Pagination
+                  page={page}
+                  totalPages={totalPages}
+                  onChange={setPage}
+                  compact
+                  variant="footer"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      </DashboardView>
 
       {/* ── Contract Drawer ── */}
       <ContractDrawer
         contract={selectedContract}
+        readOnlyStatus={!!desktop && !canManageLifecycle}
         isOpen={isDrawerOpen}
         onClose={() => {
           setSelectedContractId(null);
@@ -545,6 +545,7 @@ const ContractsListInner = memo(function ContractsListInner({
       {/* ── Profit Detail Drawer (bấm ô Lợi nhuận trong bảng) ── */}
       <ContractProfitDetailDrawer
         contractId={selectedProfitContractId || ""}
+        unknownWithoutCosts={!!desktop}
         open={selectedProfitContractId !== null}
         onOpenChange={(open) => {
           if (!open) setSelectedProfitContractId(null);

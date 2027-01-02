@@ -4,8 +4,9 @@ import { Banknote, CheckCircle2, Circle, Clock, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, formatCurrency, formatDate, CURRENCY_SYMBOL } from "@/lib/utils";
 import type { PaymentPlan } from "@/types/contract";
-import { getPaymentStageLabel } from "@/types/contract-constants";
-import { hasCollectableBalance } from "@/lib/contracts/payment-plans";
+import {
+  getDiscountPercent, getPaymentSchedule, getPlanAmountLabel, getPlanLabel, getPlanPaidAmount, getPlanState,
+} from "./payment-schedule";
 
 interface Props {
   totalAmount: number;
@@ -19,41 +20,6 @@ interface Props {
   estimatedProfit?: number | null;
   hrCost?: number;
   printingCost?: number;
-}
-
-type PlanState = "paid" | "partial" | "pending" | "cancelled";
-
-function normalizeStatus(status: string | null | undefined): string {
-  return String(status || "pending").trim().toLowerCase();
-}
-
-function getPlanPaidAmount(plan: PaymentPlan) {
-  if (typeof plan.paid_amount === "number") return Math.max(0, plan.paid_amount);
-  return (plan.allocations || []).reduce((sum, allocation) => sum + Number(allocation.amount || 0), 0);
-}
-
-function getPlanState(plan: PaymentPlan): PlanState {
-  const status = normalizeStatus(plan.status);
-  const planned = Number(plan.amount || 0);
-  const paid = getPlanPaidAmount(plan);
-
-  if (status === "cancelled" || status === "da_huy" || status === "huy") return "cancelled";
-  if (status === "paid" || status === "closed" || status === "da_thanh_toan") return "paid";
-  if (planned > 0 && paid + 0.01 >= planned) return "paid";
-  if (paid > 0) return "partial";
-  return "pending";
-}
-
-function getPlanLabel(plan: PaymentPlan) {
-  return getPaymentStageLabel(plan.stage_key || plan.stage_name, plan.stage_name || "Đợt thanh toán");
-}
-
-function getPlanAmountLabel(plan: PaymentPlan, state: PlanState) {
-  const planned = Number(plan.amount || 0);
-  const paid = getPlanPaidAmount(plan);
-  if (state === "paid" && paid > 0) return `${formatCurrency(paid)} ${CURRENCY_SYMBOL}`;
-  if (planned > 0) return `${formatCurrency(planned)} ${CURRENCY_SYMBOL}`;
-  return "Nhập khi thu";
 }
 
 export default function FinancialDashboard({
@@ -78,23 +44,10 @@ export default function FinancialDashboard({
 
   const isFullyPaid = remainingAmount <= 0;
   const isUnpaid = !isFullyPaid && progress === 0;
-  const discountPct =
-    discountAmount > 0 && subtotal && subtotal > 0 ? Math.round((discountAmount / subtotal) * 100) : 0;
+  const discountPct = getDiscountPercent(discountAmount, subtotal);
 
-  const sortedPlans = [...paymentPlans].sort((a, b) => {
-    if ((a.sort_order || 0) !== (b.sort_order || 0)) return (a.sort_order || 0) - (b.sort_order || 0);
-    return String(a.created_at || "").localeCompare(String(b.created_at || ""));
-  });
-
-  const activePlans = sortedPlans.filter((plan) => getPlanState(plan) !== "cancelled");
-  const paidPlanCount = activePlans.filter((plan) => getPlanState(plan) === "paid").length;
-  const canCollect = hasCollectableBalance(remainingAmount);
-  const nextPlan = canCollect
-    ? (() => {
-        const open = activePlans.filter((plan) => getPlanState(plan) !== "paid");
-        return open.find((plan) => getPlanPaidAmount(plan) <= 0) || open[0] || null;
-      })()
-    : null;
+  const { sortedPlans, activePlans, paidPlanCount, canCollect, nextPlan } =
+    getPaymentSchedule(paymentPlans, remainingAmount);
 
   return (
     <section className="card-base p-4 sm:p-5">

@@ -134,11 +134,13 @@ export function ContractMilestones({
   className = "",
   limit = 2,
   compact = false,
+  desktop = false,
 }: {
   contract: Contract;
   className?: string;
   limit?: number;
   compact?: boolean;
+  desktop?: boolean;
 }) {
   const { isOpen, triggerProps, panelProps } = useContractHint();
   const milestones = getContractOnSetMilestones(contract);
@@ -151,6 +153,9 @@ export function ContractMilestones({
   if (compact) {
     const summary = compactSummary(milestones);
     const SummaryIcon = summary.icon;
+    const next = desktop && milestones.find(item => item.status !== "hoan_thanh" && item.status !== "da_huy");
+    const days = next && next.date ? dayDistance(next.date) : null;
+    const label = next ? milestoneDisplayLabel(next) : summary.label;
     return (
       <div
         {...triggerProps}
@@ -158,26 +163,35 @@ export function ContractMilestones({
         className={`inline-block w-full outline-none ${className}`}
         aria-label={`${summary.completed}/${summary.total} mốc sự kiện, ${summary.label}`}
       >
-        <div className={`flex min-w-30 cursor-help flex-col gap-1 rounded-md px-2 py-1.5 transition-all ${summary.cardClassName}`}>
-          <div className="flex items-center gap-2">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border/30">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${summary.barClassName}`}
-                style={{ width: `${summary.pct}%` }}
-              />
+        {desktop ? (
+          <div className="ct-line cursor-help" title={label}>
+            {label}
+            {next ? <small className={days != null && days < 0 ? "ct-red" : ""}>
+              {days === 0 ? "Hôm nay" : days === 1 ? "Ngày mai" : next.date ? formatDate(next.date) : "Chưa có ngày"}
+            </small> : summary.total > 0 && <small>{summary.completed}/{summary.total} mốc</small>}
+          </div>
+        ) : (
+          <div className={`flex min-w-30 cursor-help flex-col gap-1 rounded-md px-2 py-1.5 transition-all ${summary.cardClassName}`}>
+            <div className="flex items-center gap-2">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border/30">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${summary.barClassName}`}
+                  style={{ width: `${summary.pct}%` }}
+                />
+              </div>
+              <span className={`shrink-0 text-xs font-bold ${summary.textClassName}`}>
+                {summary.total > 0 ? `${summary.completed}/${summary.total}` : "—"}
+              </span>
             </div>
-            <span className={`shrink-0 text-xs font-bold ${summary.textClassName}`}>
-              {summary.total > 0 ? `${summary.completed}/${summary.total}` : "—"}
-            </span>
+            <div className="flex min-w-0 items-center justify-between gap-1">
+              <span className={`flex min-w-0 items-center gap-1 truncate text-tiny font-medium ${summary.textClassName}`}>
+                <SummaryIcon className="size-3 shrink-0" />
+                <span className="truncate">{summary.label}</span>
+              </span>
+              <ChevronDown className={`size-3 shrink-0 opacity-40 ${summary.textClassName}`} />
+            </div>
           </div>
-          <div className="flex min-w-0 items-center justify-between gap-1">
-            <span className={`flex min-w-0 items-center gap-1 truncate text-tiny font-medium ${summary.textClassName}`}>
-              <SummaryIcon className="size-3 shrink-0" />
-              <span className="truncate">{summary.label}</span>
-            </span>
-            <ChevronDown className={`size-3 shrink-0 opacity-40 ${summary.textClassName}`} />
-          </div>
-        </div>
+        )}
         {isOpen && milestones.length > 0 ? (
           <AnchoredPanel {...panelProps} className="w-72 rounded-lg bg-bg-card p-3 text-left shadow-xl">
             <div className="mb-2 text-xs font-semibold text-text-secondary">Mốc sự kiện</div>

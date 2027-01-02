@@ -1,3 +1,5 @@
+import { getAuthenticatedUserContext } from "@/lib/auth_utils";
+import { getContractWorkspaceAccess } from "@/lib/contracts/workspace-access";
 export const metadata = { title: "Chi tiết hợp đồng" };
 
 import ContractDetailClient from "@/components/contracts/detail/contract-detail-client";
@@ -9,14 +11,18 @@ export default async function ContractDetailPage(props: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await props.params;
-  const initialGalleriesResult = await getGallerySummariesByContract(id).catch((error) => {
-    console.warn("[ContractDetailPage] Failed to preload galleries", error);
-    return { success: false as const, data: [] };
-  });
+  const [context, initialGalleriesResult] = await Promise.all([
+    getAuthenticatedUserContext(),
+    getGallerySummariesByContract(id).catch((error) => {
+      console.warn("[ContractDetailPage] Failed to preload galleries", error);
+      return { success: false as const, data: [] };
+    }),
+  ]);
 
   return (
     <ContractDetailClient
       contractId={id}
+      {...getContractWorkspaceAccess(context?.shellRole)}
       initialGalleries={initialGalleriesResult.success ? initialGalleriesResult.data : []}
     />
   );

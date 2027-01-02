@@ -30,6 +30,7 @@ import { toast } from "@/lib/toast-utils";
 // ═══════════════════════════════════════════
 
 interface Props {
+  readOnly?: boolean;
   contractId: string;
   paidAmount: number;
   notes: string | null;
@@ -47,7 +48,7 @@ interface RefundSummary {
 import { PAYMENT_METHOD_OPTIONS } from "@/types/contract-constants";
 
 
-export default function CancelBanner({ contractId, paidAmount, notes, updatedAt }: Props) {
+export default function CancelBanner({ readOnly = false, contractId, paidAmount, notes, updatedAt }: Props) {
   const [isReactivating, setIsReactivating] = useState(false);
   const [showRefund, setShowRefund] = useState(false);
   const [summary, setSummary] = useState<RefundSummary | null>(null);
@@ -100,7 +101,6 @@ export default function CancelBanner({ contractId, paidAmount, notes, updatedAt 
 
     // Fetch trigger: this setState precedes an async fetch, not a synchronous
     // cascading render.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoadingSummary(true);
     void getContractRefundSummary(contractId)
       .then((result) => {
@@ -194,7 +194,7 @@ export default function CancelBanner({ contractId, paidAmount, notes, updatedAt 
             Cập nhật: {formatDate(updatedAt, "long")}
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+        {!readOnly && <div className="flex shrink-0 flex-wrap justify-end gap-2">
           {paidAmount > 0 && (
             <Button
               unstyled
@@ -218,7 +218,7 @@ export default function CancelBanner({ contractId, paidAmount, notes, updatedAt 
             )}
             Kích hoạt lại
           </Button>
-        </div>
+        </div>}
       </div>
 
       <UnifiedModal

@@ -10,6 +10,8 @@ import {
 } from "@/types/contract-constants";
 
 interface Props {
+  embedded?: boolean;
+  canViewFinance?: boolean;
   payments: Payment[];
 }
 
@@ -17,10 +19,43 @@ function receiptHref(paymentId: string) {
   return `/finance/receipts/${paymentId.startsWith("payment:") ? paymentId : `payment:${paymentId}`}`;
 }
 
-export default function PaymentReceiptsCard({ payments }: Props) {
+export default function PaymentReceiptsCard({ payments, embedded, canViewFinance }: Props) {
   const sortedPayments = [...payments].sort(
     (a, b) => new Date(b.payment_date).getTime() - new Date(a.payment_date).getTime(),
   );
+
+  if (embedded) {
+    if (!sortedPayments.length) return <p className="ct-empty">Chưa có phiếu thu</p>;
+    return (
+      <ul className="ct-receipts">
+        {sortedPayments.map(payment => {
+          const content = (
+            <>
+              <ReceiptText size={17} />
+              <span className="ct-plan-stage">
+                <strong>{getPaymentStageLabel(payment.payment_stage, payment.notes || "Phiếu thu")}</strong>
+                <small>{formatDate(payment.payment_date)}
+                  {payment.payment_method && " · " + getPaymentMethodLabel(payment.payment_method)}
+                  {payment.receipt_code && " · " + payment.receipt_code}
+                </small>
+              </span>
+              <strong className={payment.amount < 0 ? "ct-red" : "ct-green"}>
+                {formatCurrency(payment.amount)} {CURRENCY_SYMBOL}
+              </strong>
+            </>
+          );
+          return (
+            <li key={payment.id}>
+              {canViewFinance ? (
+                <Link href={receiptHref(payment.id)} prefetch={false}
+                  aria-label={"Xem phiếu thu " + (payment.receipt_code || payment.id)}>{content}</Link>
+              ) : <div>{content}</div>}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
 
   return (
     <section className="card-base p-5">

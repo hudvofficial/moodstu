@@ -491,6 +491,7 @@ export async function getContractStats() {
         completed: Number(row.completed) || 0,
         revenue: 0,
         outstanding: 0,
+        countsOnly: true,
         growth: { total: growth, active: 0, pending: 0, completed: 0 },
       } satisfies ContractStats;
     }
@@ -531,6 +532,7 @@ export async function getContractStats() {
       completed: completedCount || 0,
       revenue: 0,
       outstanding: 0,
+      countsOnly: true,
       growth: { total: growth, active: 0, pending: 0, completed: 0 },
     };
     return stats;

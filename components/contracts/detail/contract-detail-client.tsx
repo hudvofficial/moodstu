@@ -29,6 +29,8 @@ import type {
   TaskStatus,
 } from "@/types/contract";
 import TopActionBar from "./top-action-bar";
+import { ContractWorkspace } from "../desktop/workspace";
+import { useDesktopViewport } from "@/hooks/use-mobile";
 import { useSetHeaderSlots } from "@/contexts/header-slots-context";
 import CancelBanner from "./cancel-banner";
 import { DesktopLayout, MobileLayout } from "./detail-layout-sections";
@@ -80,6 +82,11 @@ const EMPTY_PRINT_ORDERS: PrintingOrder[] = [];
 // ═══════════════════════════════════════════
 
 interface Props {
+  canViewFinance?: boolean;
+  canManagePrinting?: boolean;
+  canSellInventory?: boolean;
+  canViewCrm?: boolean;
+  canManageLifecycle?: boolean;
   contractId?: string;
   initialContract?: Contract;
   initialPayments?: Payment[];
@@ -90,6 +97,11 @@ interface Props {
 }
 
 export default function ContractDetailClient({
+  canViewFinance = false,
+  canViewCrm = false,
+  canManagePrinting = false,
+  canSellInventory = false,
+  canManageLifecycle = false,
   contractId,
   initialContract,
   initialPayments,
@@ -98,6 +110,7 @@ export default function ContractDetailClient({
   initialPrintOrders,
   initialGalleries,
 }: Props) {
+  const desktop = useDesktopViewport();
   const params = useParams<{ id: string }>();
   const id = contractId || params.id;
   const queryClient = useQueryClient();
@@ -528,7 +541,7 @@ export default function ContractDetailClient({
   // ── Set header slots for mobile ──
   const setHeaderSlots = useSetHeaderSlots();
   useEffect(() => {
-    if (!headerContractId || !headerContractCode) return;
+    if (desktop || !headerContractId || !headerContractCode) return;
     setHeaderSlots({
       leftSlot: (
         <Link href="/contracts" className="lg:hidden btn-icon shrink-0">
@@ -558,7 +571,7 @@ export default function ContractDetailClient({
       ),
     });
     return () => setHeaderSlots({});
-  }, [setHeaderSlots, contract, headerContractId, headerContractCode, headerCustomerName, payments.length, isCancelled]);
+  }, [desktop, setHeaderSlots, contract, headerContractId, headerContractCode, headerCustomerName, payments.length, isCancelled]);
 
   // ── Quick Action Modal State ──
   const [showPaymentForm, setShowPaymentForm] = useState(false);
@@ -591,8 +604,12 @@ export default function ContractDetailClient({
         setShowAddEventModal(true);
         break;
       case "drive": {
-        const el = document.getElementById("section-drive-mobile")
-          || document.getElementById("section-drive");
+        const drive = document.getElementById("section-drive");
+        if (drive?.offsetParent) {
+          drive.scrollIntoView({ block: "start", behavior: "smooth" });
+          break;
+        }
+        const el = document.getElementById("section-drive-mobile");
         const scrollEl = document.getElementById("main-scroll");
         if (el && scrollEl) {
           const offset = 56 + 8;
@@ -725,52 +742,58 @@ export default function ContractDetailClient({
     onMuteRealtime: muteRealtimeEcho,
   };
 
+  const cancellation = isCancelled && (
+    <CancelBanner
+      contractId={contract.id}
+      paidAmount={contract.paid_amount}
+      notes={contract.notes}
+      updatedAt={contract.updated_at}
+      readOnly={desktop === true && !canManageLifecycle}
+    />
+  );
+
   return (
-    // CONTAINER WIDTH (3-tier alignment - 20/06/2026):
-    //   phone (<768):              full
-    //   tablet 768-1023:           max-w-2xl + px-6
-    //   desktop 1024-1279:         max-w-5xl
-    //   large desktop 1280-1535:   max-w-7xl
-    //   ultra-wide >=1536:         max-w-[110rem]
-    // Shared with EDIT/CREATE via `.detail-shell-page`.
-    <div className="detail-shell-page flex flex-col gap-4 lg:gap-6 max-lg:pb-24">
-      <TopActionBar
-        contractId={contract.id}
-        contractCode={contract.contract_code}
-        customerName={contract.customers?.full_name || "Khách hàng"}
-        hasReceipts={payments.length > 0}
-        status={contract.status}
-        paymentStatus={contract.payment_status}
-        isCancelled={isCancelled}
-      />
-
-      {isCancelled && (
-        <CancelBanner
-          contractId={contract.id}
-          paidAmount={contract.paid_amount}
-          notes={contract.notes}
-          updatedAt={contract.updated_at}
-        />
+    <>
+      {desktop !== false && (
+        <div className="hidden lg:contents">
+          <ContractWorkspace view="detail">
+            <TopActionBar
+              contractId={contract.id}
+              contractCode={contract.contract_code}
+              customerName={headerCustomerName}
+              hasReceipts={payments.length > 0}
+              status={contract.status}
+              canManageLifecycle={canManageLifecycle}
+            />
+            {cancellation}
+            <DesktopLayout key={contract.id} {...layoutProps}
+              canViewFinance={canViewFinance}
+              canViewCrm={canViewCrm}
+              canManagePrinting={canManagePrinting}
+              canSellInventory={canSellInventory}
+              canManageLifecycle={canManageLifecycle}
+            />
+          </ContractWorkspace>
+        </div>
       )}
-
-      <div className={isCancelled ? "opacity-60" : ""}>
-        {/* ⚡ Conditional render: desktop shown on lg+, mobile hidden */}
-        <div className="hidden lg:block">
-          <DesktopLayout {...layoutProps} />
+      {desktop !== true && (
+        <div className="detail-shell-page flex flex-col gap-4 lg:hidden max-lg:pb-24">
+          {cancellation}
+          <div className={isCancelled ? "opacity-60" : ""}>
+            <div className="lg:hidden">
+              <MobileLayout
+                {...layoutProps}
+                headerVisible={headerVisible}
+                tabsMerged={tabsMerged}
+                activeTab={activeTab}
+                onTabClick={handleTabClick}
+                setActiveTab={setActiveTab}
+                tabSentinelRef={tabSentinelRef}
+              />
+            </div>
+          </div>
         </div>
-        {/* ⚡ Mobile shown on <lg, desktop hidden */}
-        <div className="lg:hidden">
-          <MobileLayout
-            {...layoutProps}
-            headerVisible={headerVisible}
-            tabsMerged={tabsMerged}
-            activeTab={activeTab}
-            onTabClick={handleTabClick}
-            setActiveTab={setActiveTab}
-            tabSentinelRef={tabSentinelRef}
-          />
-        </div>
-      </div>
+      )}
 
       {/* ── Quick Action Modals ── */}
       {showPaymentForm && (
@@ -858,6 +881,6 @@ export default function ContractDetailClient({
           onSaved={() => refreshContractCaches(undefined, true)}
         />
       )}
-    </div>
+    </>
   );
 }

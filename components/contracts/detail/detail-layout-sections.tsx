@@ -13,7 +13,8 @@ import MobileTabNav from "./mobile-tab-nav";
 import DriveGalleryBlock from "./drive-gallery-block";
 import { SkeletonCard } from "@/components/ui/skeleton";
 import { LazyLoad } from "@/components/ui/lazy-load";
-import { TwoColumnGrid } from "@/components/layout/fullpage-form-shell";
+import { ClientCard, ProductTabs, QuickActions } from "../desktop/detail";
+import { BalanceCard, PaymentSection } from "../desktop/payment";
 import type {
   Contract,
   Payment,
@@ -99,8 +100,30 @@ function buildPrintAddonMaps(contract: Contract, printOrders: PrintingOrder[]) {
   return { printOrderCodeById, addonSummaryByOrderId };
 }
 
-// ─── Desktop Layout (65/35 grid) ──────────
+function estimateProfit(contract: Contract, printOrders: PrintingOrder[]) {
+  const hrCost = (contract.work_tasks || []).reduce((sum, task) => sum + (Number(task.cost) || 0), 0);
+  const printingCost = (printOrders || [])
+    .filter((order) => order.status !== "huy_don")
+    .reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
+  const totalCost = hrCost + printingCost;
+  const estimatedProfit = totalCost > 0 ? contract.total_amount - totalCost : null;
+  return { hrCost, printingCost, estimatedProfit };
+}
+
+interface DesktopProps extends LayoutProps {
+  canViewFinance: boolean;
+  canManagePrinting: boolean;
+  canSellInventory: boolean;
+  canViewCrm: boolean;
+  canManageLifecycle: boolean;
+}
+
 export function DesktopLayout({
+  canViewFinance,
+  canViewCrm,
+  canManagePrinting,
+  canSellInventory,
+  canManageLifecycle,
   contract,
   payments,
   paymentPlans,
@@ -120,130 +143,91 @@ export function DesktopLayout({
   onAddAddon,
   onQuickAction,
   onMuteRealtime,
-}: LayoutProps) {
-  const hrCost = (contract.work_tasks || []).reduce((sum, task) => sum + (Number(task.cost) || 0), 0);
-  const printingCost = (printOrders || [])
-    .filter((order) => order.status !== "huy_don")
-    .reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
-  const totalCost = hrCost + printingCost;
-  const estimatedProfit = totalCost > 0 ? contract.total_amount - totalCost : null;
+}: DesktopProps) {
+  const { hrCost, printingCost, estimatedProfit } = estimateProfit(contract, printOrders);
   const { printOrderCodeById, addonSummaryByOrderId } = buildPrintAddonMaps(contract, printOrders);
   const isCancelled = contract.status === "da_huy";
 
+  const addAddon = isCancelled ? undefined : onAddAddon;
   return (
-    <div className="max-lg:hidden">
-      <WorkflowStepper
-        contract={contract}
+    <div className="ct-detail-grid">
+      <ClientCard contract={contract} employees={activeEmployees} canViewCrm={canViewCrm} />
+      <BalanceCard contract={contract} onCollect={onPaymentClick} />
+      <EventTimeline
+        desktop
+        canDeleteEvent={canManageLifecycle}
         events={contract.contract_events || []}
+        tasks={contract.work_tasks || []}
+        activeEmployees={activeEmployees}
+        activeVendors={activeVendors}
+        onRefresh={refreshContract}
+        onTaskAdded={onTaskAdded}
+        onTaskDeleted={onTaskDeleted}
+        onTaskStatusChange={onTaskStatusChange}
+        onAddEvent={onAddEvent}
+        onEventDeleted={onEventDeleted}
       />
-      <TwoColumnGrid
-        className="mt-6"
-        rightPanel={
-          <>
-            <div className="pb-6">
-              <div data-section-payment className="flex flex-col gap-6">
-                <FinancialDashboard
-                  totalAmount={contract.total_amount}
-                  paidAmount={contract.paid_amount}
-                  remainingAmount={contract.remaining_amount}
-                  onPaymentClick={onPaymentClick}
-                  paymentPlans={paymentPlans}
-                  onCollectPlan={(planId) => onCollectPlan?.(planId)}
-                  subtotal={contract.total_amount + (contract.discount_amount || 0)}
-                  discountAmount={contract.discount_amount}
-                  estimatedProfit={estimatedProfit}
-                  hrCost={hrCost > 0 ? hrCost : undefined}
-                  printingCost={printingCost > 0 ? printingCost : undefined}
-                />
-
-                <div id="section-drive">
-                  <LazyLoad fallback={<SkeletonCard className="h-44" />}>
-                    <DriveGalleryBlock contractId={contract.id} initialGalleries={initialGalleries} />
-                  </LazyLoad>
-                </div>
-
-                <PaymentReceiptsCard payments={payments} />
-              </div>
-            </div>
-
-            <LazyLoad fallback={<SkeletonCard className="h-64" />}>
-              <NotesTimeline contractId={contract.id} />
-            </LazyLoad>
-          </>
-        }
-      >
-        <div className="card-base p-6">
-          <SummaryCard
-            contract={contract}
-            customer={contract.customers || null}
-            embedded
+      <PaymentSection
+        contract={contract}
+        payments={payments}
+        paymentPlans={paymentPlans}
+        onCollectPlan={onCollectPlan}
+        canViewFinance={canViewFinance}
+        estimatedProfit={estimatedProfit}
+        hrCost={hrCost}
+        printingCost={printingCost}
+      />
+      <ProductTabs onAddon={addAddon} sections={{
+        services: (
+          <ServiceDetailsBlock
+            desktop
+            items={contract.contract_items || []}
+            totalAmount={contract.total_amount}
+            discountAmount={contract.discount_amount}
+            contractId={contract.id}
+            isCancelled={isCancelled}
+            printOrderCodeById={printOrderCodeById}
+            onAddonDeleted={refreshContract}
           />
-          <div className="h-px bg-border/30 my-4" />
-          <CustomerInfoBlock
-            customer={contract.customers || null}
-            notes={contract.notes}
-            embedded
-            brideName={contract.customers?.bride_name}
-            groomName={contract.customers?.groom_name}
-            bridePhone={contract.customers?.bride_phone}
-            groomPhone={contract.customers?.groom_phone}
-            brideHeight={contract.customers?.bride_height}
-            brideWeight={contract.customers?.bride_weight}
-            brideShoeSize={contract.customers?.bride_shoe_size}
-            groomHeight={contract.customers?.groom_height}
-            groomWeight={contract.customers?.groom_weight}
-            groomShoeSize={contract.customers?.groom_shoe_size}
+        ),
+        costumes: (
+          <CostumesBlock
+            reservations={reservations}
+            contractId={contract.id}
+            onStatusChange={onMuteRealtime}
+            onAdd={() => onQuickAction("costume")}
           />
-        </div>
-
-        <EventTimeline
-          events={contract.contract_events || []}
-          tasks={contract.work_tasks || []}
-          activeEmployees={activeEmployees}
-          activeVendors={activeVendors}
-          onRefresh={refreshContract}
-          onTaskAdded={onTaskAdded}
-          onTaskDeleted={onTaskDeleted}
-          onTaskStatusChange={onTaskStatusChange}
-          onAddEvent={onAddEvent}
-          onEventDeleted={onEventDeleted}
-        />
-
-        <QuickActionsGrid
-          onAction={onQuickAction}
-          paymentLabel={contract.remaining_amount > 0 ? "Thu tiền" : "Phát sinh"}
-        />
-
-        <ServiceDetailsBlock
-          items={contract.contract_items || []}
-          totalAmount={contract.total_amount}
-          discountAmount={contract.discount_amount}
-          contractId={contract.id}
-          isCancelled={isCancelled}
-          printOrderCodeById={printOrderCodeById}
-          onAddAddon={onAddAddon}
-          onAddonDeleted={refreshContract}
-        />
-
-        <CostumesBlock
-          reservations={reservations}
-          contractId={contract.id}
-          onStatusChange={onMuteRealtime}
-          onAdd={() => onQuickAction("costume")}
-        />
-
-        <PrintOrdersBlock
-          orders={printOrders}
-          contractId={contract.id}
-          customerName={contract.customers?.full_name}
-          contractCode={contract.contract_code}
-          remainingAmount={contract.remaining_amount}
-          addonSummaryByOrderId={addonSummaryByOrderId}
-          onStatusChange={onMuteRealtime}
-          onAddonRemoved={refreshContract}
-          onAdd={() => onQuickAction("print")}
-        />
-      </TwoColumnGrid>
+        ),
+        prints: (
+          <PrintOrdersBlock
+            orders={printOrders}
+            contractId={contract.id}
+            customerName={contract.customers?.full_name}
+            contractCode={contract.contract_code}
+            remainingAmount={contract.remaining_amount}
+            addonSummaryByOrderId={addonSummaryByOrderId}
+            onStatusChange={onMuteRealtime}
+            onAddonRemoved={refreshContract}
+            readOnly={!canManagePrinting}
+            onAdd={canManagePrinting ? () => onQuickAction("print") : undefined}
+          />
+        ),
+      }} />
+      <QuickActions onAction={onQuickAction} onAddon={addAddon}
+        canManagePrinting={canManagePrinting} canSellInventory={canSellInventory} />
+      <div className="ct-workflow">
+        <WorkflowStepper contract={contract} events={contract.contract_events || []} />
+      </div>
+      <div className="ct-notes">
+        <LazyLoad fallback={<SkeletonCard className="h-64" />}>
+          <NotesTimeline contractId={contract.id} />
+        </LazyLoad>
+      </div>
+      <div id="section-drive">
+        <LazyLoad fallback={<SkeletonCard className="h-44" />}>
+          <DriveGalleryBlock contractId={contract.id} initialGalleries={initialGalleries} />
+        </LazyLoad>
+      </div>
     </div>
   );
 }
@@ -286,12 +270,7 @@ export function MobileLayout({
   setActiveTab,
   tabSentinelRef,
 }: MobileLayoutProps) {
-  const hrCost = (contract.work_tasks || []).reduce((sum, task) => sum + (Number(task.cost) || 0), 0);
-  const printingCost = (printOrders || [])
-    .filter((order) => order.status !== "huy_don")
-    .reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
-  const totalCost = hrCost + printingCost;
-  const estimatedProfit = totalCost > 0 ? contract.total_amount - totalCost : null;
+  const { hrCost, printingCost, estimatedProfit } = estimateProfit(contract, printOrders);
   const { printOrderCodeById, addonSummaryByOrderId } = buildPrintAddonMaps(contract, printOrders);
   const isCancelled = contract.status === "da_huy";
 

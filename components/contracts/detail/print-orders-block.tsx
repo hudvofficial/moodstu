@@ -21,6 +21,7 @@ export interface PrintOrderAddonSummary {
 
 // Production card is intentionally read-mostly; workflow side effects stay in /printing.
 interface Props {
+  readOnly?: boolean;
   orders: PrintingOrder[];
   contractId: string;
   customerName?: string;
@@ -74,6 +75,7 @@ interface PendingStatusChange {
 }
 
 export default function PrintOrdersBlock({
+  readOnly = false,
   orders,
   contractId,
   customerName,
@@ -331,6 +333,7 @@ export default function PrintOrdersBlock({
                     <div className="flex shrink-0 items-center gap-2">
                       <div onClick={(e) => e.stopPropagation()}>
                         <StatusSelect
+                          disabled={readOnly}
                           current={order.status || "cho_xu_ly"}
                           options={selectablePrintOrderStatusOptions(order.status || "cho_xu_ly")}
                           variant="compact"
@@ -423,6 +426,7 @@ export default function PrintOrdersBlock({
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                disabled={readOnly}
                                 onClick={() => startEditFile(order)}
                                 className="h-7 w-7 rounded-full p-0 text-text-muted hover:bg-bg-hover hover:text-interactive"
                                 aria-label="Sửa link file"
@@ -435,6 +439,7 @@ export default function PrintOrdersBlock({
                               type="button"
                               variant="ghost"
                               size="sm"
+                              disabled={readOnly}
                               onClick={() => startEditFile(order)}
                               className="flex h-auto items-center gap-1 rounded-full px-2.5 py-1 text-micro font-semibold text-warning-dark bg-warning-light hover:bg-warning-light/80"
                             >

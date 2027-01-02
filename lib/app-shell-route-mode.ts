@@ -19,3 +19,10 @@ const ROUTE_MODE_RULES: Array<{ mode: Exclude<AppShellRouteMode, "normal">; patt
 export function getAppShellRouteMode(pathname: string): AppShellRouteMode {
   return ROUTE_MODE_RULES.find((rule) => rule.pattern.test(pathname))?.mode || "normal";
 }
+
+// Only the two operational pages own the desktop toolbar. Form, print and
+// gallery routes keep their existing AppShell header and scroll behavior.
+export function isContractWorkspace(pathname: string): boolean {
+  return pathname === "/contracts" ||
+    (pathname !== "/contracts/create" && /^\/contracts\/[^/]+$/.test(pathname));
+}

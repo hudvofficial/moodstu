@@ -1,3 +1,5 @@
+import { getAuthenticatedUserContext } from "@/lib/auth_utils";
+import { getContractWorkspaceAccess } from "@/lib/contracts/workspace-access";
 import ContractsListClient from "@/components/contracts/contracts-list-client";
 import { getContractList, getContractPageBootstrap, getContractStats } from "@/app/actions/contract-queries";
 import type { ContractFilters, ContractStats } from "@/types/contract";
@@ -32,7 +34,10 @@ export default async function ContractsPage(props: {
     page: Math.max(1, Number(sp.page) || 1),
   } as unknown as ContractFilters;
 
-  const bootstrapResult = await getContractPageBootstrap(initialFilters);
+  const [bootstrapResult, context] = await Promise.all([
+    getContractPageBootstrap(initialFilters),
+    getAuthenticatedUserContext(), // cached by the protected layout
+  ]);
   const [listResult, statsResult] = bootstrapResult.success
     ? [
         { success: true as const, data: bootstrapResult.data.list },
@@ -45,6 +50,7 @@ export default async function ContractsPage(props: {
 
   return (
     <ContractsListClient
+      {...getContractWorkspaceAccess(context?.shellRole)}
       initialData={listResult.success ? listResult.data : undefined}
       initialFilters={initialFilters}
       initialStats={

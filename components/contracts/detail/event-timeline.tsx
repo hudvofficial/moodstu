@@ -6,6 +6,7 @@ import {
   MapPin, AlertTriangle, ClipboardList, Plus,
   Trash2,
 } from "lucide-react";
+import { ContractSchedule } from "../desktop/schedule";
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +32,8 @@ import type { Vendor } from "@/types/vendor";
 // ═══════════════════════════════════════════
 
 interface Props {
+  desktop?: boolean;
+  canDeleteEvent?: boolean;
   events: ContractEvent[];
   tasks: WorkTask[];
   activeEmployees?: ActiveEmployee[];
@@ -120,6 +123,8 @@ function getCardStyles(event: ContractEvent, isActive: boolean) {
 
 // ─── Main Component ──────────────────────────────────
 export default function EventTimeline({
+  desktop = false,
+  canDeleteEvent = false,
   events,
   tasks,
   activeEmployees,
@@ -210,6 +215,124 @@ export default function EventTimeline({
       setIsSavingEdit(false);
     }
   };
+
+  const startEdit = (event: ContractEvent) => {
+    setEditingEvent(event);
+    setEditForm({
+      title: event.title || "",
+      event_date: event.event_date || event.deadline || "",
+      location: event.location || "",
+    });
+  };
+
+  const dialogs = (
+    <>
+      {/* EventTaskModal */}
+      {modalEvent && (
+        <EventTaskModal
+          isOpen={!!modalEvent}
+          event={{
+            id: modalEvent.id,
+            event_type: modalEvent.event_type as EventType,
+            title: normalizeEventTitle(
+              modalEvent.title,
+              modalEvent.event_type as EventType,
+            ),
+            event_date: modalEvent.event_date,
+            deadline: modalEvent.deadline,
+            location: modalEvent.location,
+            status: modalEvent.status,
+          }}
+          contractId={modalEvent.contract_id}
+          prefetchedTasks={tasks.filter(t => t.event_id === modalEvent.id)}
+          prefetchedEmployees={activeEmployees}
+          prefetchedVendors={activeVendors}
+          onClose={() => setModalEvent(null)}
+          onSaved={() => onRefresh?.()}
+          onTaskAdded={onTaskAdded}
+          onTaskDeleted={onTaskDeleted}
+          onTaskStatusChange={onTaskStatusChange}
+        />
+      )}
+
+      {/* EditEventModal */}
+      {editingEvent && (
+        <UnifiedModal
+          isOpen={!!editingEvent}
+          onClose={() => setEditingEvent(null)}
+          title="Sửa Sự kiện"
+          size="sm"
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button unstyled onClick={() => setEditingEvent(null)} className="btn btn-outline" disabled={isSavingEdit}>
+                Hủy
+              </Button>
+              <Button unstyled onClick={handleSaveEdit} className="btn btn-primary" disabled={isSavingEdit || !editForm.title.trim()}>
+                {isSavingEdit ? "Đang lưu..." : "Lưu"}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-text-primary">Tên sự kiện <span className="text-error">*</span></label>
+              <Input
+                unstyled
+                value={editForm.title}
+                onChange={(e) => setEditForm(prev => ({ ...prev, title: e.target.value }))}
+                className="input-base w-full"
+                placeholder="VD: Setup chiều 23"
+              />
+            </div>
+            {isOnSetEvent(editingEvent.event_type as EventType) && (
+              <div className="space-y-1.5 flex flex-col justify-end">
+                <label className="text-sm font-medium text-text-primary">Ngày thực hiện</label>
+                <DatePicker
+                  value={editForm.event_date || undefined}
+                  onChange={(dateStr) => setEditForm(prev => ({ ...prev, event_date: dateStr || "" }))}
+                  placeholder="Chọn ngày"
+                  triggerClassName="h-9 w-full"
+                />
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-text-primary">Địa điểm</label>
+              <Input
+                unstyled
+                value={editForm.location}
+                onChange={(e) => setEditForm(prev => ({ ...prev, location: e.target.value }))}
+                className="input-base w-full"
+                placeholder="Nhập địa điểm..."
+              />
+            </div>
+          </div>
+        </UnifiedModal>
+      )}
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void handleDeleteEvent()}
+        title="Xóa sự kiện"
+        message={`Xóa "${deleteTargetTitle}" khỏi lịch trình? Các phân công liên quan sẽ bị xóa theo.`}
+        confirmLabel={deletingEventId ? "Đang xóa..." : "Xóa"}
+        cancelLabel="Giữ lại"
+        variant="danger"
+      />
+    </>
+  );
+
+  if (desktop) {
+    return (
+      <>
+        <ContractSchedule events={sorted} tasks={tasks} activeId={activeEventId}
+          eventTitle={event => normalizeEventTitle(event.title, event.event_type)}
+          onOpen={setModalEvent} onEdit={startEdit} deletingId={deletingEventId}
+          onDelete={canDeleteEvent ? setDeleteTarget : undefined} onAdd={onAddEvent} />
+        {dialogs}
+      </>
+    );
+  }
 
   if (sorted.length === 0) {
     return (
@@ -318,12 +441,7 @@ export default function EventTimeline({
                   className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-black/5 hover:text-text-primary"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setEditingEvent(event);
-                    setEditForm({
-                      title: event.title || "",
-                      event_date: event.event_date || event.deadline || "",
-                      location: event.location || ""
-                    });
+                    startEdit(event);
                   }}
                 >
                   <Pencil size={14} />
@@ -425,98 +543,7 @@ export default function EventTimeline({
         })}
       </div>
 
-      {/* EventTaskModal */}
-      {modalEvent && (
-        <EventTaskModal
-          isOpen={!!modalEvent}
-          event={{
-            id: modalEvent.id,
-            event_type: modalEvent.event_type as EventType,
-            title: normalizeEventTitle(
-              modalEvent.title,
-              modalEvent.event_type as EventType,
-            ),
-            event_date: modalEvent.event_date,
-            deadline: modalEvent.deadline,
-            location: modalEvent.location,
-            status: modalEvent.status,
-          }}
-          contractId={modalEvent.contract_id}
-          prefetchedTasks={tasks.filter(t => t.event_id === modalEvent.id)}
-          prefetchedEmployees={activeEmployees}
-          prefetchedVendors={activeVendors}
-          onClose={() => setModalEvent(null)}
-          onSaved={() => onRefresh?.()}
-          onTaskAdded={onTaskAdded}
-          onTaskDeleted={onTaskDeleted}
-          onTaskStatusChange={onTaskStatusChange}
-        />
-      )}
-
-      {/* EditEventModal */}
-      {editingEvent && (
-        <UnifiedModal
-          isOpen={!!editingEvent}
-          onClose={() => setEditingEvent(null)}
-          title="Sửa Sự kiện"
-          size="sm"
-          footer={
-            <div className="flex justify-end gap-2">
-              <Button unstyled onClick={() => setEditingEvent(null)} className="btn btn-outline" disabled={isSavingEdit}>
-                Hủy
-              </Button>
-              <Button unstyled onClick={handleSaveEdit} className="btn btn-primary" disabled={isSavingEdit || !editForm.title.trim()}>
-                {isSavingEdit ? "Đang lưu..." : "Lưu"}
-              </Button>
-            </div>
-          }
-        >
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium text-text-primary">Tên sự kiện <span className="text-error">*</span></label>
-              <Input
-                unstyled
-                value={editForm.title}
-                onChange={(e) => setEditForm(prev => ({ ...prev, title: e.target.value }))}
-                className="input-base w-full"
-                placeholder="VD: Setup chiều 23"
-              />
-            </div>
-            {isOnSetEvent(editingEvent.event_type as EventType) && (
-              <div className="space-y-1.5 flex flex-col justify-end">
-                <label className="text-sm font-medium text-text-primary">Ngày thực hiện</label>
-                <DatePicker
-                  value={editForm.event_date || undefined}
-                  onChange={(dateStr) => setEditForm(prev => ({ ...prev, event_date: dateStr || "" }))}
-                  placeholder="Chọn ngày"
-                  triggerClassName="h-9 w-full"
-                />
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium text-text-primary">Địa điểm</label>
-              <Input
-                unstyled
-                value={editForm.location}
-                onChange={(e) => setEditForm(prev => ({ ...prev, location: e.target.value }))}
-                className="input-base w-full"
-                placeholder="Nhập địa điểm..."
-              />
-            </div>
-          </div>
-        </UnifiedModal>
-      )}
-
-      <ConfirmDialog
-        isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => void handleDeleteEvent()}
-        title="Xóa sự kiện"
-        message={`Xóa "${deleteTargetTitle}" khỏi lịch trình? Các phân công liên quan sẽ bị xóa theo.`}
-        confirmLabel={deletingEventId ? "Đang xóa..." : "Xóa"}
-        cancelLabel="Giữ lại"
-        variant="danger"
-      />
+      {dialogs}
     </div>
   );
 }

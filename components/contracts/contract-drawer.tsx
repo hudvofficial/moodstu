@@ -55,6 +55,7 @@ export interface ContractListItem {
 }
 
 interface ContractDrawerProps {
+  readOnlyStatus?: boolean;
   contract: ContractListItem | null;
   isOpen: boolean;
   onClose: () => void;
@@ -63,6 +64,7 @@ interface ContractDrawerProps {
 // ─── MAIN COMPONENT ─────────────────────────────
 
 export function ContractDrawer({
+  readOnlyStatus = false,
   contract,
   isOpen,
   onClose,
@@ -139,7 +141,7 @@ export function ContractDrawer({
   
   const titleBadge = (
     <ContractStatusBadge
-      contractId={contractId}
+      contractId={readOnlyStatus ? null : contractId}
       currentStatus={status}
     />
   );

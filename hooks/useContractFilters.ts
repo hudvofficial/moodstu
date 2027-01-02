@@ -135,6 +135,10 @@ export function useContractFilters() {
     [setParams],
   );
 
+  const resetFilters = useCallback((status = "all") => {
+    setParams({ ...CONTRACT_FILTER_DEFAULTS, status });
+  }, [setParams]);
+
   const setPage = useCallback(
     (page: number) => setParam("page", String(Math.max(1, page))),
     [setParam],
@@ -145,6 +149,7 @@ export function useContractFilters() {
     // isPending removed — nuqs is synchronous, no loading state needed
     isPending: false,
     setStatus,
+    resetFilters,
     setSearch,
     setTime,
     setService,

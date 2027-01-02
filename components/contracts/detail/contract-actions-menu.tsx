@@ -2,7 +2,8 @@
 
 import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Trash2, AlertTriangle } from "lucide-react";
+import { Menu } from "@/components/dashboard/desktop/toolbar";
+import { Ban, Trash2, AlertTriangle, Ellipsis } from "lucide-react";
 import { UnifiedModal } from "@/components/ui/unified-modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,7 @@ import { toast } from "@/lib/toast-utils";
 // ═══════════════════════════════════════════
 
 interface Props {
+  desktop?: boolean;
   contractId: string;
   contractCode: string;
   customerName: string;
@@ -31,6 +33,7 @@ interface Props {
 }
 
 export default function ContractActionsMenu({
+  desktop = false,
   contractId,
   contractCode,
   customerName,
@@ -102,31 +105,40 @@ export default function ContractActionsMenu({
   return (
     <>
       {/* ── Trigger Buttons (rendered by parent) ── */}
-      <div className="flex items-center gap-1">
-        {/* Cancel */}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setShowCancel(true)}
-          className="text-warning hover:text-warning"
-        >
-          <Ban size={14} />
-          <span className="max-lg:hidden">Huỷ HĐ</span>
-        </Button>
-
-        {/* Delete — only if no receipts */}
+      {desktop ? (
+        <Menu label="Thao tác khác" trigger={<Ellipsis size={19} />}>
+          <Button unstyled onClick={() => setShowCancel(true)} className="ct-red"><Ban size={15} />Hủy hợp đồng</Button>
           {!hasReceipts && (
+            <Button unstyled onClick={() => setShowDelete(true)} className="ct-red"><Trash2 size={15} />Xóa hợp đồng</Button>
+          )}
+        </Menu>
+      ) : (
+        <div className="flex items-center gap-1">
+          {/* Cancel */}
           <Button
             type="button"
             variant="outline"
-            onClick={() => setShowDelete(true)}
-            className="text-error hover:text-error"
+            onClick={() => setShowCancel(true)}
+            className="text-warning hover:text-warning"
           >
-            <Trash2 size={14} />
-            <span className="max-lg:hidden">Xoá</span>
+            <Ban size={14} />
+            <span className="max-lg:hidden">Huỷ HĐ</span>
           </Button>
-        )}
-      </div>
+
+          {/* Delete — only if no receipts */}
+          {!hasReceipts && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowDelete(true)}
+              className="text-error hover:text-error"
+            >
+              <Trash2 size={14} />
+              <span className="max-lg:hidden">Xoá</span>
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* ══════════ CANCEL MODAL ══════════ */}
       <UnifiedModal

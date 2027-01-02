@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { List, Package, Plus, Printer, Shirt, Trash2, Wrench } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatVnd } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -16,8 +16,10 @@ import {
   invalidateFinanceAfterWrite,
 } from "@/lib/cache-invalidation";
 import { toastManager as toast } from "@/lib/toast-utils";
+import { getDiscountPercent } from "./payment-schedule";
 
 interface Props {
+  desktop?: boolean;
   items: ContractItem[];
   totalAmount: number;
   discountAmount: number;
@@ -60,6 +62,7 @@ function getItemBadgeLabel(item: ContractItem): string {
 }
 
 export default function ServiceDetailsBlock({
+  desktop = false,
   items,
   totalAmount,
   discountAmount,
@@ -92,6 +95,73 @@ export default function ServiceDetailsBlock({
     toast.error(res.error || "Không thể xóa mục phát sinh");
     return false;
   };
+
+  const confirmDelete = deletingItem && (
+    <ConfirmDialog
+      isOpen={Boolean(deletingItem)}
+      onClose={() => setDeletingItem(null)}
+      onConfirm={handleConfirmDelete}
+      title="Xóa mục phát sinh?"
+      message={
+        deletingItem.printing_order_id
+          ? `Gỡ "${deletingItem.item_name}" (${formatCurrency(deletingItem.total_amount)}đ) khỏi Hợp đồng? Lưu ý: thao tác này không tự hủy đơn in đang gửi Lab.`
+          : `Gỡ "${deletingItem.item_name}" (${formatCurrency(deletingItem.total_amount)}đ) khỏi Hợp đồng và cập nhật lại tổng công nợ?`
+      }
+      confirmLabel="Xóa phát sinh"
+      variant="danger"
+    />
+  );
+
+  if (desktop) {
+    const discountPct = getDiscountPercent(discountAmount, totalAmount + (discountAmount || 0));
+    return (
+      <>
+        {items.length ? (
+          <table className="ct-products">
+            <THead>
+              <tr><TH>Hạng mục</TH><TH>Số lượng<span className="sr-only"> và đơn giá</span></TH><TH>Thành tiền</TH></tr>
+            </THead>
+            <TBody>
+              {items.map(item => {
+                const order = item.printing_order_id && printOrderCodeById?.[item.printing_order_id];
+                return (
+                  <TR key={item.id}>
+                    <TD>
+                      <div className="ct-product-name">
+                        {getItemIcon(item.type, item.addon_category)}
+                        <div>
+                          <span>{item.item_name}</span>
+                          <small>{[getItemBadgeLabel(item), order, item.notes].filter(Boolean).join(" · ")}</small>
+                        </div>
+                        {item.is_addon && canDeleteAddon && (
+                          <Button unstyled onClick={() => setDeletingItem(item)} className="ct-icon"
+                            aria-label={"Xóa phát sinh " + item.item_name}><Trash2 size={15} /></Button>
+                        )}
+                      </div>
+                    </TD>
+                    <TD>
+                      {item.quantity}
+                      <small title="Đơn giá"><span className="sr-only">Đơn giá </span>{formatVnd(item.unit_price)}</small>
+                    </TD>
+                    <TD>{formatVnd(item.total_amount)}</TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </table>
+        ) : <div className="ct-empty">Chưa có dịch vụ nào</div>}
+        <dl className="ct-invoice">
+          {(discountAmount > 0 || addonTotal > 0) && <div><dt>Tạm tính</dt><dd>{formatVnd(subtotal)}</dd></div>}
+          {addonTotal > 0 && <div><dt>Trong đó phát sinh</dt><dd>{formatVnd(addonTotal)}</dd></div>}
+          {discountAmount > 0 && (
+            <div><dt>Giảm giá{discountPct >= 1 ? " (" + discountPct + "%)" : ""}</dt><dd>−{formatVnd(discountAmount)}</dd></div>
+          )}
+          <div><dt>Tổng giá trị hợp đồng</dt><dd>{formatVnd(totalAmount)}</dd></div>
+        </dl>
+        {confirmDelete}
+      </>
+    );
+  }
 
   return (
     <div className="card-base overflow-hidden">
@@ -286,21 +356,7 @@ export default function ServiceDetailsBlock({
         </div>
       )}
 
-      {deletingItem && (
-        <ConfirmDialog
-          isOpen={Boolean(deletingItem)}
-          onClose={() => setDeletingItem(null)}
-          onConfirm={handleConfirmDelete}
-          title="Xóa mục phát sinh?"
-          message={
-            deletingItem.printing_order_id
-              ? `Gỡ "${deletingItem.item_name}" (${formatCurrency(deletingItem.total_amount)}đ) khỏi Hợp đồng? Lưu ý: thao tác này không tự hủy đơn in đang gửi Lab.`
-              : `Gỡ "${deletingItem.item_name}" (${formatCurrency(deletingItem.total_amount)}đ) khỏi Hợp đồng và cập nhật lại tổng công nợ?`
-          }
-          confirmLabel="Xóa phát sinh"
-          variant="danger"
-        />
-      )}
+      {confirmDelete}
     </div>
   );
 }

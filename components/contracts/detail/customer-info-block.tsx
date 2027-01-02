@@ -10,6 +10,7 @@ import type { Customer } from "@/types/contract";
 // ═══════════════════════════════════════════
 
 interface Props {
+  linkToProfile?: boolean;
   customer: Customer | null;
   notes: string | null;
   embedded?: boolean;
@@ -26,6 +27,7 @@ interface Props {
 }
 
 export default function CustomerInfoBlock({
+  linkToProfile = true,
   customer, notes, embedded,
   brideName, groomName, bridePhone, groomPhone,
   brideHeight, brideWeight, brideShoeSize,
@@ -53,6 +55,23 @@ export default function CustomerInfoBlock({
     return `${name} — ${detail}`;
   }
 
+  const identity = (
+    <>
+      {/* Avatar */}
+      <div className="w-10 h-10 rounded-md bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white transition-colors flex items-center justify-center text-body-sm font-bold shrink-0">
+        {initial}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-body-sm font-bold text-text-primary group-hover:text-primary transition-colors truncate">
+          {customer.full_name}
+        </p>
+        {customer.customer_code && (
+          <p className="text-caption text-text-muted">#{customer.customer_code}</p>
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div className={embedded ? "" : "card-base p-4 lg:p-6"}>
       {/* Section Header */}
@@ -64,20 +83,11 @@ export default function CustomerInfoBlock({
       </div>
 
       {/* Customer Profile Link */}
-      <Link href={`/crm/customers/${customer.id}`} className="group flex items-start gap-3 mb-4 p-2 -mx-2 rounded-lg hover:bg-bg-hover transition-colors cursor-pointer">
-        {/* Avatar */}
-        <div className="w-10 h-10 rounded-md bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white transition-colors flex items-center justify-center text-body-sm font-bold shrink-0">
-          {initial}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-body-sm font-bold text-text-primary group-hover:text-primary transition-colors truncate">
-            {customer.full_name}
-          </p>
-          {customer.customer_code && (
-            <p className="text-caption text-text-muted">#{customer.customer_code}</p>
-          )}
-        </div>
-      </Link>
+      {linkToProfile ? (
+        <Link href={`/crm/customers/${customer.id}`} className="group flex items-start gap-3 mb-4 p-2 -mx-2 rounded-lg hover:bg-bg-hover transition-colors cursor-pointer">
+          {identity}
+        </Link>
+      ) : <div className="flex items-start gap-3 mb-4 p-2 -mx-2">{identity}</div>}
 
       {/* Info Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-2 gap-3">

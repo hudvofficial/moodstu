@@ -20,6 +20,16 @@ export const CHANGELOG_EMOJI: Record<string, string> = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: "2.0.21",
+    date: "2027-01-02",
+    changes: [
+      { type: "ui", text: "Trên máy tính, Danh sách và Chi tiết hợp đồng dùng chung tông nâu kem, thanh công cụ và cách trình bày của trang Tổng quan. Điện thoại và máy tính bảng giữ giao diện hiện tại." },
+      { type: "new", text: "Tìm hợp đồng bằng Ctrl+K, lọc theo ngày ký và xem nhanh từng hợp đồng ngay trong bảng. Các thẻ thống kê tổng hợp toàn bộ hợp đồng chưa hủy." },
+      { type: "new", text: "Trong Chi tiết hợp đồng, chuyển giữa lịch trình, công việc và nhân sự. Xem kế hoạch thanh toán, mở phiếu thu và thu tiền theo từng đợt ngay cạnh thông tin khách hàng." },
+      { type: "fix", text: "Khi chưa có chi phí, lợi nhuận hiển thị “Chưa xác định”. Khi chỉ tải được số lượng hợp đồng, các thẻ tài chính không còn hiển thị nhầm số tiền bằng 0." },
+    ],
+  },
+  {
     version: "2.0.20",
     date: "2027-01-02",
     changes: [
