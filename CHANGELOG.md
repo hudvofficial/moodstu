@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.20] - 2027-01-02
+
+### Changed
+
+- Trên máy tính, trang Tổng quan tài chính dùng cùng giao diện với trang Tổng quan. Các thẻ hiển thị tiền mặt, tổng phải thu, chi phí tháng và thời gian duy trì quỹ.
+- Tìm nhanh bằng Ctrl+K và mở phiếu thu hoặc phiếu chi ngay từ thanh công cụ. Giao diện trên điện thoại và máy tính bảng được giữ nguyên.
+
+### Added
+
+- Xem dự báo dòng tiền trong 7, 14 hoặc 30 ngày dưới dạng đường hoặc cột. Chọn từng nhóm công nợ để xem số khoản, số tiền và tỷ trọng.
+- Chọn một trong sáu tháng gần nhất để xem chi phí, ngân sách và báo cáo theo kỳ. Tiền mặt, công nợ và dự báo vẫn phản ánh tình hình hiện tại.
+
 ## [2.0.19] - 2027-01-01
 
 ### Changed

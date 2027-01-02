@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { cache, Suspense } from "react";
 import { ArrowLeft, Gauge } from "lucide-react";
+import { getAuthenticatedUserContext } from "@/lib/auth_utils";
+import { dashboardPeriod, selectedPeriod } from "@/lib/dashboard-period";
+import { canAccess } from "@/types/roles";
+import type { DashboardPeriod } from "@/types/dashboard";
+import { DashboardView } from "@/components/dashboard/desktop/dashboard-view";
+import { Toolbar } from "@/components/dashboard/desktop/toolbar";
+import { FinancePanels, FinanceAlerts } from "@/components/finance/dashboard/desktop/finance-panels";
+import { FinancePanelsSkeleton } from "@/components/finance/dashboard/desktop/skeleton";
 import {
   getBudgetVsActual,
   getCashflowForecast,
@@ -37,14 +45,6 @@ export const dynamic = "force-dynamic";
 
 function unwrap<T>(result: ActionResult<T>, fallback: T): T {
   return result.success ? result.data : fallback;
-}
-
-function getPeriod() {
-  const now = new Date();
-  return {
-    month: now.getMonth() + 1,
-    year: now.getFullYear(),
-  };
 }
 
 const getCachedFinanceIntelligence = cache(getFinanceIntelligence);
@@ -89,8 +89,7 @@ async function CriticalIntelligenceZone() {
   );
 }
 
-async function ForecastZone() {
-  const { month, year } = getPeriod();
+async function ForecastZone({ month, year }: DashboardPeriod) {
   const [forecastResult, expenseResult, agingResult] = await Promise.all([
     getCachedCashflowForecast(30),
     getCachedExpenseBreakdown(month, year),
@@ -114,8 +113,7 @@ async function ForecastZone() {
   );
 }
 
-async function DetailIntelligenceZone() {
-  const { month, year } = getPeriod();
+async function DetailIntelligenceZone({ month, year }: DashboardPeriod) {
   const [budgetResult, revenueResult, servicesResult, advancedResult] = await Promise.all([
     getCachedBudgetVsActual(month, year),
     getCachedRevenueByMonth(year),
@@ -129,14 +127,16 @@ async function DetailIntelligenceZone() {
   const advanced = unwrap(advancedResult, null);
 
   return (
-    <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-5">
-      <div className="min-w-0 xl:col-span-2">
-        <BudgetVsActualList data={budget} />
-      </div>
+    <section className="fd-reports grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-5">
+      <DashboardView desktop={null}>
+        <div className="min-w-0 xl:col-span-2">
+          <BudgetVsActualList data={budget} />
+        </div>
+      </DashboardView>
       <div className="min-w-0 xl:col-span-3">
         <LazyRevenueBarChart data={revenue} selectedMonth={month} />
       </div>
-      <div className="col-span-full min-w-0">
+      <div className="col-span-full min-w-0 xl:col-span-2">
         <LazyServiceDonutChart data={services} title="Doanh thu theo dịch vụ" />
       </div>
       {advanced ? (
@@ -165,48 +165,92 @@ async function DetailIntelligenceZone() {
   );
 }
 
-export default function FinanceSmartDashboardPage() {
-  const { month, year } = getPeriod();
+// The two viewport trees share the same request-scoped reads, including the reports below.
+async function DesktopZone({ period, current }: { period: DashboardPeriod; current: DashboardPeriod }) {
+  const { month, year } = period;
+  const [intelligence, forecast, aging, expenses, budget, revenue] = await Promise.all([
+    getCachedFinanceIntelligence(), getCachedCashflowForecast(30), getCachedReceivableAging(),
+    getCachedExpenseBreakdown(month, year), getCachedBudgetVsActual(month, year), getCachedRevenueByMonth(year),
+  ]);
+  return (
+    <FinancePanels
+      period={period}
+      current={current}
+      intelligence={unwrap(intelligence, null)}
+      forecast={unwrap(forecast, null)}
+      aging={unwrap(aging, null)}
+      expenses={unwrap(expenses, null)}
+      budget={unwrap(budget, null)}
+      revenue={unwrap(revenue, [])}
+    />
+  );
+}
+
+async function Alerts() {
+  const [aging, forecast] = await Promise.all([getCachedReceivableAging(), getCachedCashflowForecast(30)]);
+  return <FinanceAlerts aging={unwrap(aging, null)} forecast={unwrap(forecast, null)} />;
+}
+
+export default async function FinanceSmartDashboardPage({ searchParams }: {
+  searchParams: Promise<{ period?: string | string[] }>;
+}) {
+  const [context, params] = await Promise.all([getAuthenticatedUserContext(), searchParams]);
+  // The finance layout owns the denial UI. Never start dashboard reads for a denied role.
+  if (!context || !canAccess(context.shellRole, "finance")) return null;
+  const now = new Date();
+  const current = dashboardPeriod(now);
+  const period = selectedPeriod(current, params.period);
+  const date = new Intl.DateTimeFormat("vi-VN", { dateStyle: "full" }).format(now);
 
   return (
-    <main className="main-container gap-4!">
-      <div className="card-base p-4 entrance entrance-1">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="icon-box bg-primary/10 text-primary">
-              <Gauge className="h-5 w-5" />
+    <main className="main-container gap-4! da-board fd-page">
+      <DashboardView desktop={
+        <>
+          <Toolbar variant="finance" role={context.shellRole} date={date} current={current} period={period}>
+            <Suspense fallback={null}><Alerts /></Suspense>
+          </Toolbar>
+          <Suspense key={period.label} fallback={<FinancePanelsSkeleton />}>
+            <DesktopZone period={period} current={current} />
+          </Suspense>
+        </>
+      }>
+        <div className="card-base p-4 entrance entrance-1">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="icon-box bg-primary/10 text-primary">
+                <Gauge className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-overline text-text-muted">Tháng {period.month}/{period.year}</p>
+                <h1 className="text-h1">Dashboard thông minh</h1>
+                {/* #18 / C8: bỏ "sức khỏe tài chính, hòa vốn" — 2 thẻ đó đã gỡ, câu này là thứ duy nhất còn hứa chúng (mở lại ở #29) */}
+                <p className="mt-1 max-w-2xl text-body-sm text-text-secondary">
+                  Runway, dự báo dòng tiền và phân tích chi phí được tính từ dữ liệu production.
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-overline text-text-muted">Tháng {month}/{year}</p>
-              <h1 className="text-h1">Dashboard thông minh</h1>
-              {/* #18 / C8: bỏ "sức khỏe tài chính, hòa vốn" — 2 thẻ đó đã gỡ, câu này là thứ duy nhất còn hứa chúng (mở lại ở #29) */}
-              <p className="mt-1 max-w-2xl text-body-sm text-text-secondary">
-                Runway, dự báo dòng tiền và phân tích chi phí được tính từ dữ liệu production.
-              </p>
-            </div>
+            <Link href="/finance" className="btn-secondary w-fit">
+              <ArrowLeft className="h-4 w-4" />
+              Về tổng quan
+            </Link>
           </div>
-          <Link href="/finance" className="btn-secondary w-fit">
-            <ArrowLeft className="h-4 w-4" />
-            Về tổng quan
-          </Link>
         </div>
-      </div>
 
-      <div className="entrance entrance-2">
-        <Suspense fallback={<ZoneSkeleton />}>
-          <CriticalIntelligenceZone />
-        </Suspense>
-      </div>
+        <div className="entrance entrance-2">
+          <Suspense fallback={<ZoneSkeleton />}>
+            <CriticalIntelligenceZone />
+          </Suspense>
+        </div>
 
-      <div className="entrance entrance-3">
-        <Suspense fallback={<ZoneSkeleton className="h-80" />}>
-          <ForecastZone />
-        </Suspense>
-      </div>
-
-      <div className="entrance entrance-4">
-        <Suspense fallback={<ZoneSkeleton className="h-72" />}>
-          <DetailIntelligenceZone />
+        <div className="entrance entrance-3">
+          <Suspense fallback={<ZoneSkeleton className="h-80" />}>
+            <ForecastZone {...period} />
+          </Suspense>
+        </div>
+      </DashboardView>
+      <div className="entrance entrance-4 fd-analysis">
+        <Suspense key={period.label} fallback={<ZoneSkeleton className="h-72" />}>
+          <DetailIntelligenceZone {...period} />
         </Suspense>
       </div>
     </main>

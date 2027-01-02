@@ -1,6 +1,21 @@
+import { DashboardView } from "@/components/dashboard/desktop/dashboard-view";
+import { FinancePanelsSkeleton } from "@/components/finance/dashboard/desktop/skeleton";
 import { SkeletonCard } from "@/components/ui/skeleton";
 
 export default function FinanceSmartDashboardLoading() {
+  return (
+    <DashboardView desktop={
+      <div className="da-board fd-page" aria-busy="true">
+        <div className="da-bar"><h1>Tổng quan tài chính</h1></div>
+        <FinancePanelsSkeleton />
+      </div>
+    }>
+      <NarrowSkeleton />
+    </DashboardView>
+  );
+}
+
+function NarrowSkeleton() {
   return (
     <main className="main-container gap-4!">
       <SkeletonCard className="h-32" />

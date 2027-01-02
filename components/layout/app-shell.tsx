@@ -9,7 +9,7 @@ import { Header } from "./header";
 import { BottomNav } from "./bottom-nav";
 import { useDesktopViewport, useDeviceTier } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
-import { Role } from "@/types/roles";
+import { canAccess, type Role } from "@/types/roles";
 import { X } from "lucide-react";
 import { ScrollContainerProvider } from "@/contexts/scroll-container";
 import { HeaderSlotsProvider } from "@/contexts/header-slots-context";
@@ -54,7 +54,9 @@ export function AppShell({ children, role, userName }: AppShellProps) {
   const pathname = usePathname();
   const desktop = useDesktopViewport();
   const isMobile = desktop === false;
-  const dashboard = desktop !== false && pathname === "/dashboard";
+  const dashboard = desktop !== false && (
+    pathname === "/dashboard" || (pathname === "/finance/dashboard" && canAccess(role, "finance"))
+  );
   const operationalTier = useDeviceTier("xl");
   const isTabletChrome = operationalTier === "tablet";
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);

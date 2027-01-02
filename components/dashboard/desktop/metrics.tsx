@@ -20,7 +20,7 @@ export function Trend({ value, month }: { value: number | null; month: number })
 }
 
 // Decorative thread on the primary card. The other cards plot real ledger values.
-function Thread() {
+export function Thread() {
   return (
     <svg className="da-thread" viewBox="0 0 360 165" preserveAspectRatio="none" aria-hidden>
       {Array.from({ length: 33 }, (_, i) => (
@@ -30,7 +30,7 @@ function Thread() {
   );
 }
 
-function Sparkline({ values, id }: { values: number[]; id: string }) {
+export function Sparkline({ values, id }: { values: number[]; id: string }) {
   if (values.length < 2) return null;
   const min = Math.min(...values);
   const range = Math.max(...values) - min;
